@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addWire, canConnect, emptyProject, parseProject, partnerPort, portPosition, removeNode } from './project'
+import { addWire, canConnect, emptyProject, parseProject, partnerPort, portPosition, removeNode, rotatePoint } from './project'
 import type { Project } from './project'
 
 const twoNodes = (a: string, b: string): Project => ({
@@ -93,6 +93,11 @@ describe('addWire', () => {
     const p = addWire(twoNodes('pdh', 'spark_max'), ['a', 'ch00_pos'], ['b', 'pos'], true)
     expect(p.wires.map(w => [w.color, w.awg])).toEqual([['red', 12], ['black', 12]])
   })
+  test('returns the project unchanged for a stale node ref when paired', () => {
+    const p = twoNodes('pdh', 'spark_max')
+    expect(addWire(p, ['ghost', 'ch00_pos'], ['b', 'pos'], true)).toBe(p)
+    expect(addWire(p, ['a', 'ch00_pos'], ['ghost', 'pos'], true)).toBe(p)
+  })
   test('does not pair a wire that touches the battery', () => {
     const p = addWire(twoNodes('battery', 'pdh'), ['a', 'neg'], ['b', 'main_neg'], true)
     expect(p.wires.length).toBe(1)
@@ -128,6 +133,12 @@ test('removeNode drops attached wires', () => {
   const p = addWire(twoNodes('battery', 'main_breaker'), ['a', 'pos'], ['b', 'batt'], false)
   expect(removeNode(p, 'a').wires).toEqual([])
   expect(removeNode(p, 'a').nodes.map(n => n.id)).toEqual(['b'])
+})
+
+test('rotatePoint maps the device frame into the rotated box', () => {
+  const def = { width: 4, height: 2 } as DeviceDef
+  expect([0, 90, 180, 270].map(r => rotatePoint(def, r as 0 | 90 | 180 | 270, 1, 0)))
+    .toEqual([{ x: 1, y: 0 }, { x: 2, y: 1 }, { x: 3, y: 2 }, { x: 0, y: 3 }])
 })
 
 test('portPosition rotates around the device box', () => {

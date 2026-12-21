@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Handle, Position, useVueFlow } from '@vue-flow/core'
 import type { NodeProps } from '@vue-flow/core'
-import { canConnect } from '../../shared/project'
+import { canConnect, rotatePoint } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
 
@@ -29,13 +29,10 @@ const boxW = computed(() => (turned.value ? def.value.height : def.value.width) 
 const boxH = computed(() => (turned.value ? def.value.width : def.value.height) * CELL)
 const center = computed(() => ({ x: boxW.value / 2, y: boxH.value / 2 }))
 
-/** Device-frame cells -> rotated box pixels; same mapping as portPosition in shared/project.ts. */
+/** Device-frame cells -> rotated box pixels. */
 function rot(x: number, y: number) {
-  const { width: w, height: h } = def.value
-  const [dx, dy] = rotation.value === 90 ? [h - y, x]
-    : rotation.value === 180 ? [w - x, h - y]
-      : rotation.value === 270 ? [y, w - x] : [x, y]
-  return { x: dx * CELL, y: dy * CELL }
+  const d = rotatePoint(def.value, rotation.value, x, y)
+  return { x: d.x * CELL, y: d.y * CELL }
 }
 
 type Side = 'left' | 'right' | 'above' | 'below'
@@ -94,6 +91,10 @@ const imgFailed = ref(false)
 watch(() => def.value.image, () => { imgFailed.value = false })
 watch(rotation, () => nextTick(() => updateNodeInternals([props.id])))
 
+// Port labels on 16px rows collide, so they show only when they help: hover, a connection drag, or a selected device.
+const hovered = ref<string>()
+const showLabels = computed(() => props.selected || !!connectionStartHandle.value)
+
 const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x ? Position.Right : Position.Left)))
 </script>
 
@@ -123,7 +124,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
     >
     <div
       v-else
-      class="absolute inset-0 flex items-center justify-center border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
+      class="absolute inset-0 flex items-center justify-center overflow-hidden border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
     >
       {{ def.name }}
     </div>
@@ -145,6 +146,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
     <span
       v-for="pin in pins"
+      v-show="showLabels || hovered === pin.port.id"
       :key="`t${pin.port.id}`"
       class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
       :style="{ left: `${pin.lx}px`, top: `${pin.ly}px`, transform: LABEL_TRANSFORM[pin.side] }"
@@ -159,6 +161,8 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :title="pin.port.label"
       class="sim-pin"
       :class="pinState(pin.port)"
+      @pointerenter="hovered = pin.port.id"
+      @pointerleave="hovered = undefined"
       :style="{
         left: `${pin.p.x}px`,
         top: `${pin.p.y}px`,

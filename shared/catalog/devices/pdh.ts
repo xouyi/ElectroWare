@@ -51,7 +51,6 @@ export const pdh: DeviceDef = {
   category: 'power',
   width: 14, // 111.1 mm
   height: 28, // 227.1 mm
-  image: '/devices/pdh.jpg',
   role: 'pd',
   canTermination: 'switch',
   ports,

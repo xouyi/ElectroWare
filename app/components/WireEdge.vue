@@ -4,6 +4,7 @@ import type { EdgeProps, GraphNode } from '@vue-flow/core'
 import { portPosition } from '../../shared/project'
 import type { Wire } from '../../shared/project'
 import { portDir, route, toPath } from '../../shared/route'
+import { WIRE_STROKE } from '../../shared/wire'
 import type { Pt } from '../../shared/route'
 import type { DeviceData } from './DeviceNode.vue'
 
@@ -14,8 +15,7 @@ const { screenToFlowCoordinate } = useVueFlow()
 const { patchWire } = useProject()
 
 const CELL = 16
-const AWG_WIDTH: Record<number, number> = { 6: 6, 12: 4, 14: 3.5, 18: 3, 22: 2 }
-const width = computed(() => AWG_WIDTH[props.data.wire.awg] ?? Math.min(6, Math.max(2, 7 - props.data.wire.awg / 4)))
+const width = computed(() => WIRE_STROKE[props.data.wire.awg as keyof typeof WIRE_STROKE] ?? Math.min(6, Math.max(2, 7 - props.data.wire.awg / 4)))
 const color = computed(() => `var(--color-wire-${props.data.wire.color}, var(--color-wire-white))`)
 
 /** Live port centre and outward direction: follows the node while Vue Flow drags it, before the store hears about the move. */
@@ -35,9 +35,20 @@ const ctrl = computed<Pt[]>(() => [
   ...waypoints.value.map(([x, y]) => ({ x: x * CELL, y: y * CELL })),
   ends.value[1].p,
 ])
-const path = computed(() => {
+const pts = computed(() => {
   const [s, t] = ends.value
-  return toPath(route(s.p, s.dir, t.p, t.dir, ctrl.value.slice(1, -1), props.data.lane))
+  return route(s.p, s.dir, t.p, t.dir, ctrl.value.slice(1, -1), props.data.lane)
+})
+const path = computed(() => toPath(pts.value))
+// Wires sit above nodes, so the hit area stops short of each pin (inside the 16px stub): a drag that starts on a
+// pin that already has a wire then reaches the handle and draws a new wire instead of selecting this one.
+const PIN_CLEAR = 12
+const hitPath = computed(() => {
+  const [s, t] = ends.value
+  const p = [...pts.value]
+  p[0] = { x: s.p.x + s.dir.x * PIN_CLEAR, y: s.p.y + s.dir.y * PIN_CLEAR }
+  p[p.length - 1] = { x: t.p.x + t.dir.x * PIN_CLEAR, y: t.p.y + t.dir.y * PIN_CLEAR }
+  return toPath(p)
 })
 
 function cellAt(e: MouseEvent): [number, number] {
@@ -76,27 +87,35 @@ function dragCorner(i: number, e: PointerEvent) {
     next[i] = cellAt(ev)
     draft.value = next
   }
-  const up = () => {
+  const finish = (commit: boolean) => {
     el.removeEventListener('pointermove', move)
     el.removeEventListener('pointerup', up)
-    const moved = draft.value!.some(([x, y], j) => x !== props.data.wire.waypoints[j]![0] || y !== props.data.wire.waypoints[j]![1])
-    if (moved) patchWire(props.id, { waypoints: draft.value! })
+    el.removeEventListener('pointercancel', cancel)
+    el.removeEventListener('lostpointercapture', cancel)
+    const d = draft.value
     draft.value = null
+    if (commit && d?.some(([x, y], j) => x !== props.data.wire.waypoints[j]![0] || y !== props.data.wire.waypoints[j]![1]))
+      patchWire(props.id, { waypoints: d })
   }
+  const up = () => finish(true)
+  // A cancelled pointer (or a capture lost without pointerup) drops the draft instead of leaving the corner stuck.
+  const cancel = () => finish(false)
   el.addEventListener('pointermove', move)
   el.addEventListener('pointerup', up)
+  el.addEventListener('pointercancel', cancel)
+  el.addEventListener('lostpointercapture', cancel)
 }
 </script>
 
 <template>
   <g>
-    <path v-if="data.selected" :d="path" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
-    <path v-if="data.flagged" :d="path" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
+    <path v-if="data.selected" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
+    <path v-if="data.flagged" :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- Casing keeps a black wire visible on the dark canvas. -->
-    <path :d="path" fill="none" stroke="var(--elf-input)" :stroke-width="width + 1.5" stroke-linejoin="round" stroke-linecap="round" />
-    <path :d="path" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
+    <path :d="path" pointer-events="none" fill="none" stroke="var(--elf-input)" :stroke-width="width + 1.5" stroke-linejoin="round" stroke-linecap="round" />
+    <path :d="path" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
     <path
-      :d="path"
+      :d="hitPath"
       fill="none"
       stroke="transparent"
       stroke-width="9"

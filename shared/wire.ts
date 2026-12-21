@@ -11,3 +11,6 @@ export const WIRE_COLORS = [
 ] as const
 
 export const WIRE_AWGS = [6, 12, 14, 18, 22] as const
+
+/** Canvas stroke width (px) per offered AWG. */
+export const WIRE_STROKE: Record<(typeof WIRE_AWGS)[number], number> = { 6: 6, 12: 4, 14: 3.5, 18: 3, 22: 2 }

@@ -14,6 +14,7 @@ const CELL = 16
 const { project, selection, findings, addNode, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode } = useVueFlow('sim')
 
+const root = ref<HTMLElement>()
 const focused = ref<string>()
 const flagged = computed(() => ({
   nodes: new Set(findings.value?.flatMap(f => f.nodeIds)),
@@ -66,7 +67,10 @@ function onConnect(c: Connection) {
   if (isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
 }
 
-function onDragStop({ nodes: dragged }: NodeDragEvent) {
+// Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
+// point is the pointerdown position, so the node follows from the first pixel (default 1 grabs at the first move).
+function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
+  select({ nodeId: node.id })
   for (const d of dragged) {
     const x = Math.round(d.position.x / CELL), y = Math.round(d.position.y / CELL)
     const n = project.value.nodes.find(p => p.id === d.id)
@@ -98,6 +102,9 @@ function onKey(e: KeyboardEvent) {
   }
   else if (!mod && (e.key === 'r' || e.key === 'R') && selection.value.nodeId) rotateNode(selection.value.nodeId)
   else if (e.key === 'Delete' || e.key === 'Backspace') {
+    // Only when the canvas (or nothing) has focus: a focused button or switch must not delete the part.
+    const a = document.activeElement
+    if (a && a !== document.body && !root.value?.contains(a)) return
     if (selection.value.nodeId || selection.value.wireId) { e.preventDefault(); deleteSelection() }
   }
 }
@@ -116,7 +123,7 @@ defineExpose({ focusNode })
 </script>
 
 <template>
-  <div class="size-full" @dragover.prevent @drop.prevent="onDrop">
+  <div ref="root" class="size-full" @dragover.prevent @drop.prevent="onDrop">
     <VueFlow
       id="sim"
       :nodes="nodes"
@@ -127,6 +134,7 @@ defineExpose({ focusNode })
       :is-valid-connection="isValidConnection"
       :connection-radius="12"
       snap-to-grid
+      :node-drag-threshold="0"
       :snap-grid="[CELL, CELL]"
       :delete-key-code="null"
       :selection-key-code="null"
@@ -140,7 +148,6 @@ defineExpose({ focusNode })
       @connect="onConnect"
       @node-drag-stop="onDragStop"
       @node-click="({ node }) => select({ nodeId: node.id })"
-      @node-drag-start="({ node }) => select({ nodeId: node.id })"
       @edge-click="({ edge }) => select({ wireId: edge.id })"
       @pane-click="select({})"
     >
@@ -150,7 +157,9 @@ defineExpose({ focusNode })
         zoomable
         node-color="var(--elf-muted)"
         node-stroke-color="var(--elf-border)"
-        mask-color="rgb(5 5 5 / 0.6)"
+        mask-color="color-mix(in srgb, var(--elf-background) 60%, transparent)"
+        :width="160"
+        :height="110"
         :node-border-radius="0"
       />
     </VueFlow>

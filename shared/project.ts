@@ -124,7 +124,8 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean)
   add(from, to)
   // The battery-to-PDH negative path is never auto-paired: the positive lead must run through the main breaker.
   if (paired && ![from, to].some(r => defOf(r[0])?.role === 'battery')) {
-    const pf = partnerPort(defOf(from[0])!, from[1]), pt = partnerPort(defOf(to[0])!, to[1])
+    const df = defOf(from[0]), dt = defOf(to[0])
+    const pf = df && partnerPort(df, from[1]), pt = dt && partnerPort(dt, to[1])
     if (pf && pt) add([from[0], pf], [to[0], pt])
   }
   return wires.length === p.wires.length ? p : { ...p, wires }
@@ -134,12 +135,17 @@ export function removeNode(p: Project, nodeId: string): Project {
   return { ...p, nodes: p.nodes.filter(n => n.id !== nodeId), wires: p.wires.filter(w => w.from[0] !== nodeId && w.to[0] !== nodeId) }
 }
 
+/** Device-frame cell (x, y) -> offset inside the rotated device box, in cells. */
+export function rotatePoint(def: DeviceDef, rotation: Rotation, x: number, y: number): { x: number; y: number } {
+  const [dx, dy] = rotation === 90 ? [def.height - y, x]
+    : rotation === 180 ? [def.width - x, def.height - y]
+      : rotation === 270 ? [y, def.width - x] : [x, y]
+  return { x: dx, y: dy }
+}
+
 export function portPosition(node: ProjectNode, def: DeviceDef, portId: string): { x: number; y: number } {
   const port = def.ports.find(p => p.id === portId)
   if (!port) throw new Error(`Unknown port: ${portId}`)
-  const { x, y } = port
-  const [dx, dy] = node.rotation === 90 ? [def.height - y, x]
-    : node.rotation === 180 ? [def.width - x, def.height - y]
-      : node.rotation === 270 ? [y, def.width - x] : [x, y]
-  return { x: node.x + dx, y: node.y + dy }
+  const d = rotatePoint(def, node.rotation, port.x, port.y)
+  return { x: node.x + d.x, y: node.y + d.y }
 }
