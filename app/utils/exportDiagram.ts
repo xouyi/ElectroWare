@@ -1,6 +1,5 @@
 import { toPng, toSvg } from 'html-to-image'
 
-const BG = '#050505'
 const PAD = 48
 
 /** Renders the whole circuit (not just the visible part) to a data URL, without touching the user's viewport. */
@@ -18,7 +17,7 @@ export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
   const width = Math.ceil((Math.max(...rects.map(r => r.right)) - pane.left) / zoom - left + PAD * 2)
   const height = Math.ceil((Math.max(...rects.map(r => r.bottom)) - pane.top) / zoom - top + PAD * 2)
   const opts = {
-    backgroundColor: BG,
+    backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--elf-background').trim(),
     width,
     height,
     style: { width: `${width}px`, height: `${height}px`, transform: `translate(${PAD - left}px, ${PAD - top}px) scale(1)` },

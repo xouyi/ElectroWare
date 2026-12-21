@@ -158,7 +158,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       <MiniMap
         pannable
         zoomable
-        node-color="var(--elf-muted)"
+        node-color="var(--elf-input)"
         node-stroke-color="var(--elf-border)"
         mask-color="color-mix(in srgb, var(--elf-background) 60%, transparent)"
         :width="160"

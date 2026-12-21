@@ -13,15 +13,13 @@ export default defineNuxtConfig({
       titleTemplate: '%s — Novatron Sim',
       htmlAttrs: { lang: 'tr' },
       meta: [
-        { name: 'theme-color', content: '#050505' },
-        { name: 'color-scheme', content: 'dark' },
       ],
     },
   },
 
   css: ['~/assets/css/main.css'],
 
-  elfui: { theme: 'nova' },
+  elfui: { theme: 'nova', themes: ['nova', 'elfwood'], persist: 'localStorage' },
 
   vite: { plugins: [tailwindcss()] },
 

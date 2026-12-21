@@ -112,7 +112,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :src="def.image"
       alt=""
       draggable="false"
-      class="pointer-events-none absolute max-w-none select-none"
+      class="pointer-events-none absolute max-w-none select-none outline outline-1 -outline-offset-1 outline-border"
       :style="{
         width: `${def.width * CELL}px`,
         height: `${def.height * CELL}px`,
