@@ -15,6 +15,7 @@ export const rsl: DeviceDef = {
   ports: [
     { id: 'la', label: 'La', kind: 'signal', x: 2, y: 6 },
     { id: 'n', label: 'N', kind: 'signal', x: 3, y: 6 },
-    { id: 'lb', label: 'Lb', kind: 'signal', x: 4, y: 6 },
+    // Lb takes the roboRIO S lead and the La jumper (WPILib wiring diagram).
+    { id: 'lb', label: 'Lb', kind: 'signal', x: 4, y: 6, maxWires: 2 },
   ],
 }

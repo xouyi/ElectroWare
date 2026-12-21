@@ -112,7 +112,8 @@ export function useProject() {
     },
     runValidation() { findings.value = validate(project.value) },
     renameProject: (name: string) => commit(p => (name.trim().slice(0, 60) || 'Yeni proje') === p.name ? p : { ...p, name: name.trim().slice(0, 60) || 'Yeni proje' }),
-    newProject() { commit(() => emptyProject()); selection.value = {} },
+    /** Replaces the project with a blank one, or with `start()` (e.g. the swerve example). */
+    newProject(start: () => Project = emptyProject) { commit(() => start()); selection.value = {} },
     importJson(text: string) {
       try {
         const next = parseProject(JSON.parse(text))

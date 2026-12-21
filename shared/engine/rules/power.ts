@@ -28,7 +28,11 @@ const err = (rule: string, message: string, nodeIds: string[] = [], wireIds: str
   ({ severity: 'error', rule, message, nodeIds: [...new Set(nodeIds)], wireIds })
 const warn = (rule: string, message: string, nodeIds: string[] = []): Finding =>
   ({ severity: 'warning', rule, message, nodeIds, wireIds: [] })
-const channel = (slotGroup: string) => `${Number(slotGroup.slice(2))}. kanal`
+// "ch07" -> "7. kanal"; a VRM output "out_12v_500ma" -> "12V/500mA çıkışı".
+const channel = (g: string) => g.startsWith('out_')
+  ? `${g.slice(4).toUpperCase().replace('_', '/').replace('MA', 'mA')} çıkışı`
+  : `${Number(g.slice(2))}. kanal`
+const isEncoder = (p: Project, id: string) => defOf(p, id)?.id === 'through_bore_encoder'
 
 const battery: Rule = ({ project: p }) => {
   const bats = byRole(p, 'battery')
@@ -72,22 +76,30 @@ const supply: Rule = ({ project: p, nets, feeds }) => {
       out.push(err('R610', `${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, [n.id]))
       continue
     }
+    // The encoder takes 5V and ground from the roboRIO DIO header (see `encoder`); a CANivore may run on USB power alone.
+    if (isEncoder(p, n.id) || (def.role === 'can_bridge' && !p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id])))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
     if (!mine.length) {
       out.push(err(def.role === 'radio' ? 'R616' : rule, `${name} PD'nin sigortalı bir kanalından beslenmiyor.`, [n.id]))
       continue
     }
     if (mine.length > 1) {
-      out.push(err(rule, `${name} birden fazla PD kanalından besleniyor; tek bir kanal çifti olmalı.`, [n.id, ...mine.map(f => f.pdNodeId)]))
+      out.push(err(rule, `${name} birden fazla PD kanalından besleniyor; tek bir kanal çifti olmalı.`, [n.id, ...mine.map(f => f.sourceNodeId)]))
       continue
     }
     const f = mine[0]!
-    const ids = [n.id, f.pdNodeId]
+    const ids = [n.id, f.sourceNodeId]
+    const fromPd = defOf(p, f.sourceNodeId)?.role === 'pd'
+    if (!fromPd && def.role === 'motor_controller') {
+      out.push(err('R621', `${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; motor sürücüsü PD'deki kendi sigortasına bağlı olmalı.`, ids, f.wireIds))
+      continue
+    }
     if (neg && !p.wires.some(w => f.wireIds.includes(w.id) && (same(w.from, [n.id, neg.id]) || same(w.to, [n.id, neg.id])))) {
       out.push(err(rule, `${name} eksi ucu, beslendiği ${channel(f.slot.group)} eksi terminaline bağlı olmalı.`, ids, f.wireIds))
     }
     if (rule === 'R610') continue
     const problems = [
+      !fromPd && `${nameOf(p, f.sourceNodeId)} üzerinden`,
       f.slot.switched && 'anahtarlı kanalda',
       f.amps !== 10 && (f.amps === undefined ? 'sigorta yok' : `şu an ${f.amps}A`),
       f.loadNodeIds.length > 1 && 'kanalda başka yük var',
@@ -100,13 +112,14 @@ const supply: Rule = ({ project: p, nets, feeds }) => {
 }
 
 const unfused: Rule = ({ project: p, feeds }) => feeds.filter(f => f.amps === undefined).map(f =>
-  err('iyi-uygulama', `${nameOf(p, f.pdNodeId)} ${channel(f.slot.group)} kablolu ama sigortası takılı değil.`, [f.pdNodeId, ...f.loadNodeIds], f.wireIds))
+  err('iyi-uygulama', `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group)} kablolu ama sigortası takılı değil.`, [f.sourceNodeId, ...f.loadNodeIds], f.wireIds))
 
-const fuseRating: Rule = ({ project: p }) => byRole(p, 'pd').flatMap(n => (catalog[n.device]!.slots ?? []).flatMap((s) => {
+const fuseRating: Rule = ({ project: p }) => [...byRole(p, 'pd'), ...byRole(p, 'sub_pd')].flatMap(n => (catalog[n.device]!.slots ?? []).flatMap((s) => {
   const amps = n.slots?.[s.id]
   if (amps === undefined || amps <= s.maxAmps) return []
-  // R619: PD breakers 40A or lower; R620: PDH ATM fuses 15A or lower.
-  return [err(s.type === 'ato' ? 'R619' : 'R620', `${nameOf(p, n.id)} ${channel(s.group)} en çok ${s.maxAmps}A olabilir (şu an ${amps}A).`, [n.id])]
+  // R619: PD breakers 40A or lower; R620: PDH ATM fuses 15A or lower. MPM channels: REV's 15A rating, not a manual rule.
+  const rule = catalog[n.device]!.role !== 'pd' ? 'iyi-uygulama' : s.type === 'ato' ? 'R619' : 'R620'
+  return [err(rule, `${nameOf(p, n.id)} ${channel(s.group)} en çok ${s.maxAmps}A olabilir (şu an ${amps}A).`, [n.id])]
 }))
 
 const onePerTerminal: Rule = ({ project: p }) => byRole(p, 'pd').flatMap(n => catalog[n.device]!.ports.flatMap((port) => {
@@ -119,7 +132,7 @@ const onePerTerminal: Rule = ({ project: p }) => byRole(p, 'pd').flatMap(n => ca
 const oneController: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
   const mcs = f.loadNodeIds.filter(id => defOf(p, id)?.role === 'motor_controller')
   return mcs.length && f.loadNodeIds.length > 1
-    ? [err('R621', `${nameOf(p, f.pdNodeId)} ${channel(f.slot.group)}: motor sürücüsü kendi sigortasında tek başına olmalı (${f.loadNodeIds.map(id => nameOf(p, id)).join(', ')}).`, [f.pdNodeId, ...f.loadNodeIds], f.wireIds)]
+    ? [err('R621', `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group)}: motor sürücüsü kendi sigortasında tek başına olmalı (${f.loadNodeIds.map(id => nameOf(p, id)).join(', ')}).`, [f.sourceNodeId, ...f.loadNodeIds], f.wireIds)]
     : []
 })
 
@@ -127,9 +140,11 @@ const wireGauge: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
   if (f.amps === undefined) return []
   // shortcut: ATO slots are read as breakers and ATM slots as fuses; a slot does not record which part is installed.
   const table = MIN_AWG[f.slot.type === 'ato' ? 'breaker' : 'fuse']
-  const min = table.find(([amps]) => f.amps! <= amps)?.[1] ?? 12
+  // R622 Table 8-4: VRM 2A circuits 22 AWG; VRM 500mA outputs are SIGNAL LEVEL, 28 AWG.
+  const min = defOf(p, f.sourceNodeId)?.role === 'regulator' ? (f.amps >= 2 ? 22 : 28)
+    : table.find(([amps]) => f.amps! <= amps)?.[1] ?? 12
   return p.wires.filter(w => f.wireIds.includes(w.id) && w.awg > min).map(w =>
-    err('R622', `${nameOf(p, f.pdNodeId)} ${channel(f.slot.group)} ${f.amps}A: kablo en az ${min} AWG olmalı (şu an ${w.awg} AWG).`, [f.pdNodeId, ...f.loadNodeIds], [w.id]))
+    err('R622', `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group)} ${f.amps}A: kablo en az ${min} AWG olmalı (şu an ${w.awg} AWG).`, [f.sourceNodeId, ...f.loadNodeIds], [w.id]))
 })
 
 /** Polarity of each net from the power ports on it. */
@@ -186,6 +201,42 @@ const motorPairs: Rule = ({ project: p, nets }) => p.nodes.flatMap((n) => {
   return [warn('iyi-uygulama', other === 'motor' ? `${nameOf(p, n.id)} sürücüsüne motor bağlı değil.` : `${nameOf(p, n.id)} motoru bir sürücüye bağlı değil.`, [n.id])]
 })
 
+/** R621 Table 8-3: an additional (non-radio) VRM is protected by up to 20A, at most 3 VRMs/PCMs/PHs per breaker, nothing else on it. */
+const regulatorBreaker: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
+  if (defOf(p, f.sourceNodeId)?.role !== 'pd') return []
+  const vrms = f.loadNodeIds.filter(id => defOf(p, id)?.role === 'regulator')
+  if (!vrms.length) return []
+  const problems = [
+    f.amps !== undefined && f.amps > 20 && `şu an ${f.amps}A, en çok 20A`,
+    vrms.length > 3 && `${vrms.length} VRM, en çok 3`,
+    vrms.length < f.loadNodeIds.length && 'kanalda VRM dışında yük var',
+  ].filter(Boolean)
+  return problems.length
+    ? [err('R621', `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group)}: VRM kanalı kurala uymuyor (${problems.join(', ')}).`, [f.sourceNodeId, ...f.loadNodeIds], f.wireIds)]
+    : []
+})
+
+/** Wires per terminal beyond the port's `maxWires` (PD terminals are R618's). */
+const capacity: Rule = ({ project: p }) => p.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  if (!def || def.role === 'pd') return []
+  return def.ports.flatMap((port) => {
+    const ws = p.wires.filter(w => same(w.from, [n.id, port.id]) || same(w.to, [n.id, port.id]))
+    const max = port.maxWires ?? 1
+    return ws.length > max
+      ? [err('iyi-uygulama', `${nameOf(p, n.id)} ${port.label} terminalinde ${ws.length} kablo var; bu terminale en fazla ${max} kablo girer.`, [n.id], ws.map(w => w.id))]
+      : []
+  })
+})
+
+/** The Through Bore Encoder is powered from the roboRIO DIO header, so a signal lead on a DIO port is the whole hookup. */
+const encoder: Rule = ({ project: p, nets }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
+  const dio = catalog[n.device]!.ports.filter(x => x.kind === 'signal').some(x => nets.ports(nets.of([n.id, x.id]))
+    .some(r => defOf(p, r[0])?.role === 'controller' && /^dio\d+$/.test(r[1])))
+  return dio ? [] : [warn('iyi-uygulama', `${nameOf(p, n.id)} sinyal ucu roboRIO DIO portuna bağlı değil; güç ve toprak da DIO başlığından gelir.`, [n.id])]
+})
+
 export const powerRules: Rule[] = [
-  battery, mainPath, supply, unfused, fuseRating, onePerTerminal, oneController, wireGauge, wireColor, reversed, signalLight, motorPairs,
+  battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
+  wireColor, reversed, signalLight, motorPairs, encoder,
 ]

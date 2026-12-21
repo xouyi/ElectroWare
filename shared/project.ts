@@ -91,6 +91,14 @@ export function partnerPort(def: DeviceDef, portId: string): string | undefined 
 }
 
 const same = (a: PortRef, b: PortRef) => a[0] === b[0] && a[1] === b[1]
+
+/** True when the port already holds `maxWires ?? 1` wires. WAGO ('any') ports are never full here; validation reports overfill. */
+export function portFull(p: Project, ref: PortRef): boolean {
+  const def = catalog[p.nodes.find(n => n.id === ref[0])?.device ?? '']
+  const port = def?.ports.find(x => x.id === ref[1])
+  if (!port || port.kind === 'any') return false
+  return p.wires.filter(w => same(w.from, ref) || same(w.to, ref)).length >= (port.maxWires ?? 1)
+}
 const linked = (p: Project, a: PortRef, b: PortRef) =>
   p.wires.some(w => (same(w.from, a) && same(w.to, b)) || (same(w.from, b) && same(w.to, a)))
 
@@ -106,7 +114,7 @@ function defaults(a: PortDef, b: PortDef): { awg: number; color: string } {
   return { awg: 22, color: 'white' }
 }
 
-/** Adds a wire, plus its partner wire when `paired`. Returns the same project for self loops and duplicates. */
+/** Adds a wire, plus its partner wire when `paired`. Returns the same project for self loops, duplicates and full terminals. */
 export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean): Project {
   const defOf = (id: string) => {
     const n = p.nodes.find(n => n.id === id)
@@ -117,7 +125,8 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean)
   let next = 1
   const add = (a: PortRef, b: PortRef) => {
     const pa = portOf(a), pb = portOf(b)
-    if (!pa || !pb || same(a, b) || linked({ ...p, wires }, a, b)) return
+    const q = { ...p, wires }
+    if (!pa || !pb || same(a, b) || linked(q, a, b) || portFull(q, a) || portFull(q, b)) return
     while (wires.some(w => w.id === `w${next}`)) next++
     wires.push({ id: `w${next}`, from: a, to: b, waypoints: [], ...defaults(pa, pb) })
   }

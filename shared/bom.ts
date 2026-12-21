@@ -22,7 +22,8 @@ export function buildBom(p: Project): Bom {
     }
   }
   const awgOf = new Map(p.wires.map(w => [w.id, w.awg]))
-  const channels = traceFeeds(p, buildNets(p)).map((f) => {
+  const isPd = (id: string) => catalog[p.nodes.find(n => n.id === id)?.device ?? '']?.role === 'pd'
+  const channels = traceFeeds(p, buildNets(p)).filter(f => isPd(f.sourceNodeId)).map((f) => {
     const awgs = f.wireIds.map(id => awgOf.get(id)).filter((a): a is number => a !== undefined)
     return {
       channel: f.slot.id,

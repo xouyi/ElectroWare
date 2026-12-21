@@ -7,7 +7,7 @@
 // https://www.ni.com/docs/en-US/bundle/roborio-20-specs/page/specs.html (14.6 cm x 14.3 cm)
 // https://wiki.penfieldrobotics.com/wiki/images/d/d1/RoboRIO_User_Manual.pdf (copy of the NI roboRIO user manual:
 //   figure 1 DIO 0 at the top to 9 at the bottom, header pins GND / 5V / S from the board edge inward; figure 8, table 7)
-// Power, CAN, RSL, Ethernet and the DIO signal pins are modelled; the DIO 5V/GND pins and PWM/AI/relay/MXP are left out.
+// Power, CAN, RSL, Ethernet, one USB host port and the DIO signal pins are modelled; the DIO 5V/GND pins and PWM/AI/relay/MXP are left out.
 import type { DeviceDef } from '../types'
 
 export const roborio: DeviceDef = {
@@ -26,6 +26,8 @@ export const roborio: DeviceDef = {
     { id: 'neg', label: 'C', kind: 'power_neg', x: 4.57, y: 2.69 },
     { id: 'can_l', label: 'L (GRN)', kind: 'can_l', x: 1.62, y: 2.95 },
     { id: 'can_h', label: 'H (YEL)', kind: 'can_h', x: 1.62, y: 3.46 },
+    // Upper USB-A host port (USB 2.0 host, used by the CANivore).
+    { id: 'usb', label: 'USB', kind: 'signal', x: 9.11, y: 1.8 },
     { id: 'ethernet', label: 'Ethernet', kind: 'ethernet', x: 11.37, y: 2.76 },
     { id: 'rsl_s', label: 'S', kind: 'signal', x: 3.25, y: 16.07 },
     { id: 'rsl_gnd', label: 'GND', kind: 'signal', x: 3.25, y: 16.35 },

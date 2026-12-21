@@ -1,4 +1,5 @@
 // CAN wiring practice: WPILib/CTRE/REV docs (daisy chain, two 120 ohm terminators, H = yellow, L = green).
+// Second bus: 2026 Game Manual R717 (a CANivore on the roboRIO USB adds a CAN bus; each bus is checked on its own).
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
 import type { Project } from '../../project'
@@ -13,28 +14,39 @@ const finding = (severity: Finding['severity'], message: string, nodeIds: string
   ({ severity, rule: 'iyi-uygulama', message, nodeIds: [...new Set(nodeIds)], wireIds })
 const canPorts = (d: DeviceDef | undefined, kind: 'can_h' | 'can_l') => (d?.ports ?? []).filter(x => x.kind === kind)
 
-/** The bus: nodes on the controller's CAN H net, or null when no wire touches a controller's CAN ports. */
-function bus({ project: p, nets }: Ctx) {
-  const ctrls = p.nodes.filter(n => defOf(p, n.id)?.role === 'controller')
-  const touched = ctrls.filter(c => p.wires.some(w => [w.from, w.to].some(r => r[0] === c.id && /^can_[hl]/.test(r[1]))))
-  const first = touched[0]
-  if (!first) return null
-  const hNet = nets.of([first.id, 'can_h']), lNet = nets.of([first.id, 'can_l'])
+interface Bus { root: string; hNet: number; onNet: (id: string) => boolean }
+
+/**
+ * The roboRIO bus (once a wire touches a controller's CAN ports) and one bus per CANivore whose USB port is wired to
+ * a controller. Empty when the controller's CAN ports are bare and no CANivore is attached.
+ */
+function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes'] } {
+  const role = (id: string) => defOf(p, id)?.role
+  const ctrls = p.nodes.filter(n => role(n.id) === 'controller')
+  const first = ctrls.find(c => p.wires.some(w => [w.from, w.to].some(r => r[0] === c.id && /^can_[hl]/.test(r[1]))))
+  const bridges = p.nodes.filter(n => role(n.id) === 'can_bridge'
+    && nets.ports(nets.of([n.id, 'usb'])).some(r => role(r[0]) === 'controller'))
   const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
+  const list = [...(first ? [first] : []), ...bridges].map((r): Bus => {
+    const hNet = nets.of([r.id, 'can_h']), lNet = nets.of([r.id, 'can_l'])
+    return { root: r.id, hNet, onNet: id => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
+  })
   const canNodes = p.nodes.filter(n => canPorts(defOf(p, n.id), 'can_h').length || canPorts(defOf(p, n.id), 'can_l').length)
-  return { root: first.id, hNet, canNodes, onNet: (id: string) => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
+  return { list, canNodes }
 }
 
 const missing: Rule = (ctx) => {
-  const b = bus(ctx)
-  if (!b) return []
-  return b.canNodes.filter(n => !b.onNet(n.id) && defOf(ctx.project, n.id)?.role !== 'junction').map(n =>
-    finding('error', `${nameOf(ctx.project, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de ${nameOf(ctx.project, b.root)} kontrolcüsünden ona ulaşmalı).`, [n.id]))
+  const { list, canNodes } = buses(ctx)
+  if (!list.length) return []
+  const p = ctx.project
+  const roots = list.map(b => nameOf(p, b.root)).join(' ya da ')
+  return canNodes.filter(n => !list.some(b => b.onNet(n.id)) && defOf(p, n.id)?.role !== 'junction').map(n =>
+    finding('error', `${nameOf(p, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de ${roots} kökünden ona ulaşmalı).`, [n.id]))
 }
 
 const swapped: Rule = (ctx) => {
   const { project: p, nets } = ctx
-  if (!bus(ctx)) return []
+  if (!buses(ctx).list.length) return []
   const seen = new Set<number>()
   return p.wires.flatMap((w) => {
     const net = nets.of(w.from)
@@ -48,25 +60,24 @@ const swapped: Rule = (ctx) => {
 }
 
 const termination: Rule = (ctx) => {
-  const b = bus(ctx)
-  if (!b) return []
+  const { list, canNodes } = buses(ctx)
   const { project: p } = ctx
-  const ends = b.canNodes.filter((n) => {
-    const d = defOf(p, n.id)
-    return b.onNet(n.id) && (d?.canTermination === 'fixed' || (d?.canTermination === 'switch' && n.termination === true))
+  return list.flatMap((b) => {
+    const ends = canNodes.filter((n) => {
+      const d = defOf(p, n.id)
+      return b.onNet(n.id) && (d?.canTermination === 'fixed' || (d?.canTermination === 'switch' && n.termination === true))
+    })
+    if (ends.length === 2) return []
+    const names = ends.map(n => nameOf(p, n.id)).join(', ') || 'yok'
+    return [finding('error', `${nameOf(p, b.root)} CAN hattında tam 2 sonlandırma direnci olmalı (şu an ${ends.length}: ${names}).`, ends.map(n => n.id))]
   })
-  if (ends.length === 2) return []
-  const names = ends.map(n => nameOf(p, n.id)).join(', ') || 'yok'
-  return [finding('error', `CAN hattında tam 2 sonlandırma direnci olmalı (şu an ${ends.length}: ${names}).`, ends.map(n => n.id))]
 }
 
 /**
  * Star topology: a junction on the H net whose removal leaves two or more downstream arms (not the one holding the controller) of two or more CAN devices each.
  * A stub to a single device (the usual WAGO splice) stays legal.
  */
-const star: Rule = (ctx) => {
-  const b = bus(ctx)
-  if (!b) return []
+const star: Rule = ctx => buses(ctx).list.flatMap((b) => {
   const { project: p, nets } = ctx
   const edges = new Map<string, Set<string>>()
   for (const w of p.wires) {
@@ -90,13 +101,22 @@ const star: Rule = (ctx) => {
       ? [finding('warning', `${nameOf(p, j.id)} CAN hattını birden fazla cihazlı kollara ayırıyor; CAN hattı yıldız değil, tek zincir (daisy chain) olmalı.`, [j.id])]
       : []
   })
-}
+})
 
-const duplicateIds: Rule = ({ project: p }) => {
+/** Same device type and id on one bus. A device on no bus clashes with every bus (it may be wired to any of them). */
+const duplicateIds: Rule = (ctx) => {
+  const { project: p } = ctx
+  const { list } = buses(ctx)
+  const busOf = (id: string) => list.findIndex(b => b.onNet(id))
   const groups = new Map<string, string[]>()
   for (const n of p.nodes) if (n.canId !== undefined) groups.set(`${n.device}:${n.canId}`, [...(groups.get(`${n.device}:${n.canId}`) ?? []), n.id])
-  return [...groups].filter(([, ids]) => ids.length > 1).map(([k, ids]) =>
-    finding('warning', `${ids.map(id => nameOf(p, id)).join(', ')} aynı CAN kimliğini (${k.split(':')[1]}) kullanıyor; aynı tür cihazların kimliği farklı olmalı.`, ids))
+  return [...groups].flatMap(([k, ids]) => {
+    const bus = ids.map(busOf)
+    const clash = ids.filter((_, i) => bus.some((b, j) => j !== i && (b === bus[i] || b < 0 || bus[i]! < 0)))
+    return clash.length > 1
+      ? [finding('warning', `${clash.map(id => nameOf(p, id)).join(', ')} aynı CAN kimliğini (${k.split(':')[1]}) kullanıyor; aynı tür cihazların kimliği aynı hatta farklı olmalı.`, clash)]
+      : []
+  })
 }
 
 export const canRules: Rule[] = [missing, swapped, termination, star, duplicateIds]

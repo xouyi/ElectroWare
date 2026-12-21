@@ -126,7 +126,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       v-else
       class="absolute inset-0 flex items-center justify-center overflow-hidden border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
     >
-      {{ def.name }}
+      {{ def.shortName ?? def.name }}
     </div>
 
     <span

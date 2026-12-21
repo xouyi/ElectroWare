@@ -3,9 +3,12 @@ useHead({ title: 'Devre Tasarımı' })
 
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
+import { swerveRobot } from '../../shared/engine/fixtures'
+import { emptyProject } from '../../shared/project'
+import type { Project } from '../../shared/project'
 
 const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
-const canvas = ref<{ focusNode: (id: string) => void }>()
+const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
@@ -39,7 +42,17 @@ async function onFile(e: Event) {
   if (file) importJson(await file.text())
 }
 
-const askNew = () => (project.value.nodes.length ? (confirmNew.value = true) : newProject())
+let start: () => Project = emptyProject
+async function openNew() {
+  newProject(start)
+  await nextTick()
+  canvas.value?.fitView()
+}
+function askNew(next: () => Project) {
+  start = next
+  if (project.value.nodes.length) confirmNew.value = true
+  else openNew()
+}
 </script>
 
 <template>
@@ -69,7 +82,15 @@ const askNew = () => (project.value.nodes.length ? (confirmNew.value = true) : n
           Çift kablo
         </label>
         <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
-        <ElfButton variant="outline" size="sm" @click="askNew">Yeni</ElfButton>
+        <ElfDropdownMenu>
+          <ElfDropdownMenuTrigger as-child>
+            <ElfButton variant="outline" size="sm">Yeni</ElfButton>
+          </ElfDropdownMenuTrigger>
+          <ElfDropdownMenuContent align="end" class="w-48">
+            <ElfDropdownMenuItem @select="askNew(emptyProject)">Boş proje</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(swerveRobot)">Örnek: Swerve şasi</ElfDropdownMenuItem>
+          </ElfDropdownMenuContent>
+        </ElfDropdownMenu>
         <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
@@ -117,7 +138,7 @@ const askNew = () => (project.value.nodes.length ? (confirmNew.value = true) : n
       </ElfAlertDialogHeader>
       <ElfAlertDialogFooter>
         <ElfAlertDialogCancel>Vazgeç</ElfAlertDialogCancel>
-        <ElfAlertDialogAction @click="newProject">Yeni proje</ElfAlertDialogAction>
+        <ElfAlertDialogAction @click="openNew">Yeni proje</ElfAlertDialogAction>
       </ElfAlertDialogFooter>
     </ElfAlertDialogContent>
   </ElfAlertDialog>

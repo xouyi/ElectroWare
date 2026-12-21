@@ -4,7 +4,7 @@ import type { Connection, Edge, Node, NodeDragEvent } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
-import { canConnect } from '../../shared/project'
+import { canConnect, portFull } from '../../shared/project'
 import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
 import WireEdge from './WireEdge.vue'
@@ -12,7 +12,7 @@ import type { WireData } from './WireEdge.vue'
 
 const CELL = 16
 const { project, selection, findings, addNode, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
-const { screenToFlowCoordinate, setCenter, findNode } = useVueFlow('sim')
+const { screenToFlowCoordinate, setCenter, findNode, fitView } = useVueFlow('sim')
 
 const root = ref<HTMLElement>()
 const focused = ref<string>()
@@ -58,9 +58,12 @@ const portOf = (nodeId: string, portId?: string | null) => {
   return n && portId ? catalog[n.device]?.ports.find(p => p.id === portId) : undefined
 }
 
-function isValidConnection(c: Connection) {
+// Vue Flow also runs this on every edge it is given: an existing wire is valid even though it fills its terminals.
+function isValidConnection(c: Connection | Edge) {
+  if ('id' in c && project.value.wires.some(w => w.id === c.id)) return true
   const a = portOf(c.source, c.sourceHandle), b = portOf(c.target, c.targetHandle)
   return !!a && !!b && !(c.source === c.target && a.id === b.id) && canConnect(a, b)
+    && !portFull(project.value, [c.source, a.id]) && !portFull(project.value, [c.target, b.id])
 }
 
 function onConnect(c: Connection) {
@@ -119,7 +122,7 @@ function focusNode(id: string) {
   setCenter(n.position.x + n.dimensions.width / 2, n.position.y + n.dimensions.height / 2, { zoom: 1, duration: 300 })
 }
 
-defineExpose({ focusNode })
+defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
 </script>
 
 <template>
