@@ -22,14 +22,14 @@ function bus({ project: p, nets }: Ctx) {
   const hNet = nets.of([first.id, 'can_h']), lNet = nets.of([first.id, 'can_l'])
   const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
   const canNodes = p.nodes.filter(n => canPorts(defOf(p, n.id), 'can_h').length || canPorts(defOf(p, n.id), 'can_l').length)
-  return { hNet, canNodes, onNet: (id: string) => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
+  return { root: first.id, hNet, canNodes, onNet: (id: string) => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
 }
 
 const missing: Rule = (ctx) => {
   const b = bus(ctx)
   if (!b) return []
   return b.canNodes.filter(n => !b.onNet(n.id) && defOf(ctx.project, n.id)?.role !== 'junction').map(n =>
-    finding('error', `${nameOf(ctx.project, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de roboRIO'dan ona ulaşmalı).`, [n.id]))
+    finding('error', `${nameOf(ctx.project, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de ${nameOf(ctx.project, b.root)} kontrolcüsünden ona ulaşmalı).`, [n.id]))
 }
 
 const swapped: Rule = (ctx) => {
@@ -61,7 +61,7 @@ const termination: Rule = (ctx) => {
 }
 
 /**
- * Star topology: a junction on the H net whose removal leaves two or more arms of two or more CAN devices each.
+ * Star topology: a junction on the H net whose removal leaves two or more downstream arms (not the one holding the controller) of two or more CAN devices each.
  * A stub to a single device (the usual WAGO splice) stays legal.
  */
 const star: Rule = (ctx) => {
@@ -76,7 +76,7 @@ const star: Rule = (ctx) => {
   const isDevice = (id: string) => defOf(p, id)?.role !== 'junction'
   return p.nodes.filter(n => defOf(p, n.id)?.role === 'junction' && edges.has(n.id)).flatMap((j) => {
     const left = new Set(edges.get(j.id))
-    const arms: number[] = []
+    const arms: number[] = [] // devices per arm; the arm holding the controller is the upstream trunk and is skipped
     while (left.size) {
       const start = left.values().next().value!
       const comp = new Set([start]), todo = [start]
@@ -84,7 +84,7 @@ const star: Rule = (ctx) => {
         for (const nx of edges.get(cur) ?? []) if (nx !== j.id && !comp.has(nx)) { comp.add(nx); todo.push(nx) }
       }
       comp.forEach(id => left.delete(id))
-      arms.push([...comp].filter(isDevice).length)
+      if (!comp.has(b.root)) arms.push([...comp].filter(isDevice).length)
     }
     return arms.filter(c => c >= 2).length >= 2
       ? [finding('warning', `${nameOf(p, j.id)} CAN hattını birden fazla cihazlı kollara ayırıyor; CAN hattı yıldız değil, tek zincir (daisy chain) olmalı.`, [j.id])]

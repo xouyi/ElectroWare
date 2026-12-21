@@ -54,15 +54,34 @@ test('adding a terminator part to a terminated bus: error (three terminators)', 
   expect(f[0]!.nodeIds.sort()).toEqual(['pdh', 'rio', 't1'])
 })
 
+test('a mid-chain splice with a single-device stub is not a star', () => {
+  // rio -> pdh -> wago(stub kr1) -> sm1 -> pg1: arms {rio, pdh}, {kr1}, {sm1, pg1}.
+  let p = referenceRobot()
+  p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
+  p = add(p, ['pg1', 'pigeon2'])
+  for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
+    p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+    p = wire(p, ['pdh', `can_${s}_2`], [w, 'p1'])
+    p = wire(p, [w, 'p2'], ['kr1', `can_${s}`])
+    p = wire(p, [w, 'p3'], ['sm1', `can_${s}_1`])
+    p = wire(p, ['sm1', `can_${s}_2`], ['pg1', `can_${s}_1`])
+  }
+  p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
+  p = add(p, ['t1', 'can_terminator'])
+  p = wire(wire(p, ['pg1', 'can_h_2'], ['t1', 'can_h']), ['pg1', 'can_l_2'], ['t1', 'can_l'])
+  expect(can(p)).toEqual([])
+})
+
 test('branching the bus into two multi-device arms at a wago is a warning', () => {
-  // sm1 -> wx -> {pdh, pg1 -> pg2}: the arm through sm1 holds rio, kr1, sm1; the arm via pg1 holds pg1, pg2.
-  let p = add(referenceRobot(), ['pg1', 'pigeon2'], ['pg2', 'pigeon2'], ['wxh', 'wago'], ['wxl', 'wago'])
+  // sm1 -> wx -> {pdh -> pg3, pg1 -> pg2}: two downstream arms of two devices each.
+  let p = add(referenceRobot(), ['pg1', 'pigeon2'], ['pg2', 'pigeon2'], ['pg3', 'pigeon2'], ['wxh', 'wago'], ['wxl', 'wago'])
   for (const [w, s] of [['wxh', 'h'], ['wxl', 'l']] as const) {
     p = dropWire(p, ['sm1', `can_${s}_2`], ['pdh', `can_${s}_1`])
     p = wire(p, ['sm1', `can_${s}_2`], [w, 'p1'])
     p = wire(p, [w, 'p2'], ['pdh', `can_${s}_1`])
     p = wire(p, [w, 'p3'], ['pg1', `can_${s}_1`])
     p = wire(p, ['pg1', `can_${s}_2`], ['pg2', `can_${s}_1`])
+    p = wire(p, ['pdh', `can_${s}_2`], ['pg3', `can_${s}_1`])
   }
   const f = can(p)
   expect(f).toHaveLength(1)
