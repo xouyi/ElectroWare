@@ -98,6 +98,7 @@ export function useProject() {
       if (s) { set(s); selection.value = {} }
     },
     runValidation() { findings.value = validate(project.value) },
+    renameProject: (name: string) => commit(p => (name.trim().slice(0, 60) || 'Yeni proje') === p.name ? p : { ...p, name: name.trim().slice(0, 60) || 'Yeni proje' }),
     newProject() { commit(() => emptyProject()); selection.value = {} },
     importJson(text: string) {
       try {

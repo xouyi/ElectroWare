@@ -1,15 +1,59 @@
 <script setup lang="ts">
 useHead({ title: 'Devre Tasarımı' })
 
-const { project, paired, canUndo, canRedo, undo, redo, runValidation } = useProject()
+import { toast } from '@xouyi/elfui'
+import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
+
+const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
 const canvas = ref<{ focusNode: (id: string) => void }>()
+const fileInput = ref<HTMLInputElement>()
+const confirmNew = ref(false)
+const printImage = ref('')
+
+const onRename = (e: Event) => {
+  const el = e.target as HTMLInputElement
+  renameProject(el.value)
+  el.value = project.value.name
+}
+
+const run = async (job: () => Promise<void>) => {
+  try { await job() } catch (e) { toast((e as Error).message || 'Dışa aktarma başarısız.', { variant: 'destructive' }) }
+}
+
+function saveProject() {
+  const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }))
+  downloadUrl(url, `${slug(project.value.name)}.json`)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+const print = () => run(async () => {
+  printImage.value = await diagramImage('png')
+  await nextTick()
+  window.print()
+})
+
+async function onFile(e: Event) {
+  const el = e.target as HTMLInputElement
+  const file = el.files?.[0]
+  el.value = ''
+  if (file) importJson(await file.text())
+}
+
+const askNew = () => (project.value.nodes.length ? (confirmNew.value = true) : newProject())
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col">
+  <div class="flex h-dvh flex-col print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
       <span class="font-semibold text-primary">Novatron Sim</span>
-      <span class="truncate text-sm text-muted-foreground">{{ project.name }}</span>
+      <ElfInput
+        :model-value="project.name"
+        class="h-8 w-56"
+        maxlength="60"
+        aria-label="Proje adı"
+        @change="onRename"
+        @keydown.enter="($event.target as HTMLInputElement).blur()"
+      />
       <div class="ml-auto flex items-center gap-2">
         <ElfButton variant="ghost" size="sm" :disabled="!canUndo" title="Geri Al (Ctrl+Z)" @click="undo">Geri Al</ElfButton>
         <ElfButton variant="ghost" size="sm" :disabled="!canRedo" title="Yinele (Ctrl+Shift+Z)" @click="redo">Yinele</ElfButton>
@@ -18,6 +62,20 @@ const canvas = ref<{ focusNode: (id: string) => void }>()
           Çift kablo
         </label>
         <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
+        <ElfButton variant="outline" size="sm" @click="askNew">Yeni</ElfButton>
+        <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>
+        <ElfDropdownMenu>
+          <ElfDropdownMenuTrigger as-child>
+            <ElfButton variant="outline" size="sm">Dışa Aktar</ElfButton>
+          </ElfDropdownMenuTrigger>
+          <ElfDropdownMenuContent align="end" class="w-48">
+            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="print">Yazdır / PDF</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="saveProject">Proje (JSON)</ElfDropdownMenuItem>
+          </ElfDropdownMenuContent>
+        </ElfDropdownMenu>
+        <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" aria-label="Proje dosyası seç" @change="onFile">
       </div>
     </header>
     <div class="grid min-h-0 flex-1 grid-cols-[16rem_1fr_20rem]">
@@ -39,4 +97,21 @@ const canvas = ref<{ focusNode: (id: string) => void }>()
       </aside>
     </div>
   </div>
+
+  <PrintSheet :image="printImage" />
+
+  <ElfAlertDialog v-model:open="confirmNew">
+    <ElfAlertDialogContent>
+      <ElfAlertDialogHeader>
+        <ElfAlertDialogTitle>Yeni proje açılsın mı?</ElfAlertDialogTitle>
+        <ElfAlertDialogDescription>
+          Mevcut devre tuvalden kaldırılır. Pişman olursan "Geri Al" ile geri getirebilirsin.
+        </ElfAlertDialogDescription>
+      </ElfAlertDialogHeader>
+      <ElfAlertDialogFooter>
+        <ElfAlertDialogCancel>Vazgeç</ElfAlertDialogCancel>
+        <ElfAlertDialogAction @click="newProject">Yeni proje</ElfAlertDialogAction>
+      </ElfAlertDialogFooter>
+    </ElfAlertDialogContent>
+  </ElfAlertDialog>
 </template>
