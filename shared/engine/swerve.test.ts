@@ -150,10 +150,9 @@ test('a CANivore bus with one terminator is an error that leaves the roboRIO bus
   expect(f[0]!.nodeIds).toEqual(['tz'])
 })
 
-test('a CANivore that is not on the roboRIO USB port leaves its devices off every bus', () => {
-  const p = dropWire(canivoreBench(), ['rio', 'usb'], ['cv', 'usb'])
-  const missing = can(p).filter(x => x.severity === 'error').flatMap(x => x.nodeIds)
-  expect(missing).toEqual(expect.arrayContaining(['pa', 'pb']))
+test('a CANivore off the roboRIO USB port is the one R717 error; its devices are not also reported missing', () => {
+  const f = can(dropWire(canivoreBench(), ['rio', 'usb'], ['cv', 'usb']))
+  expect(f.map(x => [x.rule, x.nodeIds])).toEqual([['R717', ['cv']]])
 })
 
 test('the same CAN id on two buses is not a warning; on one bus it is', () => {
@@ -176,4 +175,34 @@ test('the print sheet lists PD channels only', () => {
   const b = buildBom(swerveRobot())
   expect(b.channels.every(c => /^ch\d\d$/.test(c.channel))).toBe(true)
   expect(b.channels.length).toBe(12)
+})
+
+/** A CANivore bus only: the roboRIO's own CAN ports are bare. */
+const canivoreOnly = (): Project => {
+  const p = canivoreBench()
+  return { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => ['rio', 'wh', 'wl', 'kr1', 'sm1', 'pdh'].includes(r[0]) && /^(can_|p\d)/.test(r[1]))) }
+}
+
+test('a roboRIO with bare CAN ports gets no finding from a CANivore bus', () => {
+  const p = canivoreOnly()
+  expect(can(p).some(x => x.nodeIds.includes('rio'))).toBe(false)
+})
+
+test('a CANivore with CAN wires but no USB lead is an error, and its bus is still checked', () => {
+  const p = dropWire(canivoreOnly(), ['rio', 'usb'], ['cv', 'usb'])
+  const f = can(p)
+  expect(f.some(x => x.severity === 'error' && x.rule === 'R717' && x.nodeIds.includes('cv'))).toBe(true)
+  const cut = can({ ...p, nodes: p.nodes.map(n => (n.id === 'cv' ? { ...n, termination: false } : n)) })
+  expect(cut.some(x => x.message.includes('sonlandırma') && x.nodeIds.includes('tz'))).toBe(true)
+})
+
+test('a USB-less CANivore with no V+ wire is not powered', () => {
+  const p = dropWire(canivoreBench(), ['rio', 'usb'], ['cv', 'usb'])
+  expect(power(p).some(x => x.nodeIds.includes('cv'))).toBe(true)
+  expect(power(canivoreBench()).some(x => x.nodeIds.includes('cv'))).toBe(false)
+})
+
+test('a CANivore USB lead on a roboRIO DIO pin does not make a bus root', () => {
+  const p = wire(dropWire(canivoreOnly(), ['rio', 'usb'], ['cv', 'usb']), ['rio', 'dio0'], ['cv', 'usb'])
+  expect(can(p).some(x => x.rule === 'R717' && x.nodeIds.includes('cv'))).toBe(true)
 })

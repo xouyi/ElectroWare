@@ -3,6 +3,7 @@
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
 import type { Project } from '../../project'
+import type { Nets } from '../nets'
 import type { Ctx, Finding, Rule } from '../validate'
 
 const defOf = (p: Project, id: string): DeviceDef | undefined => catalog[p.nodes.find(n => n.id === id)?.device ?? '']
@@ -13,19 +14,23 @@ const nameOf = (p: Project, id: string) => {
 const finding = (severity: Finding['severity'], message: string, nodeIds: string[], wireIds: string[] = []): Finding =>
   ({ severity, rule: 'iyi-uygulama', message, nodeIds: [...new Set(nodeIds)], wireIds })
 const canPorts = (d: DeviceDef | undefined, kind: 'can_h' | 'can_l') => (d?.ports ?? []).filter(x => x.kind === kind)
+const hasCanWire = (p: Project, id: string) => p.wires.some(w => [w.from, w.to].some(r => r[0] === id && /^can_[hl]/.test(r[1])))
+
+/** A CANivore's USB-C lead reaches a controller's USB host port (not just any signal pin). */
+export const usbAttached = (p: Project, nets: Nets, id: string) =>
+  nets.ports(nets.of([id, 'usb'])).some(r => defOf(p, r[0])?.role === 'controller' && r[1] === 'usb')
 
 interface Bus { root: string; hNet: number; onNet: (id: string) => boolean }
 
 /**
- * The roboRIO bus (once a wire touches a controller's CAN ports) and one bus per CANivore whose USB port is wired to
- * a controller. Empty when the controller's CAN ports are bare and no CANivore is attached.
+ * The roboRIO bus (once a wire touches a controller's CAN ports) and one bus per CANivore that is on the roboRIO USB
+ * or has a CAN wire. A CAN-wired CANivore off the USB still gets the per-bus checks; `usbHost` reports the lead.
  */
 function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes'] } {
   const role = (id: string) => defOf(p, id)?.role
   const ctrls = p.nodes.filter(n => role(n.id) === 'controller')
-  const first = ctrls.find(c => p.wires.some(w => [w.from, w.to].some(r => r[0] === c.id && /^can_[hl]/.test(r[1]))))
-  const bridges = p.nodes.filter(n => role(n.id) === 'can_bridge'
-    && nets.ports(nets.of([n.id, 'usb'])).some(r => role(r[0]) === 'controller'))
+  const first = ctrls.find(c => hasCanWire(p, c.id))
+  const bridges = p.nodes.filter(n => role(n.id) === 'can_bridge' && (usbAttached(p, nets, n.id) || hasCanWire(p, n.id)))
   const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
   const list = [...(first ? [first] : []), ...bridges].map((r): Bus => {
     const hNet = nets.of([r.id, 'can_h']), lNet = nets.of([r.id, 'can_l'])
@@ -40,7 +45,9 @@ const missing: Rule = (ctx) => {
   if (!list.length) return []
   const p = ctx.project
   const roots = list.map(b => nameOf(p, b.root)).join(' ya da ')
-  return canNodes.filter(n => !list.some(b => b.onNet(n.id)) && defOf(p, n.id)?.role !== 'junction').map(n =>
+  // A controller with bare CAN ports is not on any chain by choice; another bus's root says nothing about it.
+  const skip = (id: string) => defOf(p, id)?.role === 'junction' || (defOf(p, id)?.role === 'controller' && !hasCanWire(p, id))
+  return canNodes.filter(n => !list.some(b => b.onNet(n.id)) && !skip(n.id)).map(n =>
     finding('error', `${nameOf(p, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de ${roots} kökünden ona ulaşmalı).`, [n.id]))
 }
 
@@ -119,4 +126,9 @@ const duplicateIds: Rule = (ctx) => {
   })
 }
 
-export const canRules: Rule[] = [missing, swapped, termination, star, duplicateIds]
+/** R717: a CANivore bus reaches the roboRIO only through its USB lead. */
+const usbHost: Rule = ({ project: p, nets }) => p.nodes
+  .filter(n => defOf(p, n.id)?.role === 'can_bridge' && hasCanWire(p, n.id) && !usbAttached(p, nets, n.id))
+  .map(n => ({ ...finding('error', `${nameOf(p, n.id)} USB ucu roboRIO USB portuna bağlı değil; bu CAN hattındaki cihazlar roboRIO'ya ulaşamaz.`, [n.id]), rule: 'R717' }))
+
+export const canRules: Rule[] = [missing, swapped, termination, star, duplicateIds, usbHost]

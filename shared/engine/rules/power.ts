@@ -4,6 +4,7 @@ import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
+import { usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
 const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
@@ -76,8 +77,10 @@ const supply: Rule = ({ project: p, nets, feeds }) => {
       out.push(err('R610', `${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, [n.id]))
       continue
     }
-    // The encoder takes 5V and ground from the roboRIO DIO header (see `encoder`); a CANivore may run on USB power alone.
-    if (isEncoder(p, n.id) || (def.role === 'can_bridge' && !p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id])))) continue
+    // The encoder takes 5V and ground from the roboRIO DIO header (see `encoder`). The CANivore is USB-powered and V+/V-
+    // are optional redundancy (CTRE CANivore User's Guide; v6 docs "V+/V- or USB power"): USB on the roboRIO = powered.
+    const vWired = p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id]))
+    if (isEncoder(p, n.id) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
     if (!mine.length) {
       out.push(err(def.role === 'radio' ? 'R616' : rule, `${name} PD'nin sigortalı bir kanalından beslenmiyor.`, [n.id]))
