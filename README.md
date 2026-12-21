@@ -6,6 +6,10 @@ No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps the curren
 
 Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI (`nova` theme), Tailwind CSS v4, Vue Flow.
 
+- Theme: ElfUI `nova` (dark) by default, with the optional light `elfwood` theme selectable in the app.
+- "Yeni → Örnek: Swerve şasi" loads a built-in swerve chassis example (`swerveRobot()` in `shared/engine/fixtures.ts`).
+- `patches/` holds a Bun patch for `@xouyi/elfui` (a type fix in its Nuxt module), applied on `bun install`.
+
 ## Commands
 
 ```bash
