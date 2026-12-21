@@ -30,8 +30,10 @@ function saveProject() {
 }
 
 const print = () => run(async () => {
-  printImage.value = await diagramImage('png')
+  // An empty canvas still prints its (empty) sheet, just without a diagram.
+  printImage.value = project.value.nodes.length ? await diagramImage('png') : ''
   await nextTick()
+  await document.querySelector<HTMLImageElement>('#print-sheet img')?.decode()
   window.print()
 })
 

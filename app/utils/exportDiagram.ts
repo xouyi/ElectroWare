@@ -2,6 +2,27 @@ import { toPng, toSvg } from 'html-to-image'
 
 const PAD = 48
 
+// Copying every computed property of every element made the swerve SVG about 13 MB; these are the ones the canvas uses.
+const STYLE_PROPS = [
+  'display', 'position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'max-width', 'box-sizing', 'overflow',
+  'transform', 'transform-origin', 'translate', 'rotate', 'scale', 'z-index', 'opacity', 'visibility',
+  'flex-direction', 'align-items', 'justify-content', 'padding', 'text-align', 'white-space', 'line-height',
+  'font-family', 'font-size', 'font-weight', 'letter-spacing', 'color', 'background-color',
+  'border', 'border-color', 'border-style', 'border-width', 'border-radius', 'outline', 'outline-offset',
+  'fill', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linejoin', 'stroke-linecap',
+]
+// Device photos are ~1024px renders drawn at a few hundred pixels: embed each at most this size.
+const IMAGE_MAX = 640
+
+async function shrinkImage(url: string): Promise<Blob | undefined> {
+  const bitmap = await createImageBitmap(await (await fetch(url)).blob())
+  const k = Math.min(1, IMAGE_MAX / Math.max(bitmap.width, bitmap.height))
+  const canvas = new OffscreenCanvas(Math.round(bitmap.width * k), Math.round(bitmap.height * k))
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  // The photos are flattened onto the canvas colour (scripts/device-image.sh), so a lossy format loses nothing visible.
+  return canvas.convertToBlob({ type: 'image/webp', quality: 0.85 })
+}
+
 /** Renders the whole circuit (not just the visible part) to a data URL, without touching the user's viewport. */
 export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
   // The pane carries the pan/zoom transform; the minimap and controls live outside it.
@@ -16,7 +37,16 @@ export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
   const top = (Math.min(...rects.map(r => r.top)) - pane.top) / zoom
   const width = Math.ceil((Math.max(...rects.map(r => r.right)) - pane.left) / zoom - left + PAD * 2)
   const height = Math.ceil((Math.max(...rects.map(r => r.bottom)) - pane.top) / zoom - top + PAD * 2)
+  const images = new Map<string, Promise<Blob | undefined>>()
   const opts = {
+    includeStyleProperties: STYLE_PROPS,
+    resources: {
+      resolve: ({ url, kind }: { url: string; kind: string }) => {
+        if (kind !== 'image' || url.startsWith('data:')) return undefined
+        if (!images.has(url)) images.set(url, shrinkImage(url).catch(() => undefined))
+        return images.get(url)
+      },
+    },
     backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--elf-background').trim(),
     width,
     height,

@@ -30,12 +30,35 @@ const history = createHistory<Project>()
 const rev = ref(0)
 let timer: ReturnType<typeof setTimeout> | undefined
 
+function write() {
+  clearTimeout(timer)
+  timer = undefined
+  try { localStorage.setItem(KEY, JSON.stringify(project.value)) } catch { /* storage full or blocked: keep working in memory */ }
+}
+
 function save() {
   clearTimeout(timer)
-  timer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(project.value)) } catch { /* storage full or blocked: keep working in memory */ }
-  }, 300)
+  timer = setTimeout(write, 300)
 }
+
+// A closing tab writes its pending edit now instead of losing it with the timer.
+window.addEventListener('pagehide', () => { if (timer !== undefined) write() })
+
+// Another tab saved: adopt its project (one undo step back to ours) rather than overwrite it with our next save.
+// Not saved back, so two open tabs do not echo the same project to each other.
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY || e.newValue === null || e.newValue === JSON.stringify(project.value)) return
+  let next: Project
+  try { next = parseProject(JSON.parse(e.newValue)) } catch { return }
+  clearTimeout(timer)
+  timer = undefined
+  history.push(project.value)
+  project.value = next
+  findings.value = null
+  selection.value = {}
+  rev.value++
+  toast('Proje başka bir sekmede değiştirildi; bu sekme güncellendi. Önceki hâli "Geri Al" ile geri gelir.')
+})
 
 function set(next: Project) {
   project.value = next

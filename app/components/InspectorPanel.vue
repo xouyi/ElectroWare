@@ -17,6 +17,9 @@ const NONE = 'none'
 const ampOptions = (type: 'ato' | 'atm', current?: number) =>
   current === undefined || (OPTIONS[type] as readonly number[]).includes(current) ? OPTIONS[type] : [...OPTIONS[type], current].sort((a, b) => a - b)
 
+/** Offered gauges plus the wire's own when it is not in the list (e.g. from an imported file). */
+const awgOptions = (current: number) => (WIRE_AWGS as readonly number[]).includes(current) ? WIRE_AWGS : [...WIRE_AWGS, current].sort((a, b) => a - b)
+
 const onLabel = (e: Event) => {
   const n = node.value
   if (!n) return
@@ -85,7 +88,7 @@ const onSlot = (slotId: string, v: unknown) => {
             <ElfSelectTrigger class="w-full" aria-label="AWG"><ElfSelectValue /></ElfSelectTrigger>
           </ElfFieldControl>
           <ElfSelectContent>
-            <ElfSelectItem v-for="a in WIRE_AWGS" :key="a" :value="String(a)">{{ a }} AWG</ElfSelectItem>
+            <ElfSelectItem v-for="a in awgOptions(wire.awg)" :key="a" :value="String(a)">{{ a }} AWG</ElfSelectItem>
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>

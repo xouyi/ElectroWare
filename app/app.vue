@@ -1,10 +1,12 @@
 <script setup lang="ts">
 const { theme } = useElfTheme()
-// Browser chrome follows the active theme; `nova` is the only dark one.
+// Browser chrome follows the active theme's own tokens; `theme` is read so the tags update on a switch
+// (ElfUI sets data-theme synchronously, before the head re-renders).
+const root = () => (theme.value, getComputedStyle(document.documentElement))
 useHead({
   meta: [
-    { name: 'theme-color', content: () => (theme.value === 'nova' ? '#050505' : '#fbfdfb') },
-    { name: 'color-scheme', content: () => (theme.value === 'nova' ? 'dark' : 'light') },
+    { name: 'theme-color', content: () => root().getPropertyValue('--elf-background').trim() },
+    { name: 'color-scheme', content: () => root().colorScheme },
   ],
 })
 </script>
