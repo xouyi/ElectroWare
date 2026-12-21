@@ -32,6 +32,8 @@ export interface DeviceDef {
   height: number
   image?: string
   ports: PortDef[]
+  /** Text printed on the device that is not a port label, in grid cells (text centre). */
+  labels?: { text: string; x: number; y: number }[]
   slots?: SlotDef[]
   role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
     | 'can_device' | 'junction' | 'terminator'
