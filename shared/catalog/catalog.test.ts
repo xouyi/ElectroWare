@@ -38,3 +38,45 @@ test('pdh matches the verified channel layout', () => {
   expect(pdh.slots!.find(s => s.switched)!.id).toBe('ch23')
   expect(pdh.canTermination).toBe('switch')
 })
+
+test('swerve electronics are in the catalog', () => {
+  for (const id of ['vrm', 'mpm', 'through_bore_encoder', 'canivore', 'spark_flex', 'neo_vortex', 'neo_550']) {
+    expect(catalog[id]?.id).toBe(id)
+  }
+  expect(catalog.vrm!.role).toBe('regulator')
+  expect(catalog.mpm!.role).toBe('sub_pd')
+  expect(catalog.canivore!.role).toBe('can_bridge')
+})
+
+test('mpm has six fused channels, each with a pos and neg port', () => {
+  const mpm = catalog.mpm!
+  expect(mpm.slots!.map(s => s.id)).toEqual(['ch00', 'ch01', 'ch02', 'ch03', 'ch04', 'ch05'])
+  for (const s of mpm.slots!) {
+    expect(s.type).toBe('atm')
+    expect(mpm.ports.find(p => p.id === `${s.group}_pos`)?.kind).toBe('power_pos')
+    expect(mpm.ports.find(p => p.id === `${s.group}_neg`)?.kind).toBe('power_neg')
+  }
+})
+
+test('every maxWires is at least 1, and Kraken CAN terminals take two wires', () => {
+  for (const d of Object.values(catalog)) for (const p of d.ports) {
+    if (p.maxWires !== undefined) expect(p.maxWires).toBeGreaterThanOrEqual(1)
+  }
+  for (const id of ['kraken_x60', 'kraken_x44']) {
+    const d = catalog[id]!
+    expect(d.name).toEndWith('(Talon FX)')
+    expect(d.ports.filter(p => p.kind === 'can_h' || p.kind === 'can_l').map(p => p.maxWires)).toEqual([2, 2])
+  }
+})
+
+test('every shortName fits in 12 characters', () => {
+  for (const d of Object.values(catalog)) if (d.shortName !== undefined) expect(d.shortName.length).toBeLessThanOrEqual(12)
+  expect(catalog.wago!.shortName).toBe('WAGO')
+})
+
+test('roborio exposes ten DIO signal ports, 0 at the top', () => {
+  const dio = catalog.roborio!.ports.filter(p => /^dio\d$/.test(p.id))
+  expect(dio.map(p => p.id)).toEqual(Array.from({ length: 10 }, (_, i) => `dio${i}`))
+  expect(dio.every(p => p.kind === 'signal')).toBe(true)
+  for (let i = 1; i < 10; i++) expect(dio[i]!.y).toBeGreaterThan(dio[i - 1]!.y)
+})

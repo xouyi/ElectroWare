@@ -14,6 +14,8 @@ export interface PortDef {
   group?: string
   /** Accepted wire gauge range [thickest, thinnest] in AWG. */
   awg?: [number, number]
+  /** Wires this terminal accepts; default 1. */
+  maxWires?: number
 }
 
 export interface SlotDef {
@@ -27,6 +29,8 @@ export interface SlotDef {
 export interface DeviceDef {
   id: string
   name: string
+  /** Short name drawn on the body on the canvas. */
+  shortName?: string
   category: 'power' | 'control' | 'motor' | 'sensor'
   /** Grid cells. */
   width: number
@@ -37,7 +41,7 @@ export interface DeviceDef {
   labels?: { text: string; x: number; y: number }[]
   slots?: SlotDef[]
   role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
-    | 'can_device' | 'junction' | 'terminator'
+    | 'can_device' | 'junction' | 'terminator' | 'regulator' | 'sub_pd' | 'can_bridge'
   canTermination?: 'fixed' | 'switch'
   /** Port groups wired together inside the device. */
   internal?: string[][]

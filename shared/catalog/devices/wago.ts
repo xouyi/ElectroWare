@@ -7,6 +7,7 @@ import type { DeviceDef } from '../types'
 export const wago: DeviceDef = {
   id: 'wago',
   name: 'WAGO 221-413 Splicing Connector',
+  shortName: 'WAGO',
   category: 'power',
   width: 2, // 18.8 mm
   height: 2, // 18.6 mm

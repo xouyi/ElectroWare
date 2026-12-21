@@ -5,7 +5,9 @@
 // https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/rsl-port.html (S above GND)
 // https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/wiringpower.html (COMBICON V = positive, C = negative)
 // https://www.ni.com/docs/en-US/bundle/roborio-20-specs/page/specs.html (14.6 cm x 14.3 cm)
-// Only power, CAN, RSL and Ethernet are modelled; PWM/DIO/AI/relay/MXP headers are left out.
+// https://wiki.penfieldrobotics.com/wiki/images/d/d1/RoboRIO_User_Manual.pdf (copy of the NI roboRIO user manual:
+//   figure 1 DIO 0 at the top to 9 at the bottom, header pins GND / 5V / S from the board edge inward; figure 8, table 7)
+// Power, CAN, RSL, Ethernet and the DIO signal pins are modelled; the DIO 5V/GND pins and PWM/AI/relay/MXP are left out.
 import type { DeviceDef } from '../types'
 
 export const roborio: DeviceDef = {
@@ -27,6 +29,17 @@ export const roborio: DeviceDef = {
     { id: 'ethernet', label: 'Ethernet', kind: 'ethernet', x: 11.37, y: 2.76 },
     { id: 'rsl_s', label: 'S', kind: 'signal', x: 3.25, y: 16.07 },
     { id: 'rsl_gnd', label: 'GND', kind: 'signal', x: 3.25, y: 16.35 },
+    // DIO S pins: the innermost pin of each header.
+    { id: 'dio0', label: '0', kind: 'signal', x: 1.96, y: 7.16 },
+    { id: 'dio1', label: '1', kind: 'signal', x: 1.96, y: 8.02 },
+    { id: 'dio2', label: '2', kind: 'signal', x: 1.96, y: 8.87 },
+    { id: 'dio3', label: '3', kind: 'signal', x: 1.96, y: 9.72 },
+    { id: 'dio4', label: '4', kind: 'signal', x: 1.96, y: 10.58 },
+    { id: 'dio5', label: '5', kind: 'signal', x: 1.96, y: 11.44 },
+    { id: 'dio6', label: '6', kind: 'signal', x: 1.96, y: 12.29 },
+    { id: 'dio7', label: '7', kind: 'signal', x: 1.96, y: 13.14 },
+    { id: 'dio8', label: '8', kind: 'signal', x: 1.96, y: 14.0 },
+    { id: 'dio9', label: '9', kind: 'signal', x: 1.96, y: 14.86 },
   ],
   labels: [
     { text: 'CAN', x: 1.76, y: 2.4 },
