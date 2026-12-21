@@ -13,7 +13,10 @@ function load(): Project {
   try { raw = localStorage.getItem(KEY) } catch { return emptyProject() }
   if (raw === null) return emptyProject()
   try { return parseProject(JSON.parse(raw)) } catch {
-    toast('Kayıtlı proje okunamadı, boş proje açıldı.', { variant: 'destructive' })
+    // The first edit overwrites KEY, so keep the unreadable text where nothing writes.
+    let kept = true
+    try { localStorage.setItem(`${KEY}:backup`, raw) } catch { kept = false }
+    toast(`Kayıtlı proje okunamadı, boş proje açıldı.${kept ? ' Eski proje yedek olarak saklandı.' : ''}`, { variant: 'destructive' })
     return emptyProject()
   }
 }
