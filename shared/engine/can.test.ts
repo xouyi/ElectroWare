@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { addWire } from '../project'
+import { addWire, emptyProject, removeNode } from '../project'
 import type { PortRef, Project } from '../project'
 import { dropWire, referenceRobot } from './fixtures'
 import { buildNets } from './nets'
@@ -14,10 +14,38 @@ const wire = (p: Project, a: PortRef, b: PortRef) => addWire(p, a, b, false)
 
 test('reference robot has no CAN findings', () => { expect(can(referenceRobot())).toEqual([]) })
 
-test('project with no wire on the controller CAN ports reports nothing', () => {
+test('CAN devices with no CAN wire at all are each reported off the chain', () => {
   const p = referenceRobot()
   const bare = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]))) }
-  expect(can(bare)).toEqual([])
+  const f = can(bare).filter(x => x.severity === 'error' && x.message.includes('CAN zincirine bağlı değil'))
+  expect(f.map(x => x.nodeIds[0]).sort()).toEqual(['kr1', 'pdh', 'sm1'])
+})
+
+test('a project with no CAN device gives no CAN finding', () => {
+  expect(can({ ...emptyProject(), nodes: [{ id: 'rio', device: 'roborio', x: 0, y: 0, rotation: 0 }] })).toEqual([])
+})
+
+test('CAN devices without a roboRIO give one error', () => {
+  const f = can(removeNode(referenceRobot(), 'rio'))
+  expect(f).toHaveLength(1)
+  expect(f[0]!.severity).toBe('error')
+  expect(f[0]!.message).toContain('roboRIO')
+})
+
+test('a terminated device with a device chained past it is an error', () => {
+  let p = add(referenceRobot(), ['cc', 'cancoder'])
+  p = wire(wire(p, ['pdh', 'can_h_2'], ['cc', 'can_h_1']), ['pdh', 'can_l_2'], ['cc', 'can_l_1'])
+  const f = can(p)
+  expect(f).toHaveLength(1)
+  expect(f[0]).toMatchObject({ severity: 'error', rule: 'iyi-uygulama', nodeIds: ['pdh'] })
+})
+
+test('devices on a bus without a CAN id give one warning listing them', () => {
+  const p = referenceRobot()
+  const f = can({ ...p, nodes: p.nodes.map(n => (n.id === 'kr1' || n.id === 'sm1' ? { ...n, canId: undefined } : n)) })
+  expect(f).toHaveLength(1)
+  expect(f[0]).toMatchObject({ severity: 'warning', rule: 'iyi-uygulama' })
+  expect(f[0]!.nodeIds.sort()).toEqual(['kr1', 'sm1'])
 })
 
 test('device missing from the chain is an error naming that device', () => {
@@ -83,7 +111,8 @@ test('branching the bus into two multi-device arms at a wago is a warning', () =
     p = wire(p, ['pg1', `can_${s}_2`], ['pg2', `can_${s}_1`])
     p = wire(p, ['pdh', `can_${s}_2`], ['pg3', `can_${s}_1`])
   }
-  const f = can(p)
+  // pg3 hangs past the terminated PDH: that is the position error, not the subject here.
+  const f = can(p).filter(x => x.severity === 'warning')
   expect(f).toHaveLength(1)
   expect(f[0]!.severity).toBe('warning')
   expect(f[0]!.nodeIds).toEqual(['wxh'])

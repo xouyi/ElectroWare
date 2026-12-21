@@ -206,3 +206,28 @@ test('a CANivore USB lead on a roboRIO DIO pin does not make a bus root', () => 
   const p = wire(dropWire(canivoreOnly(), ['rio', 'usb'], ['cv', 'usb']), ['rio', 'dio0'], ['cv', 'usb'])
   expect(can(p).some(x => x.rule === 'R717' && x.nodeIds.includes('cv'))).toBe(true)
 })
+
+test('the swerve chain with both roboRIO CAN leads removed reports every device off the chain', () => {
+  const p = swerveRobot()
+  const q = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => r[0] === 'rio' && /^can_/.test(r[1]))) }
+  const off = validate(q).filter(x => x.severity === 'error' && x.message.includes('CAN zincirine bağlı değil'))
+  expect(off.length).toBe(14) // 8 Krakens, 4 CANcoders, the Pigeon and the PDH
+})
+
+test('an encoder supply on a 12V PDH channel is an error; on a VRM 5V output it is fine', () => {
+  const p = setSlot(swerveRobot(), 'pdh', 'ch02', 40)
+  const f = validate(wire(p, ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
+  expect(f.some(x => x.severity === 'error' && x.rule === 'iyi-uygulama' && x.nodeIds.includes('enc') && x.message.includes('5V'))).toBe(true)
+  expect(validate(wire(swerveRobot(), ['vrm', 'out_5v_2a_pos'], ['enc', 'pos'], true))).toEqual([])
+  // +V on the 5V output's negative terminal: wrong polarity.
+  expect(validate(wire(swerveRobot(), ['vrm', 'out_5v_2a_neg'], ['enc', 'pos'])).some(x => x.severity === 'error' && x.nodeIds.includes('enc'))).toBe(true)
+})
+
+test('a VRM fed from an MPM: its loads are told the VRM must be fed straight from the PD', () => {
+  let p = withNodes(mpmBench(), node('vrm', 'vrm', 130, 0), node('cc2', 'cancoder', 140, 0))
+  p = { ...p, nodes: p.nodes.map(n => (n.id === 'mpm' ? { ...n, slots: { ch00: 10, ch01: 10 } } : n)) }
+  p = wire(wire(p, ['mpm', 'ch01_pos'], ['vrm', 'pos'], true), ['vrm', 'out_12v_2a_pos'], ['cc2', 'pos'], true)
+  const f = power(p).find(x => x.nodeIds.includes('cc2'))!
+  expect(f.rule).toBe('R610')
+  expect(f.message).toContain('doğrudan PD')
+})

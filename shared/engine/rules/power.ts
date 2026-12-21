@@ -4,6 +4,7 @@ import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
+import { WIRE_COLORS } from '../../wire'
 import { usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
@@ -34,6 +35,8 @@ const channel = (g: string) => g.startsWith('out_')
   ? `${g.slice(4).toUpperCase().replace('_', '/').replace('MA', 'mA')} çıkışı`
   : `${Number(g.slice(2))}. kanal`
 const isEncoder = (p: Project, id: string) => defOf(p, id)?.id === 'through_bore_encoder'
+const portName = (p: Project, r: PortRef) => `${nameOf(p, r[0])} ${defOf(p, r[0])?.ports.find(x => x.id === r[1])?.label ?? ''}`.trim()
+const colorName = (c: string) => WIRE_COLORS.find(x => x.id === c)?.name.toLocaleLowerCase('tr') ?? c
 
 const battery: Rule = ({ project: p }) => {
   const bats = byRole(p, 'battery')
@@ -49,9 +52,13 @@ const mainPath: Rule = ({ project: p }) => {
   if (pds.length !== 1) out.push(err('R609', pds.length ? 'Birden fazla güç dağıtım kartı (PD) var; yalnız bir tane olmalı.' : 'Güç dağıtım kartı (PD) yok.', pds.map(n => n.id)))
   if (bats.length !== 1 || brks.length !== 1 || pds.length !== 1) return out
   const [bat, brk, pd] = [bats[0]!.id, brks[0]!.id, pds[0]!.id]
-  const legs: [PortRef, PortRef][] = [[[bat, 'pos'], [brk, 'batt']], [[brk, 'aux'], [pd, 'main_pos']], [[bat, 'neg'], [pd, 'main_neg']]]
+  // Studs swapped (battery on AUX, PD on BATT): one finding, then the gauge of those wires is still checked.
+  const swapped = !wireBetween(p, [bat, 'pos'], [brk, 'batt']) && wireBetween(p, [bat, 'pos'], [brk, 'aux']) && wireBetween(p, [brk, 'batt'], [pd, 'main_pos'])
+  if (swapped) out.push(err('iyi-uygulama', `${nameOf(p, brk)} ters bağlı: akü + kablosu BATT ucuna, ${nameOf(p, pd)} + kablosu AUX ucuna gitmeli.`, [bat, brk, pd]))
+  const [inStud, outStud] = swapped ? ['aux', 'batt'] : ['batt', 'aux']
+  const legs: [PortRef, PortRef][] = [[[bat, 'pos'], [brk, inStud]], [[brk, outStud], [pd, 'main_pos']], [[bat, 'neg'], [pd, 'main_neg']]]
   for (const [a, b] of legs) {
-    const text = `${nameOf(p, a[0])} ${a[1]} → ${nameOf(p, b[0])} ${b[1]}`
+    const text = `${portName(p, a)} → ${portName(p, b)}`
     const w = wireBetween(p, a, b)
     if (!w) out.push(err('R609', `${text} doğrudan tek kabloyla bağlı olmalı.`, [a[0], b[0]]))
     else if (w.awg > 6) out.push(err('R609', `${text} kablosu en az 6 AWG olmalı (şu an ${w.awg} AWG).`, [a[0], b[0]], [w.id]))
@@ -83,7 +90,10 @@ const supply: Rule = ({ project: p, nets, feeds }) => {
     if (isEncoder(p, n.id) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
     if (!mine.length) {
-      out.push(err(def.role === 'radio' ? 'R616' : rule, `${name} PD'nin sigortalı bir kanalından beslenmiyor.`, [n.id]))
+      // A load on a VRM / MPM output is unfed because that VRM / MPM is not itself on a PD channel (e.g. VRM on an MPM).
+      const sub = nets.ports(nets.of([n.id, pos.id])).find(r => r[1] !== 'pos' && ['regulator', 'sub_pd'].includes(defOf(p, r[0])?.role ?? ''))?.[0]
+      const hint = sub ? ` ${nameOf(p, sub)} doğrudan PD'nin bir kanalından beslenmeli; VRM ya da MPM başka bir VRM/MPM çıkışından beslenemez.` : ''
+      out.push(err(def.role === 'radio' ? 'R616' : rule, `${name} PD'nin sigortalı bir kanalından beslenmiyor.${hint}`, [n.id, ...(sub ? [sub] : [])]))
       continue
     }
     if (mine.length > 1) {
@@ -159,8 +169,8 @@ const polarity = ({ project: p, nets }: Ctx, w: Wire) => {
 const wireColor: Rule = (ctx) => ctx.project.wires.flatMap((w) => {
   const { pos, neg } = polarity(ctx, w)
   const ends = [w.from[0], w.to[0]]
-  if (pos && !neg && !POS_COLORS.has(w.color)) return [err('R624', `Artı hattaki kablo kırmızı, sarı, beyaz ya da kahverengi olmalı (şu an ${w.color}).`, ends, [w.id])]
-  if (neg && !pos && !NEG_COLORS.has(w.color)) return [err('R624', `Eksi hattaki kablo siyah ya da mavi olmalı (şu an ${w.color}).`, ends, [w.id])]
+  if (pos && !neg && !POS_COLORS.has(w.color)) return [err('R624', `Artı hattaki kablo kırmızı, sarı, beyaz ya da kahverengi olmalı (şu an ${colorName(w.color)}).`, ends, [w.id])]
+  if (neg && !pos && !NEG_COLORS.has(w.color)) return [err('R624', `Eksi hattaki kablo siyah ya da mavi olmalı (şu an ${colorName(w.color)}).`, ends, [w.id])]
   return []
 })
 
@@ -194,14 +204,30 @@ const signalLight: Rule = ({ project: p, nets }) => {
   return out
 }
 
+/**
+ * Each phase of a brushless motor reaches the same-named phase of one controller. Crossed phases on a sensored
+ * brushless motor make it stall or run rough; REV and CTRE wire A-A, B-B, C-C.
+ */
 const motorPairs: Rule = ({ project: p, nets }) => p.nodes.flatMap((n) => {
   const def = catalog[n.device]
   const other = def?.role === 'motor' ? 'motor_controller' : def?.role === 'motor_controller' && !def.integratedMotor ? 'motor' : undefined
   if (!def || !other) return []
+  const name = nameOf(p, n.id)
   const phases = def.ports.filter(x => x.kind === 'motor_phase')
-  const linked = phases.some(x => nets.ports(nets.of([n.id, x.id])).some(r => defOf(p, r[0])?.role === other))
-  if (linked) return []
-  return [warn('iyi-uygulama', other === 'motor' ? `${nameOf(p, n.id)} sürücüsüne motor bağlı değil.` : `${nameOf(p, n.id)} motoru bir sürücüye bağlı değil.`, [n.id])]
+  const reach = phases.map(x => ({ phase: x, at: nets.ports(nets.of([n.id, x.id])).filter(r => defOf(p, r[0])?.role === other) }))
+  const peers = [...new Set(reach.flatMap(x => x.at.map(r => r[0])))]
+  if (!peers.length) return [warn('iyi-uygulama', other === 'motor' ? `${name} sürücüsüne motor bağlı değil.` : `${name} motoru bir sürücüye bağlı değil.`, [n.id])]
+  const e = (message: string) => [err('iyi-uygulama', message, [n.id, ...peers])]
+  if (other === 'motor') return peers.length > 1 ? e(`${name} sürücüsüne birden fazla motor bağlı (${peers.map(id => nameOf(p, id)).join(', ')}); her sürücü tek bir motor sürer.`) : []
+  if (peers.length > 1) return e(`${name} motorunun fazları farklı sürücülere gidiyor (${peers.map(id => nameOf(p, id)).join(', ')}); üç faz da tek bir sürücüye bağlı olmalı.`)
+  const loose = reach.filter(x => !x.at.length).map(x => x.phase.id.toUpperCase())
+  if (loose.length) return e(`${name} motorunun ${loose.join(', ')} fazı sürücüye bağlı değil; üç faz da aynı sürücüye bağlı olmalı.`)
+  const crossed = reach.filter(x => x.at.some(r => r[1] !== x.phase.id))
+  if (crossed.length) {
+    const pairs = crossed.map(x => `${x.phase.id.toUpperCase()} → ${x.at.map(r => r[1].toUpperCase()).join('/')}`).join(', ')
+    return e(`${name} motorunun fazları sürücüde çapraz bağlı (${pairs}); her faz sürücünün aynı adlı ucuna (A → A, B → B, C → C) gitmeli.`)
+  }
+  return []
 })
 
 /** R621 Table 8-3: an additional (non-radio) VRM is protected by up to 20A, at most 3 VRMs/PCMs/PHs per breaker, nothing else on it. */
@@ -234,6 +260,17 @@ const capacity: Rule = ({ project: p }) => p.nodes.flatMap((n) => {
 
 /** The Through Bore Encoder is powered from the roboRIO DIO header, so a signal lead on a DIO port is the whole hookup. */
 const encoder: Rule = ({ project: p, nets }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
+  // A wired supply pin must reach only a VRM 5V output of the same polarity (loads sharing that output are fine).
+  const SOURCES = new Set<DeviceDef['role']>(['battery', 'main_breaker', 'pd', 'sub_pd', 'regulator', 'controller'])
+  const badSupply = (['pos', 'neg'] as const).some((s) => {
+    if (!p.wires.some(w => same(w.from, [n.id, s]) || same(w.to, [n.id, s]))) return false
+    const ok = (r: PortRef) => defOf(p, r[0])?.role === 'regulator' && new RegExp(`^out_5v_\\w+_${s}$`).test(r[1])
+    const sources = nets.ports(nets.of([n.id, s])).filter(r => SOURCES.has(defOf(p, r[0])?.role))
+    return !sources.some(ok) || !sources.every(ok)
+  })
+  if (badSupply) {
+    return [err('iyi-uygulama', `${nameOf(p, n.id)} 5V ile çalışan bir cihaz (normalde roboRIO DIO başlığından beslenir); 12V'a bağlanmamalı. +V ve GND yalnız VRM 5V çıkışının + ve - uçlarına gidebilir.`, [n.id])]
+  }
   const dio = catalog[n.device]!.ports.filter(x => x.kind === 'signal').some(x => nets.ports(nets.of([n.id, x.id]))
     .some(r => defOf(p, r[0])?.role === 'controller' && /^dio\d+$/.test(r[1])))
   return dio ? [] : [warn('iyi-uygulama', `${nameOf(p, n.id)} sinyal ucu roboRIO DIO portuna bağlı değil; güç ve toprak da DIO başlığından gelir.`, [n.id])]

@@ -22,28 +22,37 @@ export const usbAttached = (p: Project, nets: Nets, id: string) =>
 
 interface Bus { root: string; hNet: number; onNet: (id: string) => boolean }
 
+// Parts that carry a CAN id and must sit on a bus: everything with CAN ports except roots, splices and terminators.
+const NOT_DEVICES = new Set<DeviceDef['role']>(['controller', 'can_bridge', 'junction', 'terminator'])
+
 /**
- * The roboRIO bus (once a wire touches a controller's CAN ports) and one bus per CANivore that is on the roboRIO USB
- * or has a CAN wire. A CAN-wired CANivore off the USB still gets the per-bus checks; `usbHost` reports the lead.
+ * The roboRIO bus and one bus per CANivore that is on the roboRIO USB or has a CAN wire. The roboRIO bus exists once a
+ * wire touches its CAN ports, or with no wire when a CAN device sits on no CANivore bus (so that device is reported).
+ * A CAN-wired CANivore off the USB still gets the per-bus checks; `usbHost` reports the lead.
  */
-function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes'] } {
+function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes']; devices: Project['nodes'] } {
   const role = (id: string) => defOf(p, id)?.role
+  const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
+  const bus = (r: string): Bus => {
+    const hNet = nets.of([r, 'can_h']), lNet = nets.of([r, 'can_l'])
+    return { root: r, hNet, onNet: id => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
+  }
+  const canNodes = p.nodes.filter(n => canPorts(defOf(p, n.id), 'can_h').length || canPorts(defOf(p, n.id), 'can_l').length)
+  const devices = canNodes.filter(n => !NOT_DEVICES.has(role(n.id)))
+  const list = p.nodes.filter(n => role(n.id) === 'can_bridge' && (usbAttached(p, nets, n.id) || hasCanWire(p, n.id))).map(n => bus(n.id))
   const ctrls = p.nodes.filter(n => role(n.id) === 'controller')
   const first = ctrls.find(c => hasCanWire(p, c.id))
-  const bridges = p.nodes.filter(n => role(n.id) === 'can_bridge' && (usbAttached(p, nets, n.id) || hasCanWire(p, n.id)))
-  const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
-  const list = [...(first ? [first] : []), ...bridges].map((r): Bus => {
-    const hNet = nets.of([r.id, 'can_h']), lNet = nets.of([r.id, 'can_l'])
-    return { root: r.id, hNet, onNet: id => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
-  })
-  const canNodes = p.nodes.filter(n => canPorts(defOf(p, n.id), 'can_h').length || canPorts(defOf(p, n.id), 'can_l').length)
-  return { list, canNodes }
+    ?? (devices.some(d => !list.some(b => b.onNet(d.id))) ? ctrls[0] : undefined)
+  return { list: first ? [bus(first.id), ...list] : list, canNodes, devices }
 }
 
 const missing: Rule = (ctx) => {
-  const { list, canNodes } = buses(ctx)
-  if (!list.length) return []
+  const { list, canNodes, devices } = buses(ctx)
   const p = ctx.project
+  if (devices.length && !p.nodes.some(n => defOf(p, n.id)?.role === 'controller')) {
+    return [finding('error', 'CAN hattı için roboRIO yok; CAN cihazlarının bağlanacağı bir roboRIO ekleyin.', devices.map(n => n.id))]
+  }
+  if (!list.length) return []
   const roots = list.map(b => nameOf(p, b.root)).join(' ya da ')
   // A controller with bare CAN ports is not on any chain by choice; another bus's root says nothing about it.
   const skip = (id: string) => defOf(p, id)?.role === 'junction' || (defOf(p, id)?.role === 'controller' && !hasCanWire(p, id))
@@ -69,12 +78,18 @@ const swapped: Rule = (ctx) => {
 const termination: Rule = (ctx) => {
   const { list, canNodes } = buses(ctx)
   const { project: p } = ctx
-  return list.flatMap((b) => {
+  const hWires = (id: string) => p.wires.filter(w => [w.from, w.to].some(r => r[0] === id && canPorts(defOf(p, id), 'can_h').some(x => x.id === r[1]))).length
+  // A root with bare CAN ports has no chain to terminate; `missing` already names every device left off it.
+  return list.filter(b => hasCanWire(p, b.root)).flatMap((b) => {
     const ends = canNodes.filter((n) => {
       const d = defOf(p, n.id)
       return b.onNet(n.id) && (d?.canTermination === 'fixed' || (d?.canTermination === 'switch' && n.termination === true))
     })
-    if (ends.length === 2) return []
+    // shortcut: an end is a terminator with one wire on its H side; a terminator on a WAGO stub mid-bus still passes.
+    if (ends.length === 2) {
+      return ends.filter(n => hWires(n.id) > 1).map(n => finding('error',
+        `${nameOf(p, n.id)} sonlandırılmış ama zincirin ortasında; sonlandırma direnci zincirin iki ucunda olmalı, ondan sonra cihaz bağlanmaz.`, [n.id]))
+    }
     const names = ends.map(n => nameOf(p, n.id)).join(', ') || 'yok'
     return [finding('error', `${nameOf(p, b.root)} CAN hattında tam 2 sonlandırma direnci olmalı (şu an ${ends.length}: ${names}).`, ends.map(n => n.id))]
   })
@@ -126,9 +141,21 @@ const duplicateIds: Rule = (ctx) => {
   })
 }
 
+/** Every device on a bus needs its own CAN id; a new part has none (real devices ship as id 0). */
+const unsetIds: Rule = (ctx) => {
+  const { list, devices } = buses(ctx)
+  const p = ctx.project
+  return list.flatMap((b) => {
+    const none = devices.filter(n => n.canId === undefined && b.onNet(n.id))
+    return none.length
+      ? [finding('warning', `${nameOf(p, b.root)} CAN hattında CAN kimliği verilmemiş cihazlar var: ${none.map(n => nameOf(p, n.id)).join(', ')}.`, none.map(n => n.id))]
+      : []
+  })
+}
+
 /** R717: a CANivore bus reaches the roboRIO only through its USB lead. */
 const usbHost: Rule = ({ project: p, nets }) => p.nodes
   .filter(n => defOf(p, n.id)?.role === 'can_bridge' && hasCanWire(p, n.id) && !usbAttached(p, nets, n.id))
   .map(n => ({ ...finding('error', `${nameOf(p, n.id)} USB ucu roboRIO USB portuna bağlı değil; bu CAN hattındaki cihazlar roboRIO'ya ulaşamaz.`, [n.id]), rule: 'R717' }))
 
-export const canRules: Rule[] = [missing, swapped, termination, star, duplicateIds, usbHost]
+export const canRules: Rule[] = [missing, swapped, termination, star, duplicateIds, unsetIds, usbHost]

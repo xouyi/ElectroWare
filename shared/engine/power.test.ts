@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { addWire, emptyProject, removeNode } from '../project'
-import type { Project } from '../project'
+import type { PortRef, Project } from '../project'
 import { dropWire, referenceRobot, setSlot, setWire } from './fixtures'
 import { validate } from './validate'
 
@@ -62,4 +62,66 @@ test('controller without a motor is a warning', () => {
   const f = validate(removeNode(referenceRobot(), 'neo1'))
   expect(f.every(x => x.severity === 'warning')).toBe(true)
   expect(f.length).toBe(1)
+})
+
+const phaseFindings = (p: Project) => validate(p).filter(x => x.nodeIds.includes('neo1'))
+const rewirePhases = (pairs: [string, string, string][]) => {
+  let p = referenceRobot()
+  for (const ph of ['a', 'b', 'c']) p = dropWire(p, ['sm1', ph], ['neo1', ph])
+  for (const [mc, from, to] of pairs) p = addWire(p, [mc, from], ['neo1', to], false)
+  return p
+}
+test('a motor with one phase wired is an error', () => {
+  const f = phaseFindings(rewirePhases([['sm1', 'c', 'c']]))
+  expect(f).toHaveLength(1)
+  expect(f[0]).toMatchObject({ severity: 'error', rule: 'iyi-uygulama' })
+})
+test('crossed, partial and split phases give three distinct errors', () => {
+  const crossed = phaseFindings(rewirePhases([['sm1', 'a', 'b'], ['sm1', 'b', 'a'], ['sm1', 'c', 'c']]))
+  const partial = phaseFindings(rewirePhases([['sm1', 'a', 'a'], ['sm1', 'b', 'b']]))
+  let split = rewirePhases([])
+  split = { ...split, nodes: [...split.nodes, { id: 'sm2', device: 'spark_max', x: 0, y: 90, rotation: 0 }] }
+  for (const [mc, ph] of [['sm1', 'a'], ['sm1', 'b'], ['sm2', 'c']] as const) split = addWire(split, [mc, ph], ['neo1', ph], false)
+  const msgs = [crossed, partial, phaseFindings(split)].map((f) => {
+    expect(f.filter(x => x.severity === 'error')).toHaveLength(1)
+    return f.find(x => x.severity === 'error')!.message
+  })
+  expect(new Set(msgs).size).toBe(3)
+})
+test('two batteries fail R601', () => {
+  const p = referenceRobot()
+  expect(rules({ ...p, nodes: [...p.nodes, { id: 'bat2', device: 'battery', x: 0, y: 90, rotation: 0 }] })).toContain('R601')
+})
+test('an unpowered radio fails R616; a radio on 15A fails R617', () => {
+  const p = dropWire(dropWire(referenceRobot(), ['pdh', 'ch21_pos'], ['radio', 'pos']), ['pdh', 'ch21_neg'], ['radio', 'neg'])
+  expect(rules(p)).toContain('R616')
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch21', 15))).toContain('R617')
+})
+test('two wires on one PDH terminal (imported) fail R618', () => {
+  const p = referenceRobot()
+  const extra = { id: 'wx', from: ['pdh', 'ch20_pos'] as PortRef, to: ['radio', 'pos'] as PortRef, awg: 18, color: 'red', waypoints: [] }
+  expect(rules({ ...p, wires: [...p.wires, extra] })).toContain('R618')
+})
+test('a 50A breaker fails R619; a 20A fuse fails R620', () => {
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch00', 50))).toContain('R619')
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch20', 20))).toContain('R620')
+})
+test('a red negative wire fails R624 and names the colour in Turkish', () => {
+  const f = validate(setWire(referenceRobot(), ['pdh', 'ch00_neg'], ['kr1', 'neg'], { color: 'red' })).filter(x => x.rule === 'R624')
+  expect(f).toHaveLength(1)
+  expect(f[0]!.message).toContain('kırmızı')
+  expect(f[0]!.message).not.toContain('red')
+})
+test('reversed polarity is an error', () => {
+  let p = dropWire(dropWire(referenceRobot(), ['pdh', 'ch00_pos'], ['kr1', 'pos']), ['pdh', 'ch00_neg'], ['kr1', 'neg'])
+  p = addWire(addWire(p, ['pdh', 'ch00_pos'], ['kr1', 'neg'], false), ['pdh', 'ch00_neg'], ['kr1', 'pos'], false)
+  expect(validate(p).some(x => x.severity === 'error' && x.message.includes('kutup ters'))).toBe(true)
+})
+test('swapped main breaker studs give one finding without port ids', () => {
+  let p = dropWire(dropWire(referenceRobot(), ['bat', 'pos'], ['brk', 'batt']), ['brk', 'aux'], ['pdh', 'main_pos'])
+  p = addWire(addWire(p, ['bat', 'pos'], ['brk', 'aux'], false), ['brk', 'batt'], ['pdh', 'main_pos'], false)
+  const f = validate(p)
+  expect(f).toHaveLength(1)
+  expect(f[0]!.message).toContain('ters')
+  expect(f[0]!.message).not.toMatch(/\b(pos|batt|aux|main_pos)\b/)
 })
