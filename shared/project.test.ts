@@ -25,6 +25,35 @@ describe('parseProject', () => {
       nodes: [{ id: 'b', device: 'battery', x: 0, y: 0, rotation: 0 }],
       wires: [{ id: 'w', from: ['b', 'pos'], to: ['b', 'ghost'], awg: 6, color: 'red', waypoints: [] }] })).toThrow()
   })
+  const base = (nodes: unknown[], wires: unknown[] = []) => ({ version: 1, name: 'x', ruleset: '2026', nodes, wires })
+  const node = (extra: object = {}) => ({ id: 'b', device: 'battery', x: 0, y: 0, rotation: 0, ...extra })
+  const wire = (extra: object = {}) => ({ id: 'w', from: ['b', 'pos'], to: ['b', 'neg'], awg: 6, color: 'red', waypoints: [], ...extra })
+  test('rejects duplicate node ids, wires to missing nodes and non-numeric coordinates', () => {
+    expect(() => parseProject(base([node(), node()]))).toThrow('Yinelenen parça')
+    expect(() => parseProject(base([node()], [wire({ to: ['zz', 'neg'] })]))).toThrow('olmayan')
+    expect(() => parseProject(base([node({ x: '1' })]))).toThrow('Geçersiz parça')
+    expect(() => parseProject(base([node({ y: NaN })]))).toThrow('Geçersiz parça')
+  })
+  test('rejects bad waypoints', () => {
+    for (const wp of [[[1]], [[1, 'a']], [[1, Infinity]], ['ab'], [null]])
+      expect(() => parseProject(base([node()], [wire({ waypoints: wp })]))).toThrow('yol noktası')
+    expect(parseProject(base([node()], [wire({ waypoints: [[1, 2.5]] })])).wires).toHaveLength(1)
+  })
+  test('rejects wrongly typed optional node fields', () => {
+    for (const extra of [{ label: 5 }, { canId: 1.5 }, { canId: 63 }, { canId: -1 }, { canId: '3' }, { termination: 1 }])
+      expect(() => parseProject(base([node(extra)]))).toThrow('Geçersiz parça alanı')
+    expect(parseProject(base([node({ label: 'a', canId: 62, termination: true })])).nodes).toHaveLength(1)
+  })
+  test('rejects bad slots', () => {
+    const slot = catalog.pdh!.slots![0]!.id
+    const pdh = (slots: unknown) => base([{ ...node(), device: 'pdh', slots }])
+    for (const s of [[], 'x', { ghost: 20 }, { [slot]: 0 }, { [slot]: -5 }, { [slot]: '20' }, { [slot]: Infinity }])
+      expect(() => parseProject(pdh(s))).toThrow('sigorta')
+    expect(parseProject(pdh({ [slot]: 20 })).nodes).toHaveLength(1)
+  })
+  test('rejects duplicate wire ids', () => {
+    expect(() => parseProject(base([node()], [wire(), wire()]))).toThrow('Yinelenen kablo')
+  })
   test('rejects non-objects and wrong versions', () => {
     for (const bad of [null, 'x', 42, [], { version: 2 }]) expect(() => parseProject(bad)).toThrow()
   })

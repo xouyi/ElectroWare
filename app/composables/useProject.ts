@@ -1,0 +1,113 @@
+import { toast } from '@xouyi/elfui'
+import { catalog } from '../../shared/catalog'
+import { validate } from '../../shared/engine/validate'
+import type { Finding } from '../../shared/engine/validate'
+import { createHistory } from '../../shared/history'
+import { addWire, emptyProject, parseProject, removeNode } from '../../shared/project'
+import type { PortRef, Project, ProjectNode, Rotation, Wire } from '../../shared/project'
+
+const KEY = 'novatron-sim:project'
+
+function load(): Project {
+  let raw: string | null = null
+  try { raw = localStorage.getItem(KEY) } catch { return emptyProject() }
+  if (raw === null) return emptyProject()
+  try { return parseProject(JSON.parse(raw)) } catch {
+    toast('Kayıtlı proje okunamadı, boş proje açıldı.', { variant: 'destructive' })
+    return emptyProject()
+  }
+}
+
+const project = ref<Project>(load())
+const selection = ref<{ nodeId?: string; wireId?: string }>({})
+const paired = ref(true)
+const findings = ref<Finding[] | null>(null)
+const history = createHistory<Project>()
+// Bumped on every history change so canUndo/canRedo stay reactive.
+const rev = ref(0)
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function save() {
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(project.value)) } catch { /* storage full or blocked: keep working in memory */ }
+  }, 300)
+}
+
+function set(next: Project) {
+  project.value = next
+  findings.value = null
+  rev.value++
+  save()
+}
+
+/** One history entry per call; `change` returns the same object to signal a no-op. */
+function commit(change: (p: Project) => Project) {
+  const prev = project.value
+  const next = change(prev)
+  if (next === prev) return
+  history.push(prev)
+  set(next)
+}
+
+const newId = (p: Project) => {
+  let id: string
+  do id = Math.random().toString(36).slice(2, 8)
+  while (p.nodes.some(n => n.id === id))
+  return id
+}
+
+const mapNode = (p: Project, id: string, f: (n: ProjectNode) => ProjectNode): Project =>
+  p.nodes.some(n => n.id === id) ? { ...p, nodes: p.nodes.map(n => n.id === id ? f(n) : n) } : p
+
+export function useProject() {
+  return {
+    project, selection, paired, findings,
+    canUndo: computed(() => (rev.value, history.canUndo())),
+    canRedo: computed(() => (rev.value, history.canRedo())),
+    addNode(device: string, x: number, y: number) {
+      if (!Object.hasOwn(catalog, device)) return
+      commit((p) => {
+        const id = newId(p)
+        selection.value = { nodeId: id }
+        return { ...p, nodes: [...p.nodes, { id, device, x, y, rotation: 0 }] }
+      })
+    },
+    moveNode: (id: string, x: number, y: number) => commit(p => mapNode(p, id, n => ({ ...n, x, y }))),
+    rotateNode: (id: string) => commit(p => mapNode(p, id, n => ({ ...n, rotation: ((n.rotation + 90) % 360) as Rotation }))),
+    deleteSelection() {
+      const { nodeId, wireId } = selection.value
+      if (nodeId) commit(p => removeNode(p, nodeId))
+      else if (wireId) commit(p => ({ ...p, wires: p.wires.filter(w => w.id !== wireId) }))
+      selection.value = {}
+    },
+    connect: (from: PortRef, to: PortRef) => commit(p => addWire(p, from, to, paired.value)),
+    patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
+    patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) =>
+      commit(p => p.wires.some(w => w.id === id) ? { ...p, wires: p.wires.map(w => w.id === id ? { ...w, ...patch } : w) } : p),
+    setSlot: (nodeId: string, slotId: string, amps: number | undefined) => commit(p => mapNode(p, nodeId, (n) => {
+      const { [slotId]: _drop, ...rest } = n.slots ?? {}
+      return { ...n, slots: amps === undefined ? rest : { ...rest, [slotId]: amps } }
+    })),
+    undo() {
+      const s = history.undo(project.value)
+      if (s) { set(s); selection.value = {} }
+    },
+    redo() {
+      const s = history.redo(project.value)
+      if (s) { set(s); selection.value = {} }
+    },
+    runValidation() { findings.value = validate(project.value) },
+    newProject() { commit(() => emptyProject()); selection.value = {} },
+    importJson(text: string) {
+      try {
+        const next = parseProject(JSON.parse(text))
+        commit(() => next)
+        selection.value = {}
+      } catch (e) {
+        toast(e instanceof SyntaxError ? 'Dosya geçerli bir JSON değil.' : (e as Error).message, { variant: 'destructive' })
+      }
+    },
+    exportJson: () => JSON.stringify(project.value, null, 2),
+  }
+}

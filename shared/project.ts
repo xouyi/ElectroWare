@@ -53,12 +53,24 @@ export function parseProject(input: unknown): Project {
     if (defs.has(n.id)) throw new Error(`Yinelenen parça kimliği: ${n.id}`)
     const def = Object.hasOwn(catalog, n.device) ? catalog[n.device] : undefined
     if (!def) throw new Error(`Bilinmeyen parça: ${n.device}`)
+    if ((n.label !== undefined && typeof n.label !== 'string')
+      || (n.canId !== undefined && !(Number.isInteger(n.canId) && (n.canId as number) >= 0 && (n.canId as number) <= 62))
+      || (n.termination !== undefined && typeof n.termination !== 'boolean')) throw new Error(`Geçersiz parça alanı: ${n.id}`)
+    if (n.slots !== undefined) {
+      const ids = new Set((def.slots ?? []).map(s => s.id))
+      if (!isObj(n.slots) || Object.entries(n.slots).some(([k, v]) => !ids.has(k) || typeof v !== 'number' || !(v > 0) || !Number.isFinite(v)))
+        throw new Error(`Geçersiz sigorta yuvası: ${n.id}`)
+    }
     defs.set(n.id, def)
   }
+  const wireIds = new Set<string>()
   const hasPort = (r: PortRef) => !!defs.get(r[0])?.ports.some(p => p.id === r[1])
   for (const w of input.wires) {
     if (!isObj(w) || typeof w.id !== 'string' || !isRef(w.from) || !isRef(w.to) || !isNum(w.awg)
       || typeof w.color !== 'string' || !Array.isArray(w.waypoints)) throw new Error('Geçersiz kablo kaydı.')
+    if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(`Geçersiz yol noktası: ${w.id}`)
+    if (wireIds.has(w.id)) throw new Error(`Yinelenen kablo kimliği: ${w.id}`)
+    wireIds.add(w.id)
     if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(`Kablo olmayan bir pine bağlı: ${w.id}`)
   }
   return input as unknown as Project
