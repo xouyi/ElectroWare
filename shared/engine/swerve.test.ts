@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
-import { addWire, parseProject } from '../project'
+import { catalog } from '../catalog'
+import { addWire, parseProject, portPosition } from '../project'
+import { portDir, route } from '../route'
 import type { PortRef, Project, ProjectNode } from '../project'
 import { buildBom } from '../bom'
 import { dropWire, referenceRobot, setSlot, setWire, swerveRobot } from './fixtures'
@@ -249,4 +251,47 @@ test('a 12V device on a VRM 5V output is a voltage error; an encoder on 12V says
   const e = validate(wire(setSlot(swerveRobot(), 'pdh', 'ch02', 10), ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
   expect(e.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'enc']])
   expect(e[0]!.message).toContain('12V')
+})
+
+test('the swerve wiring keeps every wire on its own lane and no corner inside a part', () => {
+  const p = swerveRobot()
+  const CELL = 16
+  const box = (id: string) => {
+    const n = p.nodes.find(x => x.id === id)!, d = catalog[n.device]!, t = n.rotation % 180 !== 0
+    return { x: n.x, y: n.y, w: t ? d.height : d.width, h: t ? d.width : d.height }
+  }
+  const end = (r: PortRef) => {
+    const n = p.nodes.find(x => x.id === r[0])!, b = box(r[0])
+    const rel = portPosition({ ...n, x: 0, y: 0 }, catalog[n.device]!, r[1])
+    return { p: { x: (n.x + rel.x) * CELL, y: (n.y + rel.y) * CELL }, dir: portDir(rel, b.w, b.h) }
+  }
+  // Inner segments (pin stubs dropped): two wires on one terminal share their stub by design.
+  const segs = p.wires.map((w) => {
+    const s = end(w.from), t = end(w.to)
+    const pts = route(s.p, s.dir, t.p, t.dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
+    return pts.slice(1).map((q, i) => [pts[i]!, q] as const).filter(([a, b]) => a.x !== b.x || a.y !== b.y).slice(1, -1)
+  })
+  const inside = (id: string, x: number, y: number, edge = false) => {
+    const b = box(id), [x0, x1, y0, y1] = [b.x * CELL, (b.x + b.w) * CELL, b.y * CELL, (b.y + b.h) * CELL]
+    return edge ? x >= x0 && x <= x1 && y >= y0 && y <= y1 : x > x0 && x < x1 && y > y0 && y < y1
+  }
+  const overlaps: string[] = []
+  p.wires.forEach((w, i) => p.wires.slice(i + 1).forEach((v, k) => {
+    const shared = [w.from[0], w.to[0]].filter(id => [v.from[0], v.to[0]].includes(id))
+    for (const [a, b] of segs[i]!) for (const [c, d] of segs[i + 1 + k]!) {
+      const vert = a.x === b.x && c.x === d.x && a.x === c.x, horiz = a.y === b.y && c.y === d.y && a.y === c.y
+      if (!vert && !horiz) continue
+      const [k1, k2] = vert ? ['y', 'x'] as const : ['x', 'y'] as const
+      const lo = Math.max(Math.min(a[k1], b[k1]), Math.min(c[k1], d[k1])), hi = Math.min(Math.max(a[k1], b[k1]), Math.max(c[k1], d[k1]))
+      if (hi <= lo) continue
+      // Stacked roboRIO pins (power, RSL) force a shared approach, allowed only within that part's own body.
+      const mid = (lo + hi) / 2, at = vert ? [a[k2], lo, a[k2], hi] : [lo, a[k2], hi, a[k2]]
+      if (shared.some(id => inside(id, at[0]!, at[1]!, true) && inside(id, at[2]!, at[3]!, true))) continue
+      overlaps.push(`${w.id}/${v.id} at ${k2}=${a[k2] / CELL} around ${mid / CELL}`)
+    }
+  }))
+  expect(overlaps).toEqual([])
+  const corners = p.wires.flatMap(w => w.waypoints.flatMap(([x, y]) => p.nodes
+    .filter(n => inside(n.id, x * CELL, y * CELL)).map(n => `${w.id} corner (${x}, ${y}) in ${n.id}`)))
+  expect(corners).toEqual([])
 })
