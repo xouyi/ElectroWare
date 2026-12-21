@@ -11,6 +11,12 @@ test('every device has unique port ids inside its body', () => {
   }
 })
 
+test('every device label lies inside its body', () => {
+  for (const d of Object.values(catalog)) for (const l of d.labels ?? []) {
+    expect(l.x >= 0 && l.x <= d.width && l.y >= 0 && l.y <= d.height).toBe(true)
+  }
+})
+
 test('every slot has a positive and a negative port in its group', () => {
   for (const d of Object.values(catalog)) for (const s of d.slots ?? []) {
     const kinds = d.ports.filter(p => p.group === s.group).map(p => p.kind).sort()
