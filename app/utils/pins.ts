@@ -1,0 +1,9 @@
+import type { DeviceDef } from '../../shared/catalog'
+
+/** Drawn pin size (px) per port: as big as the gap to the nearest neighbour allows, so dense headers never overlap. */
+export function pinSizes(def: DeviceDef, cell: number): Map<string, number> {
+  return new Map(def.ports.map((port) => {
+    const near = Math.min(...def.ports.filter(o => o !== port).map(o => Math.hypot(o.x - port.x, o.y - port.y) * cell))
+    return [port.id, Math.max(6, Math.min(14, Math.floor(near - 2)))]
+  }))
+}

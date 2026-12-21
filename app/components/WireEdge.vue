@@ -40,17 +40,6 @@ const pts = computed(() => {
   return route(s.p, s.dir, t.p, t.dir, ctrl.value.slice(1, -1), props.data.lane)
 })
 const path = computed(() => toPath(pts.value))
-// Wires sit above nodes, so the hit area stops short of each pin (inside the 16px stub): a drag that starts on a
-// pin that already has a wire then reaches the handle and draws a new wire instead of selecting this one.
-const PIN_CLEAR = 12
-const hitPath = computed(() => {
-  const [s, t] = ends.value
-  const p = [...pts.value]
-  p[0] = { x: s.p.x + s.dir.x * PIN_CLEAR, y: s.p.y + s.dir.y * PIN_CLEAR }
-  p[p.length - 1] = { x: t.p.x + t.dir.x * PIN_CLEAR, y: t.p.y + t.dir.y * PIN_CLEAR }
-  return toPath(p)
-})
-
 function cellAt(e: MouseEvent): [number, number] {
   const p = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
   return [Math.round(p.x / CELL), Math.round(p.y / CELL)]
@@ -111,11 +100,13 @@ function dragCorner(i: number, e: PointerEvent) {
   <g>
     <path v-if="data.selected" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
     <path v-if="data.flagged" :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
-    <!-- Casing keeps a black wire visible on the dark canvas. -->
+    <!-- Casing keeps a wire visible when its colour matches the canvas (black on dark, white on light). -->
     <path :d="path" pointer-events="none" fill="none" stroke="var(--elf-input)" :stroke-width="width + 1.5" stroke-linejoin="round" stroke-linecap="round" />
     <path :d="path" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
+    <!-- Wires sit above nodes; the shared clip punches a hole at every pin so a pin always wins the pointer. -->
     <path
-      :d="hitPath"
+      :d="path"
+      clip-path="url(#sim-pin-holes)"
       fill="none"
       stroke="transparent"
       stroke-width="9"

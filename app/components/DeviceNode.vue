@@ -4,6 +4,7 @@ import type { NodeProps } from '@vue-flow/core'
 import { canConnect, rotatePoint } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
+import { pinSizes } from '../utils/pins'
 
 export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean }
 
@@ -40,6 +41,7 @@ const LABEL_TRANSFORM: Record<Side, string> = {
   left: 'translate(-100%, -50%)', right: 'translate(0, -50%)', above: 'translate(-50%, -100%)', below: 'translate(-50%, 0)',
 }
 
+const sizes = computed(() => pinSizes(def.value, CELL))
 const pins = computed(() => def.value.ports.map((port) => {
   const p = rot(port.x, port.y)
   let near = Infinity
@@ -50,8 +52,7 @@ const pins = computed(() => def.value.ports.map((port) => {
     const d = Math.hypot(q.x - p.x, q.y - p.y)
     if (d < near) { near = d; alongY = Math.abs(q.y - p.y) >= Math.abs(q.x - p.x) }
   }
-  // As big as the gap to the nearest neighbour allows, so dense headers (PDH, roboRIO) never overlap.
-  const size = Math.max(6, Math.min(14, Math.floor(near - 2)))
+  const size = sizes.value.get(port.id)!
   // Label goes inward, across the line the neighbours form.
   const side: Side = alongY ? (p.x > center.value.x ? 'left' : 'right') : (p.y > center.value.y ? 'above' : 'below')
   const gap = size / 2 + 2

@@ -4,7 +4,8 @@ import type { Connection, Edge, Node, NodeDragEvent } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
-import { canConnect, portFull } from '../../shared/project'
+import { canConnect, portFull, portPosition } from '../../shared/project'
+import { pinSizes } from '../utils/pins'
 import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
 import WireEdge from './WireEdge.vue'
@@ -52,6 +53,18 @@ const edges = computed<Edge<WireData>[]>(() => {
     }
   })
 })
+
+// Clip for every wire's hit path: the plane minus a disc at each pin (see WireEdge).
+const pinHoles = computed(() => ['M-1e6,-1e6 H1e6 V1e6 H-1e6 Z', ...project.value.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  if (!def) return []
+  const sizes = pinSizes(def, CELL)
+  return def.ports.map((port) => {
+    const q = portPosition(n, def, port.id)
+    const r = sizes.get(port.id)! / 2 + 1
+    return `M${q.x * CELL - r},${q.y * CELL} a${r},${r} 0 1 0 ${2 * r},0 a${r},${r} 0 1 0 ${-2 * r},0`
+  })
+})].join(' '))
 
 const portOf = (nodeId: string, portId?: string | null) => {
   const n = project.value.nodes.find(x => x.id === nodeId)
@@ -127,6 +140,9 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
 
 <template>
   <div ref="root" class="size-full" @dragover.prevent @drop.prevent="onDrop">
+    <svg class="absolute size-0" aria-hidden="true">
+      <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>
+    </svg>
     <VueFlow
       id="sim"
       :nodes="nodes"
