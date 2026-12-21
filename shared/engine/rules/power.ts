@@ -1,0 +1,191 @@
+// Rule text checked against the 2026 FRC Game Manual, section 8.6 and R709:
+// https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
+import { catalog } from '../../catalog'
+import type { DeviceDef } from '../../catalog'
+import type { PortRef, Project, Wire } from '../../project'
+import type { Ctx, Finding, Rule } from '../validate'
+
+// R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
+const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
+  breaker: [[5, 22], [20, 18], [30, 14], [40, 12]],
+  fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
+}
+// R624: positive red/yellow/white/brown (or black-with-stripe), negative black/blue.
+const POS_COLORS = new Set(['red', 'yellow', 'white', 'brown'])
+const NEG_COLORS = new Set(['black', 'blue'])
+const NOT_LOADS = new Set<DeviceDef['role']>(['battery', 'main_breaker', 'pd', 'junction'])
+
+const defOf = (p: Project, id: string) => catalog[p.nodes.find(n => n.id === id)?.device ?? '']
+const nameOf = (p: Project, id: string) => {
+  const n = p.nodes.find(x => x.id === id)
+  return n?.label ?? (n && catalog[n.device]?.name) ?? id
+}
+const byRole = (p: Project, role: DeviceDef['role']) => p.nodes.filter(n => catalog[n.device]?.role === role)
+const same = (a: PortRef, b: PortRef) => a[0] === b[0] && a[1] === b[1]
+const wireBetween = (p: Project, a: PortRef, b: PortRef): Wire | undefined =>
+  p.wires.find(w => (same(w.from, a) && same(w.to, b)) || (same(w.from, b) && same(w.to, a)))
+const err = (rule: string, message: string, nodeIds: string[] = [], wireIds: string[] = []): Finding =>
+  ({ severity: 'error', rule, message, nodeIds: [...new Set(nodeIds)], wireIds })
+const warn = (rule: string, message: string, nodeIds: string[] = []): Finding =>
+  ({ severity: 'warning', rule, message, nodeIds, wireIds: [] })
+const channel = (slotGroup: string) => `${Number(slotGroup.slice(2))}. kanal`
+
+const battery: Rule = ({ project: p }) => {
+  const bats = byRole(p, 'battery')
+  if (!bats.length) return [err('R601', 'Akü yok: robotta tek bir 12V akü olmalı.')]
+  if (bats.length > 1) return [err('R601', `Robotta ${bats.length} akü var; yalnız bir tane olmalı.`, bats.map(b => b.id))]
+  return []
+}
+
+const mainPath: Rule = ({ project: p }) => {
+  const out: Finding[] = []
+  const [bats, brks, pds] = [byRole(p, 'battery'), byRole(p, 'main_breaker'), byRole(p, 'pd')]
+  if (brks.length !== 1) out.push(err('R609', brks.length ? 'Birden fazla ana şalter var; yalnız bir 120A ana şalter olmalı.' : '120A ana şalter yok.', brks.map(n => n.id)))
+  if (pds.length !== 1) out.push(err('R609', pds.length ? 'Birden fazla güç dağıtım kartı (PD) var; yalnız bir tane olmalı.' : 'Güç dağıtım kartı (PD) yok.', pds.map(n => n.id)))
+  if (bats.length !== 1 || brks.length !== 1 || pds.length !== 1) return out
+  const [bat, brk, pd] = [bats[0]!.id, brks[0]!.id, pds[0]!.id]
+  const legs: [PortRef, PortRef][] = [[[bat, 'pos'], [brk, 'batt']], [[brk, 'aux'], [pd, 'main_pos']], [[bat, 'neg'], [pd, 'main_neg']]]
+  for (const [a, b] of legs) {
+    const text = `${nameOf(p, a[0])} ${a[1]} → ${nameOf(p, b[0])} ${b[1]}`
+    const w = wireBetween(p, a, b)
+    if (!w) out.push(err('R609', `${text} doğrudan tek kabloyla bağlı olmalı.`, [a[0], b[0]]))
+    else if (w.awg > 6) out.push(err('R609', `${text} kablosu en az 6 AWG olmalı (şu an ${w.awg} AWG).`, [a[0], b[0]], [w.id]))
+  }
+  return out
+}
+
+/** R610 for general loads, R615 for the roboRIO, R616/R617 for the radio. */
+const supply: Rule = ({ project: p, nets, feeds }) => {
+  const out: Finding[] = []
+  const mainNets = new Set([
+    ...byRole(p, 'battery').map(n => nets.of([n.id, 'pos'])),
+    ...byRole(p, 'pd').map(n => nets.of([n.id, 'main_pos'])),
+  ])
+  for (const n of p.nodes) {
+    const def = catalog[n.device]
+    const pos = def?.ports.find(x => x.kind === 'power_pos')
+    if (!def || !pos || NOT_LOADS.has(def.role)) continue
+    const neg = def.ports.find(x => x.kind === 'power_neg')
+    const rule = def.role === 'controller' ? 'R615' : def.role === 'radio' ? 'R617' : 'R610'
+    const name = nameOf(p, n.id)
+    if (mainNets.has(nets.of([n.id, pos.id]))) {
+      out.push(err('R610', `${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, [n.id]))
+      continue
+    }
+    const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
+    if (!mine.length) {
+      out.push(err(def.role === 'radio' ? 'R616' : rule, `${name} PD'nin sigortalı bir kanalından beslenmiyor.`, [n.id]))
+      continue
+    }
+    if (mine.length > 1) {
+      out.push(err(rule, `${name} birden fazla PD kanalından besleniyor; tek bir kanal çifti olmalı.`, [n.id, ...mine.map(f => f.pdNodeId)]))
+      continue
+    }
+    const f = mine[0]!
+    const ids = [n.id, f.pdNodeId]
+    if (neg && !p.wires.some(w => f.wireIds.includes(w.id) && (same(w.from, [n.id, neg.id]) || same(w.to, [n.id, neg.id])))) {
+      out.push(err(rule, `${name} eksi ucu, beslendiği ${channel(f.slot.group)} eksi terminaline bağlı olmalı.`, ids, f.wireIds))
+    }
+    if (rule === 'R610') continue
+    const problems = [
+      f.slot.switched && 'anahtarlı kanalda',
+      f.amps !== 10 && (f.amps === undefined ? 'sigorta yok' : `şu an ${f.amps}A`),
+      f.loadNodeIds.length > 1 && 'kanalda başka yük var',
+    ].filter(Boolean)
+    if (problems.length) {
+      out.push(err(rule, `${name} 10A sigortalı, anahtarsız bir kanala tek başına bağlı olmalı (${problems.join(', ')}).`, [...ids, ...f.loadNodeIds], f.wireIds))
+    }
+  }
+  return out
+}
+
+const unfused: Rule = ({ project: p, feeds }) => feeds.filter(f => f.amps === undefined).map(f =>
+  err('iyi-uygulama', `${nameOf(p, f.pdNodeId)} ${channel(f.slot.group)} kablolu ama sigortası takılı değil.`, [f.pdNodeId, ...f.loadNodeIds], f.wireIds))
+
+const fuseRating: Rule = ({ project: p }) => byRole(p, 'pd').flatMap(n => (catalog[n.device]!.slots ?? []).flatMap((s) => {
+  const amps = n.slots?.[s.id]
+  if (amps === undefined || amps <= s.maxAmps) return []
+  // R619: PD breakers 40A or lower; R620: PDH ATM fuses 15A or lower.
+  return [err(s.type === 'ato' ? 'R619' : 'R620', `${nameOf(p, n.id)} ${channel(s.group)} en çok ${s.maxAmps}A olabilir (şu an ${amps}A).`, [n.id])]
+}))
+
+const onePerTerminal: Rule = ({ project: p }) => byRole(p, 'pd').flatMap(n => catalog[n.device]!.ports.flatMap((port) => {
+  const ws = p.wires.filter(w => same(w.from, [n.id, port.id]) || same(w.to, [n.id, port.id]))
+  return ws.length > 1
+    ? [err('R618', `${nameOf(p, n.id)} ${port.label} terminalinde ${ws.length} kablo var; terminal başına tek kablo olur, gerekirse WAGO ile birleştirin.`, [n.id], ws.map(w => w.id))]
+    : []
+}))
+
+const oneController: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
+  const mcs = f.loadNodeIds.filter(id => defOf(p, id)?.role === 'motor_controller')
+  return mcs.length && f.loadNodeIds.length > 1
+    ? [err('R621', `${nameOf(p, f.pdNodeId)} ${channel(f.slot.group)}: motor sürücüsü kendi sigortasında tek başına olmalı (${f.loadNodeIds.map(id => nameOf(p, id)).join(', ')}).`, [f.pdNodeId, ...f.loadNodeIds], f.wireIds)]
+    : []
+})
+
+const wireGauge: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
+  if (f.amps === undefined) return []
+  // shortcut: ATO slots are read as breakers and ATM slots as fuses; a slot does not record which part is installed.
+  const table = MIN_AWG[f.slot.type === 'ato' ? 'breaker' : 'fuse']
+  const min = table.find(([amps]) => f.amps! <= amps)?.[1] ?? 12
+  return p.wires.filter(w => f.wireIds.includes(w.id) && w.awg > min).map(w =>
+    err('R622', `${nameOf(p, f.pdNodeId)} ${channel(f.slot.group)} ${f.amps}A: kablo en az ${min} AWG olmalı (şu an ${w.awg} AWG).`, [f.pdNodeId, ...f.loadNodeIds], [w.id]))
+})
+
+/** Polarity of each net from the power ports on it. */
+const polarity = ({ project: p, nets }: Ctx, w: Wire) => {
+  const kinds = nets.ports(nets.of(w.from)).map(r => defOf(p, r[0])?.ports.find(x => x.id === r[1])?.kind)
+  return { pos: kinds.includes('power_pos'), neg: kinds.includes('power_neg') }
+}
+
+const wireColor: Rule = (ctx) => ctx.project.wires.flatMap((w) => {
+  const { pos, neg } = polarity(ctx, w)
+  const ends = [w.from[0], w.to[0]]
+  if (pos && !neg && !POS_COLORS.has(w.color)) return [err('R624', `Artı hattaki kablo kırmızı, sarı, beyaz ya da kahverengi olmalı (şu an ${w.color}).`, ends, [w.id])]
+  if (neg && !pos && !NEG_COLORS.has(w.color)) return [err('R624', `Eksi hattaki kablo siyah ya da mavi olmalı (şu an ${w.color}).`, ends, [w.id])]
+  return []
+})
+
+const reversed: Rule = (ctx) => {
+  const seen = new Set<number>()
+  return ctx.project.wires.flatMap((w) => {
+    const net = ctx.nets.of(w.from)
+    const { pos, neg } = polarity(ctx, w)
+    if (seen.has(net) || !pos || !neg) return []
+    seen.add(net)
+    const nodeIds = [...new Set(ctx.nets.ports(net).map(r => r[0]))]
+    const wireIds = ctx.project.wires.filter(x => ctx.nets.of(x.from) === net).map(x => x.id)
+    return [err('iyi-uygulama', `Artı ve eksi aynı hatta: kutup ters ya da kısa devre (${nodeIds.map(id => nameOf(ctx.project, id)).join(', ')}).`, nodeIds, wireIds)]
+  })
+}
+
+const signalLight: Rule = ({ project: p, nets }) => {
+  const rsls = byRole(p, 'rsl'), rios = byRole(p, 'controller')
+  if (!rsls.length) return [err('R709', 'RSL (robot sinyal lambası) yok; en az bir RSL roboRIO RSL portuna bağlı olmalı.')]
+  const out: Finding[] = []
+  if (rsls.length > 2) out.push(err('R709', `Robotta ${rsls.length} RSL var; en çok iki olabilir.`, rsls.map(n => n.id)))
+  const joined = (a: PortRef, b: PortRef) => nets.of(a) === nets.of(b)
+  for (const l of rsls) {
+    const name = nameOf(p, l.id)
+    // WPILib wiring: roboRIO RSL S to Lb, GND to N.
+    if (!rios.some(r => joined([r.id, 'rsl_s'], [l.id, 'lb']) && joined([r.id, 'rsl_gnd'], [l.id, 'n']))) {
+      out.push(err('R709', `${name} roboRIO RSL portuna bağlı olmalı (S → Lb, GND → N).`, [l.id, ...rios.map(r => r.id)]))
+    }
+    if (!joined([l.id, 'la'], [l.id, 'lb'])) out.push(err('R709', `${name} sabit yanması için La ile Lb arasında köprü olmalı.`, [l.id]))
+  }
+  return out
+}
+
+const motorPairs: Rule = ({ project: p, nets }) => p.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  const other = def?.role === 'motor' ? 'motor_controller' : def?.role === 'motor_controller' && !def.integratedMotor ? 'motor' : undefined
+  if (!def || !other) return []
+  const phases = def.ports.filter(x => x.kind === 'motor_phase')
+  const linked = phases.some(x => nets.ports(nets.of([n.id, x.id])).some(r => defOf(p, r[0])?.role === other))
+  if (linked) return []
+  return [warn('iyi-uygulama', other === 'motor' ? `${nameOf(p, n.id)} sürücüsüne motor bağlı değil.` : `${nameOf(p, n.id)} motoru bir sürücüye bağlı değil.`, [n.id])]
+})
+
+export const powerRules: Rule[] = [
+  battery, mainPath, supply, unfused, fuseRating, onePerTerminal, oneController, wireGauge, wireColor, reversed, signalLight, motorPairs,
+]
