@@ -1,0 +1,34 @@
+{
+  "name": "novatron-sim",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --bun nuxt dev",
+    "build": "bun --bun nuxt build",
+    "generate": "bun --bun nuxt generate",
+    "preview": "bun --bun nuxt preview",
+    "typecheck": "nuxt typecheck",
+    "test": "bun test",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@xouyi/elfui": "^0.5.6",
+    "nuxt": "^4.6.4",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@nuxt/devtools": "^2.0.0",
+    "@types/node": "22",
+    "typescript": "^5.7.3",
+    "vue-tsc": "^2.2.0"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "patchedDependencies": {
+    "@xouyi/elfui@0.5.6": "patches/@xouyi%2Felfui@0.5.6.patch"
+  }
+}

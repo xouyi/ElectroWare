@@ -1,0 +1,28 @@
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineNuxtConfig({
+  modules: ['@xouyi/elfui/nuxt'],
+  compatibilityDate: '2025-07-15',
+  ssr: false,
+  devtools: { enabled: true },
+
+  app: {
+    head: {
+      title: 'Novatron Sim',
+      titleTemplate: '%s — Novatron Sim',
+      htmlAttrs: { lang: 'tr' },
+      meta: [
+        { name: 'theme-color', content: '#050505' },
+        { name: 'color-scheme', content: 'dark' },
+      ],
+    },
+  },
+
+  css: ['~/assets/css/main.css'],
+
+  elfui: { theme: 'nova' },
+
+  vite: { plugins: [tailwindcss()] },
+
+  typescript: { strict: true },
+})

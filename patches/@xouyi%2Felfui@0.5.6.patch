@@ -1,0 +1,14 @@
+diff --git a/src/nuxt/module.ts b/src/nuxt/module.ts
+index d2ad7a63d69e2fe4ce67a8a2378e588759dc133d..e836bb7b46749615b0f4e461da4ac61c9be5ca44 100644
+--- a/src/nuxt/module.ts
++++ b/src/nuxt/module.ts
+@@ -64,7 +64,8 @@ export default defineNuxtModule<ModuleOptions>({
+     // The themes useElfTheme() accepts: the bundled ones, in the order given (the default first unless `themes` lists it).
+     const names = options.themes?.includes(options.theme) ? [...options.themes] : [...themes]
+     const storageKey = 'elfui-theme'
+-    nuxt.options.runtimeConfig.public.elfui = { themes: names, defaultTheme: options.theme, persist: options.persist, storageKey }
++    // Patched: the generated RuntimeConfig type infers `persist` as string, which rejects the declared string | boolean option.
++    nuxt.options.runtimeConfig.public.elfui = { themes: names, defaultTheme: options.theme, persist: options.persist as string, storageKey }
+     addPlugin({ src: resolve('./runtime/plugin') })
+ 
+     // Prerendered pages cannot read the cookie on the server, so a tiny inline script applies the stored choice before the first paint.
