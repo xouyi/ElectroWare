@@ -3,6 +3,7 @@ import { buildNets } from './nets'
 import type { Nets } from './nets'
 import { traceFeeds } from './power'
 import type { Feed } from './power'
+import { canRules } from './rules/can'
 import { powerRules } from './rules/power'
 
 export interface Finding {
@@ -17,7 +18,7 @@ export interface Finding {
 export interface Ctx { project: Project; nets: Nets; feeds: Feed[] }
 export type Rule = (ctx: Ctx) => Finding[]
 
-const rules: Rule[] = [...powerRules]
+const rules: Rule[] = [...powerRules, ...canRules]
 
 /** Runs every rule; errors come before warnings. */
 export function validate(p: Project): Finding[] {
