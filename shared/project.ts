@@ -122,7 +122,8 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean)
     wires.push({ id: `w${next}`, from: a, to: b, waypoints: [], ...defaults(pa, pb) })
   }
   add(from, to)
-  if (paired) {
+  // The battery-to-PDH negative path is never auto-paired: the positive lead must run through the main breaker.
+  if (paired && ![from, to].some(r => defOf(r[0])?.role === 'battery')) {
     const pf = partnerPort(defOf(from[0])!, from[1]), pt = partnerPort(defOf(to[0])!, to[1])
     if (pf && pt) add([from[0], pf], [to[0], pt])
   }

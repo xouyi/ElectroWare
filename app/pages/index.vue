@@ -1,7 +1,8 @@
 <script setup lang="ts">
 useHead({ title: 'Devre Tasarımı' })
 
-const { project, paired, canUndo, canRedo, undo, redo } = useProject()
+const { project, paired, canUndo, canRedo, undo, redo, runValidation } = useProject()
+const canvas = ref<{ focusNode: (id: string) => void }>()
 </script>
 
 <template>
@@ -16,6 +17,7 @@ const { project, paired, canUndo, canRedo, undo, redo } = useProject()
           <ElfSwitch v-model="paired" size="sm" />
           Çift kablo
         </label>
+        <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
       </div>
     </header>
     <div class="grid min-h-0 flex-1 grid-cols-[16rem_1fr_20rem]">
@@ -23,14 +25,16 @@ const { project, paired, canUndo, canRedo, undo, redo } = useProject()
         <PartPalette class="min-h-0 flex-1" />
       </aside>
       <main class="min-h-0" aria-label="Tuval">
-        <SimCanvas />
+        <SimCanvas ref="canvas" />
       </main>
-      <aside class="grid grid-rows-2 border-l border-border">
-        <section class="border-b border-border p-3">
-          <h2 class="text-xs font-semibold uppercase text-muted-foreground">Seçili parça</h2>
+      <aside class="grid min-h-0 grid-rows-2 border-l border-border">
+        <section class="min-h-0 overflow-y-auto border-b border-border p-3">
+          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili parça</h2>
+          <InspectorPanel />
         </section>
-        <section class="p-3">
-          <h2 class="text-xs font-semibold uppercase text-muted-foreground">Bulgular</h2>
+        <section class="min-h-0 overflow-y-auto p-3">
+          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Bulgular</h2>
+          <FindingsPanel @focus="canvas?.focusNode($event)" />
         </section>
       </aside>
     </div>

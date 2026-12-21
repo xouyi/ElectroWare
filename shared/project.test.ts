@@ -90,8 +90,13 @@ describe('addWire', () => {
     expect(addWire(p, ['a', 'pos'], ['a', 'pos'], true).wires.length).toBe(1)
   })
   test('pairs negative leads when both ends have a partner', () => {
-    const p = addWire(twoNodes('battery', 'pdh'), ['a', 'pos'], ['b', 'main_pos'], true)
-    expect(p.wires.map(w => [w.color, w.awg])).toEqual([['red', 6], ['black', 6]])
+    const p = addWire(twoNodes('pdh', 'spark_max'), ['a', 'ch00_pos'], ['b', 'pos'], true)
+    expect(p.wires.map(w => [w.color, w.awg])).toEqual([['red', 12], ['black', 12]])
+  })
+  test('does not pair a wire that touches the battery', () => {
+    const p = addWire(twoNodes('battery', 'pdh'), ['a', 'neg'], ['b', 'main_neg'], true)
+    expect(p.wires.length).toBe(1)
+    expect(addWire(twoNodes('battery', 'pdh'), ['a', 'pos'], ['b', 'main_pos'], true).wires.length).toBe(1)
   })
   test('creates both CAN wires when paired', () => {
     const p = addWire(twoNodes('roborio', 'spark_max'), ['a', 'can_h'], ['b', 'can_h_1'], true)

@@ -11,17 +11,21 @@ import WireEdge from './WireEdge.vue'
 import type { WireData } from './WireEdge.vue'
 
 const CELL = 16
-const { project, selection, addNode, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
+const { project, selection, findings, addNode, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode } = useVueFlow('sim')
 
 const focused = ref<string>()
+const flagged = computed(() => ({
+  nodes: new Set(findings.value?.flatMap(f => f.nodeIds)),
+  wires: new Set(findings.value?.flatMap(f => f.wireIds)),
+}))
 
 const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
   id: n.id,
   type: 'device',
   position: { x: n.x * CELL, y: n.y * CELL },
   selected: selection.value.nodeId === n.id,
-  data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id },
+  data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id) },
 })))
 
 const edges = computed<Edge<WireData>[]>(() => {
@@ -41,7 +45,9 @@ const edges = computed<Edge<WireData>[]>(() => {
       target: w.to[0],
       targetHandle: w.to[1],
       selected: selection.value.wireId === w.id,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id },
+      // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
+      zIndex: 2000,
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id) },
     }
   })
 })

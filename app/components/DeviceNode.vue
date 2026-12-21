@@ -5,7 +5,7 @@ import { canConnect } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
 
-export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean }
+export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean }
 
 const props = defineProps<NodeProps<DeviceData>>()
 const { connectionStartHandle, updateNodeInternals, findNode } = useVueFlow()
@@ -101,7 +101,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
   <div
     class="relative"
     :class="[
-      data.focused ? 'outline-2 outline-offset-2 outline-destructive' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
+      data.focused ? 'outline-2 outline-offset-2 outline-destructive' : data.flagged ? 'outline-1 outline-offset-2 outline-destructive' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
     ]"
     :style="{ width: `${boxW}px`, height: `${boxH}px` }"
     :aria-label="def.name"

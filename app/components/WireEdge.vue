@@ -7,7 +7,7 @@ import { portDir, route, toPath } from '../../shared/route'
 import type { Pt } from '../../shared/route'
 import type { DeviceData } from './DeviceNode.vue'
 
-export interface WireData { wire: Wire; lane: number; selected: boolean }
+export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean }
 
 const props = defineProps<EdgeProps<WireData>>()
 const { screenToFlowCoordinate } = useVueFlow()
@@ -91,6 +91,7 @@ function dragCorner(i: number, e: PointerEvent) {
 <template>
   <g>
     <path v-if="data.selected" :d="path" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
+    <path v-if="data.flagged" :d="path" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- Casing keeps a black wire visible on the dark canvas. -->
     <path :d="path" fill="none" stroke="var(--elf-input)" :stroke-width="width + 1.5" stroke-linejoin="round" stroke-linecap="round" />
     <path :d="path" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />

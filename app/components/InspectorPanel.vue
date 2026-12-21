@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { catalog } from '../../shared/catalog'
+import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
+
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection } = useProject()
+
+const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
+const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
+const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
+const hasCan = computed(() => def.value?.ports.some(p => p.kind === 'can_h' || p.kind === 'can_l') ?? false)
+
+// ATO slots hold breakers, ATM slots hold blade fuses.
+const OPTIONS = { ato: [10, 20, 30, 40], atm: [10, 15, 20] } as const
+const NONE = 'none'
+
+const onLabel = (e: Event) => {
+  const v = (e.target as HTMLInputElement).value.trim()
+  patchNode(node.value!.id, { label: v || undefined })
+}
+const onCanId = (e: Event) => {
+  const el = e.target as HTMLInputElement
+  const v = el.value.trim()
+  if (v === '') return patchNode(node.value!.id, { canId: undefined })
+  const n = Number(v)
+  if (Number.isInteger(n) && n >= 0 && n <= 62) patchNode(node.value!.id, { canId: n })
+  else el.value = String(node.value!.canId ?? '')
+}
+const onSlot = (slotId: string, v: unknown) => setSlot(node.value!.id, slotId, v === NONE ? undefined : Number(v))
+</script>
+
+<template>
+  <div class="flex flex-col gap-3 text-sm">
+    <template v-if="node && def">
+      <div>
+        <div class="font-semibold">{{ def.name }}</div>
+        <div class="text-xs text-muted-foreground">{{ node.id }}</div>
+      </div>
+      <ElfField label="Etiket">
+        <ElfFieldControl>
+          <ElfInput :model-value="node.label ?? ''" maxlength="40" placeholder="Örn. Sol sürüş" @change="onLabel" />
+        </ElfFieldControl>
+      </ElfField>
+      <ElfField v-if="hasCan" label="CAN ID (0–62)">
+        <ElfFieldControl>
+          <ElfInput type="number" min="0" max="62" step="1" :model-value="node.canId ?? ''" @change="onCanId" />
+        </ElfFieldControl>
+      </ElfField>
+      <label v-if="def.canTermination === 'switch'" class="flex items-center gap-2">
+        <ElfSwitch :model-value="node.termination ?? false" @update:model-value="patchNode(node.id, { termination: $event })" />
+        CAN sonlandırma (120 Ω)
+      </label>
+      <div v-if="def.slots?.length" class="flex flex-col gap-2">
+        <div class="text-xs font-semibold uppercase text-muted-foreground">Yuvalar</div>
+        <ElfField
+          v-for="s in def.slots"
+          :key="s.id"
+          :label="`${s.id.toUpperCase()} · ${s.type === 'ato' ? 'Şalter' : 'Sigorta'}${s.switched ? ' · anahtarlı' : ''}`"
+        >
+          <ElfSelect :model-value="String(node.slots?.[s.id] ?? NONE)" @update:model-value="onSlot(s.id, $event)">
+            <ElfFieldControl>
+              <ElfSelectTrigger class="w-full" :aria-label="`${s.id} ${s.type === 'ato' ? 'şalter' : 'sigorta'}`"><ElfSelectValue /></ElfSelectTrigger>
+            </ElfFieldControl>
+            <ElfSelectContent>
+              <ElfSelectItem :value="NONE">Yok</ElfSelectItem>
+              <ElfSelectItem v-for="a in OPTIONS[s.type]" :key="a" :value="String(a)">{{ a }} A</ElfSelectItem>
+            </ElfSelectContent>
+          </ElfSelect>
+        </ElfField>
+      </div>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Parçayı sil</ElfButton>
+    </template>
+
+    <template v-else-if="wire">
+      <div class="font-semibold">Kablo <span class="text-xs font-normal text-muted-foreground">{{ wire.id }}</span></div>
+      <ElfField label="Kalınlık (AWG)">
+        <ElfSelect :model-value="String(wire.awg)" @update:model-value="patchWire(wire.id, { awg: Number($event) })">
+          <ElfFieldControl>
+            <ElfSelectTrigger class="w-full" aria-label="AWG"><ElfSelectValue /></ElfSelectTrigger>
+          </ElfFieldControl>
+          <ElfSelectContent>
+            <ElfSelectItem v-for="a in WIRE_AWGS" :key="a" :value="String(a)">{{ a }} AWG</ElfSelectItem>
+          </ElfSelectContent>
+        </ElfSelect>
+      </ElfField>
+      <ElfField label="Renk">
+        <ElfSelect :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
+          <ElfFieldControl>
+            <ElfSelectTrigger class="w-full" aria-label="Renk"><ElfSelectValue /></ElfSelectTrigger>
+          </ElfFieldControl>
+          <ElfSelectContent>
+            <ElfSelectItem v-for="c in WIRE_COLORS" :key="c.id" :value="c.id">
+              <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ c.name }}
+            </ElfSelectItem>
+          </ElfSelectContent>
+        </ElfSelect>
+      </ElfField>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Sil</ElfButton>
+    </template>
+
+    <template v-else>
+      <div>
+        <div class="text-xs text-muted-foreground">Proje</div>
+        <div class="font-semibold">{{ project.name }}</div>
+      </div>
+      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça ya da kablo seçin.</p>
+    </template>
+  </div>
+</template>
