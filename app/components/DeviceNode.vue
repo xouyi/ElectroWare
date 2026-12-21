@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { Handle, Position, useVueFlow } from '@vue-flow/core'
+import type { NodeProps } from '@vue-flow/core'
+import { canConnect } from '../../shared/project'
+import type { ProjectNode } from '../../shared/project'
+import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
+
+export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean }
+
+const props = defineProps<NodeProps<DeviceData>>()
+const { connectionStartHandle, updateNodeInternals, findNode } = useVueFlow()
+
+const CELL = 16
+const PIN_COLOR: Record<PortKind, string> = {
+  power_pos: 'var(--color-wire-red)',
+  power_neg: 'var(--color-wire-black)',
+  can_h: 'var(--color-wire-yellow)',
+  can_l: 'var(--color-wire-green)',
+  motor_phase: 'var(--color-wire-white)',
+  signal: 'var(--color-wire-blue)',
+  ethernet: 'var(--color-wire-orange)',
+  any: 'var(--elf-muted-foreground)',
+}
+
+const def = computed(() => props.data.def)
+const rotation = computed(() => props.data.node.rotation)
+const turned = computed(() => rotation.value === 90 || rotation.value === 270)
+const boxW = computed(() => (turned.value ? def.value.height : def.value.width) * CELL)
+const boxH = computed(() => (turned.value ? def.value.width : def.value.height) * CELL)
+const center = computed(() => ({ x: boxW.value / 2, y: boxH.value / 2 }))
+
+/** Device-frame cells -> rotated box pixels; same mapping as portPosition in shared/project.ts. */
+function rot(x: number, y: number) {
+  const { width: w, height: h } = def.value
+  const [dx, dy] = rotation.value === 90 ? [h - y, x]
+    : rotation.value === 180 ? [w - x, h - y]
+      : rotation.value === 270 ? [y, w - x] : [x, y]
+  return { x: dx * CELL, y: dy * CELL }
+}
+
+type Side = 'left' | 'right' | 'above' | 'below'
+const LABEL_TRANSFORM: Record<Side, string> = {
+  left: 'translate(-100%, -50%)', right: 'translate(0, -50%)', above: 'translate(-50%, -100%)', below: 'translate(-50%, 0)',
+}
+
+const pins = computed(() => def.value.ports.map((port) => {
+  const p = rot(port.x, port.y)
+  let near = Infinity
+  let alongY = true
+  for (const o of def.value.ports) {
+    if (o === port) continue
+    const q = rot(o.x, o.y)
+    const d = Math.hypot(q.x - p.x, q.y - p.y)
+    if (d < near) { near = d; alongY = Math.abs(q.y - p.y) >= Math.abs(q.x - p.x) }
+  }
+  // As big as the gap to the nearest neighbour allows, so dense headers (PDH, roboRIO) never overlap.
+  const size = Math.max(6, Math.min(14, Math.floor(near - 2)))
+  // Label goes inward, across the line the neighbours form.
+  const side: Side = alongY ? (p.x > center.value.x ? 'left' : 'right') : (p.y > center.value.y ? 'above' : 'below')
+  const gap = size / 2 + 2
+  const lx = side === 'left' ? p.x - gap : side === 'right' ? p.x + gap : p.x
+  const ly = side === 'above' ? p.y - gap : side === 'below' ? p.y + gap : p.y
+  return { port, p, size, side, lx, ly }
+}))
+
+const startPort = computed(() => {
+  const h = connectionStartHandle.value
+  if (!h?.id) return undefined
+  const n = findNode<DeviceData>(h.nodeId)
+  return n ? { nodeId: h.nodeId, port: n.data.def.ports.find(x => x.id === h.id) } : undefined
+})
+
+function pinState(port: PortDef) {
+  const s = startPort.value
+  if (!s?.port) return ''
+  if (s.nodeId === props.id && s.port.id === port.id) return 'is-from'
+  return canConnect(s.port, port) ? 'is-ok' : 'is-dim'
+}
+
+const slots = computed(() => (def.value.slots ?? []).flatMap((slot) => {
+  const ports = pins.value.filter(x => x.port.group === slot.group)
+  if (!ports.length) return []
+  const mx = ports.reduce((a, x) => a + x.p.x, 0) / ports.length
+  const my = ports.reduce((a, x) => a + x.p.y, 0) / ports.length
+  const side = ports[0]!.side
+  // Past the port labels, toward the body.
+  const off = 30
+  const x = side === 'left' ? mx - off : side === 'right' ? mx + off : mx
+  const y = side === 'above' ? my - off : side === 'below' ? my + off : my
+  return [{ id: slot.id, x, y, amps: props.data.node.slots?.[slot.id] }]
+}))
+
+const imgFailed = ref(false)
+watch(() => def.value.image, () => { imgFailed.value = false })
+watch(rotation, () => nextTick(() => updateNodeInternals([props.id])))
+
+const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x ? Position.Right : Position.Left)))
+</script>
+
+<template>
+  <div
+    class="relative"
+    :class="[
+      data.focused ? 'outline-2 outline-offset-2 outline-destructive' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
+    ]"
+    :style="{ width: `${boxW}px`, height: `${boxH}px` }"
+    :aria-label="def.name"
+  >
+    <img
+      v-if="def.image && !imgFailed"
+      :src="def.image"
+      alt=""
+      draggable="false"
+      class="pointer-events-none absolute max-w-none select-none"
+      :style="{
+        width: `${def.width * CELL}px`,
+        height: `${def.height * CELL}px`,
+        left: `${(boxW - def.width * CELL) / 2}px`,
+        top: `${(boxH - def.height * CELL) / 2}px`,
+        transform: `rotate(${rotation}deg)`,
+      }"
+      @error="imgFailed = true"
+    >
+    <div
+      v-else
+      class="absolute inset-0 flex items-center justify-center border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
+    >
+      {{ def.name }}
+    </div>
+
+    <span
+      v-for="(l, i) in def.labels ?? []"
+      :key="`l${i}`"
+      class="pointer-events-none absolute bg-background/70 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground/85"
+      :style="{ left: `${rot(l.x, l.y).x}px`, top: `${rot(l.x, l.y).y}px`, transform: 'translate(-50%, -50%)' }"
+    >{{ l.text }}</span>
+
+    <span
+      v-for="s in slots"
+      :key="s.id"
+      class="pointer-events-none absolute flex h-3 w-[22px] items-center justify-center bg-background/80 font-mono text-[7px] leading-none"
+      :class="s.amps ? 'border border-foreground text-foreground' : 'border border-dashed border-muted-foreground'"
+      :style="{ left: `${s.x}px`, top: `${s.y}px`, transform: 'translate(-50%, -50%)' }"
+    >{{ s.amps ? `${s.amps}A` : '' }}</span>
+
+    <span
+      v-for="pin in pins"
+      :key="`t${pin.port.id}`"
+      class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
+      :style="{ left: `${pin.lx}px`, top: `${pin.ly}px`, transform: LABEL_TRANSFORM[pin.side] }"
+    >{{ pin.port.label }}</span>
+
+    <Handle
+      v-for="(pin, i) in pins"
+      :id="pin.port.id"
+      :key="pin.port.id"
+      type="source"
+      :position="portPositions[i]"
+      :title="pin.port.label"
+      class="sim-pin"
+      :class="pinState(pin.port)"
+      :style="{
+        left: `${pin.p.x}px`,
+        top: `${pin.p.y}px`,
+        width: `${pin.size}px`,
+        height: `${pin.size}px`,
+        background: PIN_COLOR[pin.port.kind],
+      }"
+    />
+  </div>
+</template>
+
+<style scoped>
+.sim-pin {
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--elf-muted-foreground);
+  transition: scale 80ms, opacity 80ms;
+}
+
+.sim-pin:hover,
+.sim-pin.is-from {
+  z-index: 10;
+  scale: 1.6;
+  border-color: var(--elf-foreground);
+}
+
+.sim-pin.is-ok {
+  z-index: 5;
+  scale: 1.3;
+  outline: 2px solid var(--elf-primary);
+}
+
+.sim-pin.is-dim {
+  opacity: 0.2;
+}
+</style>

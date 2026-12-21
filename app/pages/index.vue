@@ -1,18 +1,30 @@
 <script setup lang="ts">
 useHead({ title: 'Devre Tasarımı' })
+
+const { project, paired, canUndo, canRedo, undo, redo } = useProject()
 </script>
 
 <template>
   <div class="flex h-dvh flex-col">
     <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
       <span class="font-semibold text-primary">Novatron Sim</span>
-      <span class="text-sm text-muted-foreground">Adsız proje</span>
+      <span class="truncate text-sm text-muted-foreground">{{ project.name }}</span>
+      <div class="ml-auto flex items-center gap-2">
+        <ElfButton variant="ghost" size="sm" :disabled="!canUndo" title="Geri Al (Ctrl+Z)" @click="undo">Geri Al</ElfButton>
+        <ElfButton variant="ghost" size="sm" :disabled="!canRedo" title="Yinele (Ctrl+Shift+Z)" @click="redo">Yinele</ElfButton>
+        <label class="ml-2 flex items-center gap-2 text-sm text-muted-foreground">
+          <ElfSwitch v-model="paired" size="sm" />
+          Çift kablo
+        </label>
+      </div>
     </header>
     <div class="grid min-h-0 flex-1 grid-cols-[16rem_1fr_20rem]">
-      <aside class="border-r border-border p-3">
-        <h2 class="text-xs font-semibold uppercase text-muted-foreground">Parçalar</h2>
+      <aside class="flex min-h-0 flex-col border-r border-border p-3">
+        <PartPalette class="min-h-0 flex-1" />
       </aside>
-      <main class="bg-card" aria-label="Tuval" />
+      <main class="min-h-0" aria-label="Tuval">
+        <SimCanvas />
+      </main>
       <aside class="grid grid-rows-2 border-l border-border">
         <section class="border-b border-border p-3">
           <h2 class="text-xs font-semibold uppercase text-muted-foreground">Seçili parça</h2>

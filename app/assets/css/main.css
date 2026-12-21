@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 @import '@xouyi/elfui/styles.css';
+@import '@vue-flow/core/dist/style.css';
+@import '@vue-flow/core/dist/theme-default.css';
+@import '@vue-flow/minimap/dist/style.css';
 
 @theme inline {
   --font-sans: 'Inter', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -32,4 +35,31 @@
     outline: 2px solid var(--elf-ring);
     outline-offset: 2px;
   }
+}
+
+/* Vue Flow defaults (white minimap, rounded handles, shadows) replaced with nova tokens. */
+.vue-flow__node {
+  cursor: grab;
+}
+
+.vue-flow__node:focus-visible {
+  outline: 2px solid var(--elf-ring);
+  outline-offset: 2px;
+}
+
+.vue-flow__handle {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+}
+
+.vue-flow__minimap {
+  background-color: var(--elf-background);
+  border: 1px solid var(--elf-border);
+}
+
+.vue-flow__connection-path {
+  stroke: var(--elf-foreground);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
 }

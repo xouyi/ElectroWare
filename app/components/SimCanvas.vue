@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { ConnectionMode, VueFlow, useVueFlow } from '@vue-flow/core'
+import type { Connection, Edge, Node, NodeDragEvent } from '@vue-flow/core'
+import { Background } from '@vue-flow/background'
+import { MiniMap } from '@vue-flow/minimap'
+import { catalog } from '../../shared/catalog'
+import { canConnect } from '../../shared/project'
+import DeviceNode from './DeviceNode.vue'
+import type { DeviceData } from './DeviceNode.vue'
+import WireEdge from './WireEdge.vue'
+import type { WireData } from './WireEdge.vue'
+
+const CELL = 16
+const { project, selection, addNode, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
+const { screenToFlowCoordinate, setCenter, findNode } = useVueFlow('sim')
+
+const focused = ref<string>()
+
+const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
+  id: n.id,
+  type: 'device',
+  position: { x: n.x * CELL, y: n.y * CELL },
+  selected: selection.value.nodeId === n.id,
+  data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id },
+})))
+
+const edges = computed<Edge<WireData>[]>(() => {
+  const pairCount = new Map<string, number>()
+  const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+  for (const w of project.value.wires) pairCount.set(key(w.from[0], w.to[0]), (pairCount.get(key(w.from[0], w.to[0])) ?? 0) + 1)
+  const seen = new Map<string, number>()
+  return project.value.wires.map((w) => {
+    const k = key(w.from[0], w.to[0])
+    const i = seen.get(k) ?? 0
+    seen.set(k, i + 1)
+    return {
+      id: w.id,
+      type: 'wire',
+      source: w.from[0],
+      sourceHandle: w.from[1],
+      target: w.to[0],
+      targetHandle: w.to[1],
+      selected: selection.value.wireId === w.id,
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id },
+    }
+  })
+})
+
+const portOf = (nodeId: string, portId?: string | null) => {
+  const n = project.value.nodes.find(x => x.id === nodeId)
+  return n && portId ? catalog[n.device]?.ports.find(p => p.id === portId) : undefined
+}
+
+function isValidConnection(c: Connection) {
+  const a = portOf(c.source, c.sourceHandle), b = portOf(c.target, c.targetHandle)
+  return !!a && !!b && !(c.source === c.target && a.id === b.id) && canConnect(a, b)
+}
+
+function onConnect(c: Connection) {
+  if (isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
+}
+
+function onDragStop({ nodes: dragged }: NodeDragEvent) {
+  for (const d of dragged) {
+    const x = Math.round(d.position.x / CELL), y = Math.round(d.position.y / CELL)
+    const n = project.value.nodes.find(p => p.id === d.id)
+    if (n && (n.x !== x || n.y !== y)) moveNode(d.id, x, y)
+  }
+}
+
+function select(next: { nodeId?: string; wireId?: string }) {
+  selection.value = next
+  if (next.nodeId !== focused.value) focused.value = undefined
+}
+
+function onDrop(e: DragEvent) {
+  const device = e.dataTransfer?.getData('application/x-sim-device')
+  const def = device ? catalog[device] : undefined
+  if (!def) return
+  const p = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
+  addNode(def.id, Math.round(p.x / CELL - def.width / 2), Math.round(p.y / CELL - def.height / 2))
+}
+
+function onKey(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null
+  if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  const mod = e.ctrlKey || e.metaKey
+  if (mod && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    if (e.shiftKey) redo()
+    else undo()
+  }
+  else if (!mod && (e.key === 'r' || e.key === 'R') && selection.value.nodeId) rotateNode(selection.value.nodeId)
+  else if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selection.value.nodeId || selection.value.wireId) { e.preventDefault(); deleteSelection() }
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
+function focusNode(id: string) {
+  const n = findNode(id)
+  if (!n) return
+  select({ nodeId: id })
+  focused.value = id
+  setCenter(n.position.x + n.dimensions.width / 2, n.position.y + n.dimensions.height / 2, { zoom: 1, duration: 300 })
+}
+
+defineExpose({ focusNode })
+</script>
+
+<template>
+  <div class="size-full" @dragover.prevent @drop.prevent="onDrop">
+    <VueFlow
+      id="sim"
+      :nodes="nodes"
+      :edges="edges"
+      :node-types="{ device: markRaw(DeviceNode) }"
+      :edge-types="{ wire: markRaw(WireEdge) }"
+      :connection-mode="ConnectionMode.Loose"
+      :is-valid-connection="isValidConnection"
+      :connection-radius="12"
+      snap-to-grid
+      :snap-grid="[CELL, CELL]"
+      :delete-key-code="null"
+      :selection-key-code="null"
+      :multi-selection-key-code="null"
+      :zoom-on-double-click="false"
+      :min-zoom="0.2"
+      :max-zoom="4"
+      :default-viewport="{ x: 40, y: 40, zoom: 1 }"
+      fit-view-on-init
+      class="bg-card"
+      @connect="onConnect"
+      @node-drag-stop="onDragStop"
+      @node-click="({ node }) => select({ nodeId: node.id })"
+      @node-drag-start="({ node }) => select({ nodeId: node.id })"
+      @edge-click="({ edge }) => select({ wireId: edge.id })"
+      @pane-click="select({})"
+    >
+      <Background variant="dots" :gap="CELL" :size="1" color="var(--elf-accent)" />
+      <MiniMap
+        pannable
+        zoomable
+        node-color="var(--elf-muted)"
+        node-stroke-color="var(--elf-border)"
+        mask-color="rgb(5 5 5 / 0.6)"
+        :node-border-radius="0"
+      />
+    </VueFlow>
+  </div>
+</template>
