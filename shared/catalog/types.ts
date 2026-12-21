@@ -1,4 +1,5 @@
-export type PortKind = 'power_pos' | 'power_neg' | 'can_h' | 'can_l' | 'motor_phase' | 'signal' | 'ethernet'
+/** 'any' (WAGO) connects to every kind. */
+export type PortKind = 'power_pos' | 'power_neg' | 'can_h' | 'can_l' | 'motor_phase' | 'signal' | 'ethernet' | 'any'
 
 export interface PortDef {
   /** Unique inside the device, e.g. "ch07_pos". */

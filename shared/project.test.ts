@@ -1,0 +1,106 @@
+import { describe, expect, test } from 'bun:test'
+import { catalog } from './catalog'
+import type { DeviceDef } from './catalog'
+import { addWire, canConnect, emptyProject, parseProject, partnerPort, portPosition, removeNode } from './project'
+import type { Project } from './project'
+
+const twoNodes = (a: string, b: string): Project => ({
+  ...emptyProject(),
+  nodes: [{ id: 'a', device: a, x: 0, y: 0, rotation: 0 }, { id: 'b', device: b, x: 10, y: 0, rotation: 0 }],
+})
+const port = (d: string, id: string) => catalog[d]!.ports.find(p => p.id === id)!
+
+describe('parseProject', () => {
+  test('accepts an empty project and a valid one', () => {
+    expect(parseProject(emptyProject())).toEqual(emptyProject())
+    const p = addWire(twoNodes('battery', 'main_breaker'), ['a', 'pos'], ['b', 'batt'], false)
+    expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
+  })
+  test('rejects unknown device', () => {
+    expect(() => parseProject({ version: 1, name: 'x', ruleset: '2026',
+      nodes: [{ id: 'n', device: 'nope', x: 0, y: 0, rotation: 0 }], wires: [] })).toThrow()
+  })
+  test('rejects a wire to a missing port', () => {
+    expect(() => parseProject({ version: 1, name: 'x', ruleset: '2026',
+      nodes: [{ id: 'b', device: 'battery', x: 0, y: 0, rotation: 0 }],
+      wires: [{ id: 'w', from: ['b', 'pos'], to: ['b', 'ghost'], awg: 6, color: 'red', waypoints: [] }] })).toThrow()
+  })
+  test('rejects non-objects and wrong versions', () => {
+    for (const bad of [null, 'x', 42, [], { version: 2 }]) expect(() => parseProject(bad)).toThrow()
+  })
+})
+
+describe('canConnect', () => {
+  test('matches kinds and treats any as a wildcard', () => {
+    expect(canConnect(port('battery', 'pos'), port('main_breaker', 'batt'))).toBe(true)
+    expect(canConnect(port('battery', 'pos'), port('battery', 'neg'))).toBe(false)
+    expect(canConnect(port('roborio', 'can_h'), port('roborio', 'can_l'))).toBe(false)
+    expect(canConnect(port('wago', 'p1'), port('battery', 'pos'))).toBe(true)
+    expect(canConnect(port('roborio', 'can_h'), port('wago', 'p1'))).toBe(true)
+  })
+})
+
+describe('partnerPort', () => {
+  test('finds opposite pole or H/L, undefined when none', () => {
+    expect(partnerPort(catalog.battery!, 'pos')).toBe('neg')
+    expect(partnerPort(catalog.spark_max!, 'can_h_2')).toBe('can_l_2')
+    expect(partnerPort(catalog.roborio!, 'can_l')).toBe('can_h')
+    expect(partnerPort(catalog.main_breaker!, 'batt')).toBeUndefined()
+    expect(partnerPort(catalog.wago!, 'p1')).toBeUndefined()
+  })
+})
+
+describe('addWire', () => {
+  test('pairs the negative lead and refuses duplicates and self loops', () => {
+    let p = twoNodes('battery', 'main_breaker')
+    p = addWire(p, ['a', 'pos'], ['b', 'batt'], true)
+    expect(p.wires.length).toBe(1)
+    expect(p.wires[0]).toMatchObject({ awg: 6, color: 'red' })
+    expect(addWire(p, ['a', 'pos'], ['b', 'batt'], true).wires.length).toBe(1)
+    expect(addWire(p, ['b', 'batt'], ['a', 'pos'], true).wires.length).toBe(1)
+    expect(addWire(p, ['a', 'pos'], ['a', 'pos'], true).wires.length).toBe(1)
+  })
+  test('pairs negative leads when both ends have a partner', () => {
+    const p = addWire(twoNodes('battery', 'pdh'), ['a', 'pos'], ['b', 'main_pos'], true)
+    expect(p.wires.map(w => [w.color, w.awg])).toEqual([['red', 6], ['black', 6]])
+  })
+  test('creates both CAN wires when paired', () => {
+    const p = addWire(twoNodes('roborio', 'spark_max'), ['a', 'can_h'], ['b', 'can_h_1'], true)
+    expect(p.wires.map(w => w.color).sort()).toEqual(['green', 'yellow'])
+    expect(p.wires.every(w => w.awg === 22)).toBe(true)
+  })
+  test('motor phase wires are 12 AWG with phase colours', () => {
+    const p = addWire(twoNodes('spark_max', 'neo'), ['a', 'b'], ['b', 'b'], false)
+    expect(p.wires[0]).toMatchObject({ awg: 12, color: 'black' })
+  })
+  test('power wire into a WAGO takes the other end defaults', () => {
+    const p = addWire(twoNodes('pdh', 'wago'), ['a', 'ch00_neg'], ['b', 'p1'], false)
+    expect(p.wires[0]).toMatchObject({ awg: 12, color: 'black' })
+  })
+  test('CAN wire into a WAGO is yellow 22 AWG; WAGO to WAGO is white 22 AWG', () => {
+    const can = addWire(twoNodes('roborio', 'wago'), ['a', 'can_h'], ['b', 'p1'], false)
+    expect(can.wires[0]).toMatchObject({ awg: 22, color: 'yellow' })
+    const w = addWire({ ...twoNodes('wago', 'wago') }, ['a', 'p1'], ['b', 'p1'], false)
+    expect(w.wires[0]).toMatchObject({ awg: 22, color: 'white' })
+  })
+  test('does not mutate its input', () => {
+    const p = twoNodes('battery', 'main_breaker')
+    addWire(p, ['a', 'pos'], ['b', 'batt'], true)
+    expect(p.wires).toEqual([])
+  })
+})
+
+test('removeNode drops attached wires', () => {
+  const p = addWire(twoNodes('battery', 'main_breaker'), ['a', 'pos'], ['b', 'batt'], false)
+  expect(removeNode(p, 'a').wires).toEqual([])
+  expect(removeNode(p, 'a').nodes.map(n => n.id)).toEqual(['b'])
+})
+
+test('portPosition rotates around the device box', () => {
+  const def = { width: 4, height: 2, ports: [{ id: 'p', x: 1, y: 0 }] } as DeviceDef
+  const at = (r: 0 | 90 | 180 | 270) => portPosition({ id: 'n', device: 'x', x: 10, y: 10, rotation: r }, def, 'p')
+  expect(at(0)).toEqual({ x: 11, y: 10 })
+  expect(at(90)).toEqual({ x: 12, y: 11 })
+  expect(at(180)).toEqual({ x: 13, y: 12 })
+  expect(at(270)).toEqual({ x: 10, y: 13 })
+})

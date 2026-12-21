@@ -1,0 +1,132 @@
+import { catalog } from './catalog'
+import type { DeviceDef, PortDef } from './catalog'
+
+export type PortRef = [nodeId: string, portId: string]
+export type Rotation = 0 | 90 | 180 | 270
+
+export interface ProjectNode {
+  id: string
+  device: string
+  x: number
+  y: number
+  rotation: Rotation
+  label?: string
+  canId?: number
+  termination?: boolean
+  /** Slot id -> installed fuse amps. */
+  slots?: Record<string, number>
+}
+
+export interface Wire {
+  id: string
+  from: PortRef
+  to: PortRef
+  awg: number
+  color: string
+  waypoints: [number, number][]
+}
+
+export interface Project {
+  version: 1
+  name: string
+  ruleset: '2026'
+  nodes: ProjectNode[]
+  wires: Wire[]
+}
+
+export const emptyProject = (): Project => ({ version: 1, name: 'Yeni proje', ruleset: '2026', nodes: [], wires: [] })
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isRef = (v: unknown): v is PortRef => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string'
+const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+
+/** Validates untrusted JSON; throws an Error with a Turkish message. Does not repair anything. */
+export function parseProject(input: unknown): Project {
+  if (!isObj(input)) throw new Error('Geçersiz proje dosyası.')
+  if (input.version !== 1) throw new Error('Desteklenmeyen proje sürümü.')
+  if (typeof input.name !== 'string') throw new Error('Proje adı eksik.')
+  if (!Array.isArray(input.nodes) || !Array.isArray(input.wires)) throw new Error('Proje parça ya da kablo listesi eksik.')
+  const defs = new Map<string, DeviceDef>()
+  for (const n of input.nodes) {
+    if (!isObj(n) || typeof n.id !== 'string' || typeof n.device !== 'string' || !isNum(n.x) || !isNum(n.y)
+      || ![0, 90, 180, 270].includes(n.rotation as number)) throw new Error('Geçersiz parça kaydı.')
+    if (defs.has(n.id)) throw new Error(`Yinelenen parça kimliği: ${n.id}`)
+    const def = Object.hasOwn(catalog, n.device) ? catalog[n.device] : undefined
+    if (!def) throw new Error(`Bilinmeyen parça: ${n.device}`)
+    defs.set(n.id, def)
+  }
+  const hasPort = (r: PortRef) => !!defs.get(r[0])?.ports.some(p => p.id === r[1])
+  for (const w of input.wires) {
+    if (!isObj(w) || typeof w.id !== 'string' || !isRef(w.from) || !isRef(w.to) || !isNum(w.awg)
+      || typeof w.color !== 'string' || !Array.isArray(w.waypoints)) throw new Error('Geçersiz kablo kaydı.')
+    if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(`Kablo olmayan bir pine bağlı: ${w.id}`)
+  }
+  return input as unknown as Project
+}
+
+export function canConnect(a: PortDef, b: PortDef): boolean {
+  return a.kind === 'any' || b.kind === 'any' || a.kind === b.kind
+}
+
+/** Opposite-polarity (or H/L) port of the same channel, if the device has one. */
+export function partnerPort(def: DeviceDef, portId: string): string | undefined {
+  const port = def.ports.find(p => p.id === portId)
+  if (!port) return undefined
+  const swap: Record<string, string> = { can_h: 'can_l', can_l: 'can_h', pos: 'neg', neg: 'pos' }
+  const id = portId.replace(/can_h|can_l|pos|neg/, m => swap[m]!)
+  const other = id === portId ? undefined : def.ports.find(p => p.id === id)
+  return other && other.group === port.group ? other.id : undefined
+}
+
+const same = (a: PortRef, b: PortRef) => a[0] === b[0] && a[1] === b[1]
+const linked = (p: Project, a: PortRef, b: PortRef) =>
+  p.wires.some(w => (same(w.from, a) && same(w.to, b)) || (same(w.from, b) && same(w.to, a)))
+
+function defaults(a: PortDef, b: PortDef): { awg: number; color: string } {
+  // An 'any' end takes the opposite end's port; both 'any' -> plain 22 AWG white.
+  const p = a.kind === 'any' ? b : a
+  const big = [a.id, b.id].some(id => /^(main_|batt$|aux$)/.test(id))
+  if (p.kind === 'power_pos') return { awg: big ? 6 : 12, color: 'red' }
+  if (p.kind === 'power_neg') return { awg: big ? 6 : 12, color: 'black' }
+  if (p.kind === 'can_h') return { awg: 22, color: 'yellow' }
+  if (p.kind === 'can_l') return { awg: 22, color: 'green' }
+  if (p.kind === 'motor_phase') return { awg: 12, color: ({ a: 'red', b: 'black', c: 'white' } as Record<string, string>)[p.id] ?? 'white' }
+  return { awg: 22, color: 'white' }
+}
+
+/** Adds a wire, plus its partner wire when `paired`. Returns the same project for self loops and duplicates. */
+export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean): Project {
+  const defOf = (id: string) => {
+    const n = p.nodes.find(n => n.id === id)
+    return n ? catalog[n.device] : undefined
+  }
+  const portOf = (r: PortRef) => defOf(r[0])?.ports.find(x => x.id === r[1])
+  const wires = [...p.wires]
+  let next = 1
+  const add = (a: PortRef, b: PortRef) => {
+    const pa = portOf(a), pb = portOf(b)
+    if (!pa || !pb || same(a, b) || linked({ ...p, wires }, a, b)) return
+    while (wires.some(w => w.id === `w${next}`)) next++
+    wires.push({ id: `w${next}`, from: a, to: b, waypoints: [], ...defaults(pa, pb) })
+  }
+  add(from, to)
+  if (paired) {
+    const pf = partnerPort(defOf(from[0])!, from[1]), pt = partnerPort(defOf(to[0])!, to[1])
+    if (pf && pt) add([from[0], pf], [to[0], pt])
+  }
+  return wires.length === p.wires.length ? p : { ...p, wires }
+}
+
+export function removeNode(p: Project, nodeId: string): Project {
+  return { ...p, nodes: p.nodes.filter(n => n.id !== nodeId), wires: p.wires.filter(w => w.from[0] !== nodeId && w.to[0] !== nodeId) }
+}
+
+export function portPosition(node: ProjectNode, def: DeviceDef, portId: string): { x: number; y: number } {
+  const port = def.ports.find(p => p.id === portId)
+  if (!port) throw new Error(`Unknown port: ${portId}`)
+  const { x, y } = port
+  const [dx, dy] = node.rotation === 90 ? [def.height - y, x]
+    : node.rotation === 180 ? [def.width - x, def.height - y]
+      : node.rotation === 270 ? [y, def.width - x] : [x, y]
+  return { x: node.x + dx, y: node.y + dy }
+}
