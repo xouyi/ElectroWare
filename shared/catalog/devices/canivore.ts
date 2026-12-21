@@ -1,9 +1,10 @@
 // Sources:
-// https://datasheet.sic-components.com/CANivore%2520User%2527s%2520Guide.pdf (CTRE CANivore User's Guide, 1/21/2021:
-//   USB Type-C; one 4-pin Weidmuller for power and CAN labelled CANL(G), CANH(Y), V+(R), V-(B); USB-powered,
+// https://web.archive.org/web/20230618130945/https://store.ctr-electronics.com/content/user-manual/CANivore%20User's%20Guide.pdf
+//   (CTRE CANivore User's Guide, 1/21/2021, archived copy of the official CTRE store URL, which is offline: USB Type-C;
+//   section 1.1 photo shows one 4-pin Weidmuller on the bottom edge labelled CANL(G), CANH(Y), V+(R), V-(B) left to right; USB-powered,
 //   V+/V- optional for redundancy; software-selectable 120 ohm termination, default on; 2.17 x 1.55 in)
 // https://v6.docs.ctr-electronics.com/en/stable/docs/canivore/canivore-intro.html (V+/V- or USB power)
-// Portrait: USB-C on the top edge, the Weidmuller on the bottom edge in label order.
+// Portrait: the Weidmuller on the bottom edge in label order. The guide does not show the USB-C end; top edge is assumed.
 import type { DeviceDef } from '../types'
 
 export const canivore: DeviceDef = {

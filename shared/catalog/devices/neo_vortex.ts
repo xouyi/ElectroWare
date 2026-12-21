@@ -1,7 +1,8 @@
 // Sources:
 // https://docs.revrobotics.com/brushless/neo/vortex (REV-21-1652; 79.7 mm docked body, 60 mm footprint;
 //   no motor wires, docking connections for motor phases and sensor, docks to a SPARK Flex or Solo Adapter)
-// Side view, shaft on the left, docking face on the right edge. A/B/C stand for the unlettered docking contacts.
+// Side view, shaft on the left, docking face on the right edge. REV does not letter the docking
+// contacts (no A/B/C or U/V/W on the page); A/B/C are this catalog's names, matched to the SPARK Flex.
 import type { DeviceDef } from '../types'
 
 export const neoVortex: DeviceDef = {

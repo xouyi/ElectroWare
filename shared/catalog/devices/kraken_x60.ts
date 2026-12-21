@@ -7,7 +7,8 @@
 //   (4.409 in overall incl. shaft, 2.370 in diameter)
 // https://v6.docs.ctr-electronics.com/en/stable/docs/hardware-reference/talonfx/index.html (Red/Black 12V; CANH yellow, CANL green)
 // https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity.md
-//   (rear-end drawing: one H and one L #4-40 screw terminal; "1 set of" 22 AWG CAN leads)
+//   (rear-end drawing: one H and one L #4-40 screw terminal; "1 set of" 22 AWG CAN leads; seen from the rear,
+//   - left, H and L in the middle below, + right)
 // Side view, shaft on the left, terminals on the rear (right) edge. One CAN pair: the chain continues through the same
 // terminal, so CAN H/L take two wires (WCP does not spell out stacking two ring terminals; the bus-tap diagram implies it).
 import type { DeviceDef } from '../types'
