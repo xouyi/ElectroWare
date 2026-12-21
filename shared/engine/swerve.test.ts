@@ -211,7 +211,7 @@ test('the swerve chain with both roboRIO CAN leads removed reports every device 
   const p = swerveRobot()
   const q = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => r[0] === 'rio' && /^can_/.test(r[1]))) }
   const off = validate(q).filter(x => x.severity === 'error' && x.message.includes('CAN zincirine bağlı değil'))
-  expect(off.length).toBe(14) // 8 Krakens, 4 CANcoders, the Pigeon and the PDH
+  expect(off.length).toBe(13) // 8 Krakens, 4 CANcoders and the Pigeon; the PDH is a warning
 })
 
 test('an encoder supply on a 12V PDH channel is an error; on a VRM 5V output it is fine', () => {
@@ -230,4 +230,23 @@ test('a VRM fed from an MPM: its loads are told the VRM must be fed straight fro
   const f = power(p).find(x => x.nodeIds.includes('cc2'))!
   expect(f.rule).toBe('R610')
   expect(f.message).toContain('doğrudan PD')
+})
+
+test('MPM fuses summing above its 40A total are a warning; 40A is fine', () => {
+  const fuses = (s: Record<string, number>) => ({ ...mpmBench(), nodes: mpmBench().nodes.map(n => (n.id === 'mpm' ? { ...n, slots: s } : n)) })
+  expect(power(fuses({ ch00: 15, ch01: 15, ch02: 10 }))).toEqual([])
+  const f = power(fuses({ ch00: 15, ch01: 15, ch02: 15 }))
+  expect(f.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['warning', 'iyi-uygulama', 'mpm']])
+  expect(f[0]!.message).toContain('45A')
+})
+
+test('a 12V device on a VRM 5V output is a voltage error; an encoder on 12V says it takes 3.3-5V', () => {
+  let p = dropWire(dropWire(swerveRobot(), ['vrm', 'out_12v_2a_pos'], ['fl_cc', 'pos']), ['vrm', 'out_12v_2a_neg'], ['fl_cc', 'neg'])
+  p = wire(p, ['vrm', 'out_5v_2a_pos'], ['fl_cc', 'pos'], true)
+  const f = validate(p)
+  expect(f.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'fl_cc']])
+  expect(f[0]!.message).toContain('5V')
+  const e = validate(wire(setSlot(swerveRobot(), 'pdh', 'ch02', 10), ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
+  expect(e.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'enc']])
+  expect(e[0]!.message).toContain('12V')
 })

@@ -260,23 +260,48 @@ const capacity: Rule = ({ project: p }) => p.nodes.flatMap((n) => {
 
 /** The Through Bore Encoder is powered from the roboRIO DIO header, so a signal lead on a DIO port is the whole hookup. */
 const encoder: Rule = ({ project: p, nets }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
-  // A wired supply pin must reach only a VRM 5V output of the same polarity (loads sharing that output are fine).
-  const SOURCES = new Set<DeviceDef['role']>(['battery', 'main_breaker', 'pd', 'sub_pd', 'regulator', 'controller'])
-  const badSupply = (['pos', 'neg'] as const).some((s) => {
-    if (!p.wires.some(w => same(w.from, [n.id, s]) || same(w.to, [n.id, s]))) return false
-    const ok = (r: PortRef) => defOf(p, r[0])?.role === 'regulator' && new RegExp(`^out_5v_\\w+_${s}$`).test(r[1])
-    const sources = nets.ports(nets.of([n.id, s])).filter(r => SOURCES.has(defOf(p, r[0])?.role))
-    return !sources.some(ok) || !sources.every(ok)
-  })
-  if (badSupply) {
-    return [err('iyi-uygulama', `${nameOf(p, n.id)} 5V ile çalışan bir cihaz (normalde roboRIO DIO başlığından beslenir); 12V'a bağlanmamalı. +V ve GND yalnız VRM 5V çıkışının + ve - uçlarına gidebilir.`, [n.id])]
-  }
   const dio = catalog[n.device]!.ports.filter(x => x.kind === 'signal').some(x => nets.ports(nets.of([n.id, x.id]))
     .some(r => defOf(p, r[0])?.role === 'controller' && /^dio\d+$/.test(r[1])))
   return dio ? [] : [warn('iyi-uygulama', `${nameOf(p, n.id)} sinyal ucu roboRIO DIO portuna bağlı değil; güç ve toprak da DIO başlığından gelir.`, [n.id])]
 })
 
+/** Voltage a source terminal puts on its net: VRM outputs per group, every other supply terminal the 12V system. */
+const sourceVolts = (p: Project, r: PortRef): number | undefined => {
+  const role = defOf(p, r[0])?.role
+  if (role === 'regulator') return /^out_5v_\w+_pos$/.test(r[1]) ? 5 : /^out_12v_\w+_pos$/.test(r[1]) ? 12 : undefined
+  if (role === 'pd' || role === 'sub_pd') return /^(ch\d+|main)_pos$/.test(r[1]) ? 12 : undefined
+  return role === 'battery' && r[1] === 'pos' ? 12 : role === 'main_breaker' ? 12 : undefined
+}
+
+/** A device's positive supply pin reaches a voltage it does not accept (default: the 12V system voltage only). */
+const voltage: Rule = ({ project: p, nets }) => p.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  const pos = def?.ports.find(x => x.kind === 'power_pos')
+  if (!def || !pos || NOT_LOADS.has(def.role)) return []
+  const [min, max] = def.supply ?? [12, 12]
+  const bad = [...new Set(nets.ports(nets.of([n.id, pos.id])).map(r => sourceVolts(p, r)))]
+    .filter((v): v is number => v !== undefined && (v < min || v > max))
+  if (!bad.length) return []
+  const v = (x: number) => String(x).replace('.', ',')
+  const accepts = min === max ? `${v(min)}V` : `${v(min)}–${v(max)}V`
+  return [err('iyi-uygulama', `${nameOf(p, n.id)} ${accepts} ile çalışır ama ${pos.label} ucu ${bad.join('V ve ')}V beslemeye bağlı; uygun gerilimli bir çıkıştan beslenmeli.`, [n.id])]
+})
+
+/** REV MPM: 40A for the whole device, whatever the per-channel fuses add up to. */
+const mpmTotal: Rule = ({ project: p }) => byRole(p, 'sub_pd').flatMap((n) => {
+  const sum = Object.values(n.slots ?? {}).reduce((a, b) => a + b, 0)
+  return sum > 40
+    ? [warn('iyi-uygulama', `${nameOf(p, n.id)} toplam en çok 40A taşır; takılı sigortaların toplamı ${sum}A.`, [n.id])]
+    : []
+})
+
+/** R701 one roboRIO controls the robot; R702 the radio is the only way to talk to it. */
+const controlSystem: Rule = ({ project: p }) => [
+  ...(byRole(p, 'controller').length ? [] : [err('R701', 'roboRIO yok: robot tek bir roboRIO ile kontrol edilmeli.')]),
+  ...(byRole(p, 'radio').length ? [] : [err('R702', 'Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.')]),
+]
+
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, encoder,
+  wireColor, reversed, signalLight, motorPairs, encoder, voltage, mpmTotal, controlSystem,
 ]

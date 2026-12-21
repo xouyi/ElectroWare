@@ -20,8 +20,9 @@ export type Rule = (ctx: Ctx) => Finding[]
 
 const rules: Rule[] = [...powerRules, ...canRules]
 
-/** Runs every rule; errors come before warnings. */
+/** Runs every rule; errors come before warnings. An empty canvas has nothing to check. */
 export function validate(p: Project): Finding[] {
+  if (!p.nodes.length) return []
   const nets = buildNets(p)
   const ctx: Ctx = { project: p, nets, feeds: traceFeeds(p, nets) }
   const rank = (f: Finding) => (f.severity === 'error' ? 0 : 1)

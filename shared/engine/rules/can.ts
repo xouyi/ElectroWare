@@ -56,8 +56,10 @@ const missing: Rule = (ctx) => {
   const roots = list.map(b => nameOf(p, b.root)).join(' ya da ')
   // A controller with bare CAN ports is not on any chain by choice; another bus's root says nothing about it.
   const skip = (id: string) => defOf(p, id)?.role === 'junction' || (defOf(p, id)?.role === 'controller' && !hasCanWire(p, id))
-  return canNodes.filter(n => !list.some(b => b.onNet(n.id)) && !skip(n.id)).map(n =>
-    finding('error', `${nameOf(p, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de ${roots} kökünden ona ulaşmalı).`, [n.id]))
+  return canNodes.filter(n => !list.some(b => b.onNet(n.id)) && !skip(n.id)).map(n => defOf(p, n.id)?.role === 'pd'
+    // The PD runs without CAN; only its per-channel telemetry and the switchable channel need the bus.
+    ? finding('warning', `${nameOf(p, n.id)} CAN zincirine bağlı değil; kanal başına akım telemetrisi ve anahtarlı kanal kontrolü için CAN hattına bağlanmalı.`, [n.id])
+    : finding('error', `${nameOf(p, n.id)} CAN zincirine bağlı değil (H ve L hatlarının ikisi de ${roots} kökünden ona ulaşmalı).`, [n.id]))
 }
 
 const swapped: Rule = (ctx) => {
@@ -75,19 +77,54 @@ const swapped: Rule = (ctx) => {
   })
 }
 
+/** Node-to-node links on one H net (a wire through a junction links the junction, not the parts beyond it). */
+function hEdges({ project: p, nets }: Ctx, hNet: number) {
+  const edges = new Map<string, Set<string>>()
+  for (const w of p.wires) {
+    if (nets.of(w.from) !== hNet) continue
+    for (const [x, y] of [[w.from[0], w.to[0]], [w.to[0], w.from[0]]] as const) edges.set(x, (edges.get(x) ?? new Set()).add(y))
+  }
+  return edges
+}
+
+/** The parts reached through each neighbour of `j` without passing `j`; `skip` neighbours are left out. */
+function arms(edges: Map<string, Set<string>>, j: string, skip?: string): Set<string>[] {
+  const left = new Set(edges.get(j))
+  if (skip) left.delete(skip)
+  const out: Set<string>[] = []
+  while (left.size) {
+    const start = left.values().next().value!
+    const comp = new Set([start]), todo = [start]
+    for (let cur = todo.pop(); cur; cur = todo.pop()) {
+      for (const nx of edges.get(cur) ?? []) if (nx !== j && !comp.has(nx)) { comp.add(nx); todo.push(nx) }
+    }
+    comp.forEach(id => left.delete(id))
+    out.push(comp)
+  }
+  return out
+}
+
 const termination: Rule = (ctx) => {
   const { list, canNodes } = buses(ctx)
   const { project: p } = ctx
-  const hWires = (id: string) => p.wires.filter(w => [w.from, w.to].some(r => r[0] === id && canPorts(defOf(p, id), 'can_h').some(x => x.id === r[1]))).length
+  const isDevice = (id: string) => defOf(p, id)?.role !== 'junction'
   // A root with bare CAN ports has no chain to terminate; `missing` already names every device left off it.
   return list.filter(b => hasCanWire(p, b.root)).flatMap((b) => {
     const ends = canNodes.filter((n) => {
       const d = defOf(p, n.id)
       return b.onNet(n.id) && (d?.canTermination === 'fixed' || (d?.canTermination === 'switch' && n.termination === true))
     })
-    // shortcut: an end is a terminator with one wire on its H side; a terminator on a WAGO stub mid-bus still passes.
     if (ends.length === 2) {
-      return ends.filter(n => hWires(n.id) > 1).map(n => finding('error',
+      const edges = hEdges(ctx, b.hNet)
+      // An end has one H link. Hanging off a junction it is still mid-bus when two other arms carry 2+ parts each
+      // (a single-part stub, like the usual WAGO splice, does not move the end).
+      const mid = (id: string) => {
+        const links = [...(edges.get(id) ?? [])]
+        if (links.length > 1) return true
+        const j = links[0]
+        return !!j && !isDevice(j) && arms(edges, j, id).filter(a => [...a].filter(isDevice).length >= 2).length >= 2
+      }
+      return ends.filter(n => mid(n.id)).map(n => finding('error',
         `${nameOf(p, n.id)} sonlandırılmış ama zincirin ortasında; sonlandırma direnci zincirin iki ucunda olmalı, ondan sonra cihaz bağlanmaz.`, [n.id]))
     }
     const names = ends.map(n => nameOf(p, n.id)).join(', ') || 'yok'
@@ -100,26 +137,13 @@ const termination: Rule = (ctx) => {
  * A stub to a single device (the usual WAGO splice) stays legal.
  */
 const star: Rule = ctx => buses(ctx).list.flatMap((b) => {
-  const { project: p, nets } = ctx
-  const edges = new Map<string, Set<string>>()
-  for (const w of p.wires) {
-    if (nets.of(w.from) !== b.hNet) continue
-    for (const [x, y] of [[w.from[0], w.to[0]], [w.to[0], w.from[0]]] as const) edges.set(x, (edges.get(x) ?? new Set()).add(y))
-  }
+  const p = ctx.project
+  const edges = hEdges(ctx, b.hNet)
   const isDevice = (id: string) => defOf(p, id)?.role !== 'junction'
   return p.nodes.filter(n => defOf(p, n.id)?.role === 'junction' && edges.has(n.id)).flatMap((j) => {
-    const left = new Set(edges.get(j.id))
-    const arms: number[] = [] // devices per arm; the arm holding the controller is the upstream trunk and is skipped
-    while (left.size) {
-      const start = left.values().next().value!
-      const comp = new Set([start]), todo = [start]
-      for (let cur = todo.pop(); cur; cur = todo.pop()) {
-        for (const nx of edges.get(cur) ?? []) if (nx !== j.id && !comp.has(nx)) { comp.add(nx); todo.push(nx) }
-      }
-      comp.forEach(id => left.delete(id))
-      if (!comp.has(b.root)) arms.push([...comp].filter(isDevice).length)
-    }
-    return arms.filter(c => c >= 2).length >= 2
+    // Devices per arm; the arm holding the controller is the upstream trunk and is skipped.
+    const counts = arms(edges, j.id).filter(a => !a.has(b.root)).map(a => [...a].filter(isDevice).length)
+    return counts.filter(c => c >= 2).length >= 2
       ? [finding('warning', `${nameOf(p, j.id)} CAN hattını birden fazla cihazlı kollara ayırıyor; CAN hattı yıldız değil, tek zincir (daisy chain) olmalı.`, [j.id])]
       : []
   })

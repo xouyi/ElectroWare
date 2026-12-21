@@ -18,7 +18,8 @@ test('CAN devices with no CAN wire at all are each reported off the chain', () =
   const p = referenceRobot()
   const bare = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]))) }
   const f = can(bare).filter(x => x.severity === 'error' && x.message.includes('CAN zincirine bağlı değil'))
-  expect(f.map(x => x.nodeIds[0]).sort()).toEqual(['kr1', 'pdh', 'sm1'])
+  expect(f.map(x => x.nodeIds[0]).sort()).toEqual(['kr1', 'sm1'])
+  expect(can(bare).some(x => x.severity === 'warning' && x.nodeIds[0] === 'pdh')).toBe(true)
 })
 
 test('a project with no CAN device gives no CAN finding', () => {
@@ -55,7 +56,7 @@ test('device missing from the chain is an error naming that device', () => {
   const f = can(p)
   expect(f.filter(x => x.nodeIds.includes('sm1'))).toHaveLength(1)
   expect(f.filter(x => x.nodeIds.includes('sm1'))[0]!.severity).toBe('error')
-  expect(f.filter(x => x.nodeIds.includes('pdh') && x.severity === 'error').length).toBeGreaterThan(0)
+  expect(f.filter(x => x.nodeIds.includes('pdh')).length).toBeGreaterThan(0)
   expect(f.some(x => x.nodeIds.includes('kr1'))).toBe(false)
 })
 
@@ -127,3 +128,30 @@ test('duplicate CAN id among the same device type is a warning', () => {
 })
 
 test('validate still returns nothing for the reference robot', () => { expect(validate(referenceRobot())).toEqual([]) })
+
+test('a terminator on a WAGO stub in the middle of the bus is an error', () => {
+  // rio (terminated) -> kr1 -> splice(+t1) -> sm1 -> pg1 -> pdh (termination off): t1 hangs off the middle of the bus.
+  let p = add(referenceRobot(), ['pg1', 'pigeon2'], ['t1', 'can_terminator'])
+  p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
+  p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
+  for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
+    p = wire(p, ['rio', `can_${s}`], ['kr1', `can_${s}`])
+    p = wire(p, ['kr1', `can_${s}`], [w, 'p1'])
+    p = wire(p, [w, 'p2'], ['t1', `can_${s}`])
+    p = wire(p, [w, 'p3'], ['sm1', `can_${s}_1`])
+    p = wire(p, ['sm1', `can_${s}_2`], ['pg1', `can_${s}_1`])
+    p = wire(p, ['pg1', `can_${s}_2`], ['pdh', `can_${s}_1`])
+  }
+  const f = can(p)
+  expect(f.map(x => [x.severity, x.nodeIds])).toEqual([['error', ['t1']]])
+  expect(f[0]!.message).toContain('ortasında')
+})
+
+test('a PDH off the CAN chain is only a warning about telemetry; other devices stay errors', () => {
+  const p = referenceRobot()
+  const q = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
+  const cut = dropWire(dropWire(q, ['sm1', 'can_h_2'], ['pdh', 'can_h_1']), ['sm1', 'can_l_2'], ['pdh', 'can_l_1'])
+  const f = can(cut).filter(x => x.nodeIds.includes('pdh'))
+  expect(f.map(x => [x.severity, x.rule])).toEqual([['warning', 'iyi-uygulama']])
+  expect(f[0]!.message).toContain('telemetri')
+})

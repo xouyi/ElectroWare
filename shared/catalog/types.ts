@@ -47,4 +47,6 @@ export interface DeviceDef {
   internal?: string[][]
   /** Motor and controller in one body (Kraken). */
   integratedMotor?: boolean
+  /** Accepted supply voltage [min, max] in volts, when the device does not run on the 12V system voltage. */
+  supply?: [number, number]
 }

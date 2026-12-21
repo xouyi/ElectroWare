@@ -9,9 +9,6 @@ const withWago = (p: Project, id: string): Project =>
   ({ ...p, nodes: [...p.nodes, { id, device: 'wago', x: 40, y: 40, rotation: 0 }] })
 
 test('reference robot has no findings', () => { expect(validate(referenceRobot())).toEqual([]) })
-test('empty project reports a missing battery and does not throw', () => {
-  expect(rules(emptyProject())).toContain('R601')
-})
 test('roboRIO on a 40A breaker fails R615', () => {
   expect(rules(setSlot(referenceRobot(), 'pdh', 'ch20', 20))).toContain('R615')
 })
@@ -124,4 +121,15 @@ test('swapped main breaker studs give one finding without port ids', () => {
   expect(f).toHaveLength(1)
   expect(f[0]!.message).toContain('ters')
   expect(f[0]!.message).not.toMatch(/\b(pos|batt|aux|main_pos)\b/)
+})
+
+test('an empty project gives no finding', () => { expect(validate(emptyProject())).toEqual([]) })
+test('a robot without a roboRIO fails R701, without a radio fails R702', () => {
+  expect(validate(removeNode(referenceRobot(), 'rio')).filter(x => x.rule === 'R701' && x.severity === 'error')).toHaveLength(1)
+  expect(validate(removeNode(referenceRobot(), 'radio')).map(x => [x.rule, x.severity])).toEqual([['R702', 'error']])
+})
+test('a robot without a battery, main breaker or RSL still fails R601, R609 and R709', () => {
+  expect(rules(removeNode(referenceRobot(), 'bat'))).toContain('R601')
+  expect(rules(removeNode(referenceRobot(), 'brk'))).toContain('R609')
+  expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709')
 })
