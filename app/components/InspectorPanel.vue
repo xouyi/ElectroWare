@@ -13,28 +13,35 @@ const hasCan = computed(() => def.value?.ports.some(p => p.kind === 'can_h' || p
 const OPTIONS = { ato: [10, 20, 30, 40], atm: [10, 15, 20] } as const
 const NONE = 'none'
 
+/** Offered amps plus the installed value when it is not in the list (e.g. from an imported file). */
+const ampOptions = (type: 'ato' | 'atm', current?: number) =>
+  current === undefined || (OPTIONS[type] as readonly number[]).includes(current) ? OPTIONS[type] : [...OPTIONS[type], current].sort((a, b) => a - b)
+
 const onLabel = (e: Event) => {
+  const n = node.value
+  if (!n) return
   const v = (e.target as HTMLInputElement).value.trim()
-  patchNode(node.value!.id, { label: v || undefined })
+  patchNode(n.id, { label: v || undefined })
 }
 const onCanId = (e: Event) => {
+  const nd = node.value
+  if (!nd) return
   const el = e.target as HTMLInputElement
   const v = el.value.trim()
-  if (v === '') return patchNode(node.value!.id, { canId: undefined })
+  if (v === '') return patchNode(nd.id, { canId: undefined })
   const n = Number(v)
-  if (Number.isInteger(n) && n >= 0 && n <= 62) patchNode(node.value!.id, { canId: n })
-  else el.value = String(node.value!.canId ?? '')
+  if (Number.isInteger(n) && n >= 0 && n <= 62) patchNode(nd.id, { canId: n })
+  else el.value = String(nd.canId ?? '')
 }
-const onSlot = (slotId: string, v: unknown) => setSlot(node.value!.id, slotId, v === NONE ? undefined : Number(v))
+const onSlot = (slotId: string, v: unknown) => {
+  if (node.value) setSlot(node.value.id, slotId, v === NONE ? undefined : Number(v))
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-3 text-sm">
     <template v-if="node && def">
-      <div>
-        <div class="font-semibold">{{ def.name }}</div>
-        <div class="text-xs text-muted-foreground">{{ node.id }}</div>
-      </div>
+      <div class="font-semibold">{{ def.name }}</div>
       <ElfField label="Etiket">
         <ElfFieldControl>
           <ElfInput :model-value="node.label ?? ''" maxlength="40" placeholder="Örn. Sol sürüş" @change="onLabel" />
@@ -62,7 +69,7 @@ const onSlot = (slotId: string, v: unknown) => setSlot(node.value!.id, slotId, v
             </ElfFieldControl>
             <ElfSelectContent>
               <ElfSelectItem :value="NONE">Yok</ElfSelectItem>
-              <ElfSelectItem v-for="a in OPTIONS[s.type]" :key="a" :value="String(a)">{{ a }} A</ElfSelectItem>
+              <ElfSelectItem v-for="a in ampOptions(s.type, node.slots?.[s.id])" :key="a" :value="String(a)">{{ a }} A</ElfSelectItem>
             </ElfSelectContent>
           </ElfSelect>
         </ElfField>
@@ -71,7 +78,7 @@ const onSlot = (slotId: string, v: unknown) => setSlot(node.value!.id, slotId, v
     </template>
 
     <template v-else-if="wire">
-      <div class="font-semibold">Kablo <span class="text-xs font-normal text-muted-foreground">{{ wire.id }}</span></div>
+      <div class="font-semibold">Kablo</div>
       <ElfField label="Kalınlık (AWG)">
         <ElfSelect :model-value="String(wire.awg)" @update:model-value="patchWire(wire.id, { awg: Number($event) })">
           <ElfFieldControl>

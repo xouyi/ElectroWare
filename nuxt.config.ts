@@ -8,7 +8,8 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Novatron Sim',
+      // Fits titleTemplate before the page's useHead runs (only page: the circuit editor).
+      title: 'Devre Tasarımı',
       titleTemplate: '%s — Novatron Sim',
       htmlAttrs: { lang: 'tr' },
       meta: [

@@ -43,7 +43,14 @@ const askNew = () => (project.value.nodes.length ? (confirmNew.value = true) : n
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col print:hidden">
+  <ElfEmpty class="h-dvh lg:hidden print:hidden">
+    <ElfEmptyHeader>
+      <ElfEmptyTitle>Bu araç masaüstü için tasarlandı</ElfEmptyTitle>
+      <ElfEmptyDescription>Devre tasarlamak için en az 1024 piksel genişliğinde bir ekran kullanın.</ElfEmptyDescription>
+    </ElfEmptyHeader>
+  </ElfEmpty>
+
+  <div class="flex h-dvh flex-col max-lg:hidden print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
       <span class="font-semibold text-primary">Novatron Sim</span>
       <ElfInput

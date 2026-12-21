@@ -57,8 +57,17 @@ const newId = (p: Project) => {
   return id
 }
 
-const mapNode = (p: Project, id: string, f: (n: ProjectNode) => ProjectNode): Project =>
-  p.nodes.some(n => n.id === id) ? { ...p, nodes: p.nodes.map(n => n.id === id ? f(n) : n) } : p
+/** Shallow: nested arrays/objects count as changed unless they are the same reference. */
+const unchanged = <T extends object>(a: T, b: T) =>
+  Object.keys({ ...a, ...b }).every(k => a[k as keyof T] === b[k as keyof T])
+
+/** Returns `p` itself when the node is missing or `f` changes nothing, so commit() records no undo step. */
+function mapNode(p: Project, id: string, f: (n: ProjectNode) => ProjectNode): Project {
+  const old = p.nodes.find(n => n.id === id)
+  if (!old) return p
+  const next = f(old)
+  return unchanged(old, next) ? p : { ...p, nodes: p.nodes.map(n => n === old ? next : n) }
+}
 
 export function useProject() {
   return {
@@ -83,9 +92,13 @@ export function useProject() {
     },
     connect: (from: PortRef, to: PortRef) => commit(p => addWire(p, from, to, paired.value)),
     patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
-    patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) =>
-      commit(p => p.wires.some(w => w.id === id) ? { ...p, wires: p.wires.map(w => w.id === id ? { ...w, ...patch } : w) } : p),
+    patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p) => {
+      const old = p.wires.find(w => w.id === id)
+      const next = old && { ...old, ...patch }
+      return !old || !next || unchanged(old, next) ? p : { ...p, wires: p.wires.map(w => w === old ? next : w) }
+    }),
     setSlot: (nodeId: string, slotId: string, amps: number | undefined) => commit(p => mapNode(p, nodeId, (n) => {
+      if (n.slots?.[slotId] === amps) return n
       const { [slotId]: _drop, ...rest } = n.slots ?? {}
       return { ...n, slots: amps === undefined ? rest : { ...rest, [slotId]: amps } }
     })),
