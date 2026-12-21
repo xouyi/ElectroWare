@@ -1,0 +1,43 @@
+export type PortKind = 'power_pos' | 'power_neg' | 'can_h' | 'can_l' | 'motor_phase' | 'signal' | 'ethernet'
+
+export interface PortDef {
+  /** Unique inside the device, e.g. "ch07_pos". */
+  id: string
+  /** Text printed on the device. */
+  label: string
+  kind: PortKind
+  /** Grid cells from the device's top-left corner; may be fractional. */
+  x: number
+  y: number
+  /** Pairs a channel's positive and negative terminal with its fuse slot, e.g. "ch07". */
+  group?: string
+  /** Accepted wire gauge range [thickest, thinnest] in AWG. */
+  awg?: [number, number]
+}
+
+export interface SlotDef {
+  id: string
+  group: string
+  type: 'ato' | 'atm'
+  maxAmps: number
+  switched: boolean
+}
+
+export interface DeviceDef {
+  id: string
+  name: string
+  category: 'power' | 'control' | 'motor' | 'sensor'
+  /** Grid cells. */
+  width: number
+  height: number
+  image?: string
+  ports: PortDef[]
+  slots?: SlotDef[]
+  role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
+    | 'can_device' | 'junction' | 'terminator'
+  canTermination?: 'fixed' | 'switch'
+  /** Port groups wired together inside the device. */
+  internal?: string[][]
+  /** Motor and controller in one body (Kraken). */
+  integratedMotor?: boolean
+}

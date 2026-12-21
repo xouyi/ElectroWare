@@ -24,5 +24,9 @@ export default defineNuxtConfig({
 
   vite: { plugins: [tailwindcss()] },
 
-  typescript: { strict: true },
+  typescript: {
+    strict: true,
+    // bun:test types are not a dependency; tests are type-stripped and run by `bun test`.
+    tsConfig: { exclude: ['../shared/**/*.test.ts'] },
+  },
 })
