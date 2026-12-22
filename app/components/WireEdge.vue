@@ -124,8 +124,8 @@ function removeCorner(i: number) {
 
 <template>
   <g>
-    <path v-if="data.selected" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
-    <path v-if="data.highlighted" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 8" stroke-opacity="0.7" stroke-linejoin="round" />
+    <path v-if="data.selected" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
+    <path v-if="data.highlighted" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 8" stroke-opacity="0.7" stroke-linejoin="round" />
     <path v-if="data.flagged" :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- A canvas-coloured band under the wire: where it crosses a wire drawn before it, that wire shows a gap. -->
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
@@ -138,10 +138,11 @@ function removeCorner(i: number) {
     </template>
     <path v-for="(d, i) in pieces.leads" :key="i" :d="d" pointer-events="none" fill="none" :stroke="color" stroke-width="1.5" stroke-linejoin="round" />
     <!-- Wires sit above nodes; the shared clip punches a hole at every pin so a pin always wins the pointer. -->
-    <path :d="path" clip-path="url(#sim-pin-holes)" fill="none" stroke="transparent" stroke-width="12" class="vue-flow__edge-interaction cursor-pointer"><title v-if="tip">{{ tip }}</title></path>
+    <path data-export-skip :d="path" clip-path="url(#sim-pin-holes)" fill="none" stroke="transparent" stroke-width="12" class="vue-flow__edge-interaction cursor-pointer"><title v-if="tip">{{ tip }}</title></path>
     <!-- Each run between the two pin stubs can be dragged sideways; it lights up under the pointer. -->
     <line
       v-for="sg in segments"
+      data-export-skip
       :key="`s${sg.i}`"
       :x1="sg.a.x"
       :y1="sg.a.y"
@@ -162,6 +163,7 @@ function removeCorner(i: number) {
       <!-- Midpoint of every movable run: a small solid square. -->
       <rect
         v-for="m in handles.mids"
+        data-export-skip
         :key="`m${m.i}`"
         :x="m.p.x - 4"
         :y="m.p.y - 4"
@@ -178,6 +180,7 @@ function removeCorner(i: number) {
       <!-- Every corner: a hollow square. -->
       <rect
         v-for="c in handles.corners"
+        data-export-skip
         :key="`c${c.i}`"
         :x="c.p.x - 5"
         :y="c.p.y - 5"
