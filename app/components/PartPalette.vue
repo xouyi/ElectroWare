@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useVueFlow } from '@vue-flow/core'
-import { catalog } from '../../shared/catalog'
+import { PALETTE_GROUPS, catalog, paletteGroup } from '../../shared/catalog'
 import type { DeviceDef } from '../../shared/catalog'
 import { freeSpot } from '../../shared/project'
 
@@ -9,21 +9,12 @@ const { armed, armZone, armNote } = useDraw()
 const { vueFlowRef, screenToFlowCoordinate } = useVueFlow('sim')
 const query = ref('')
 
-const GROUPS = [
-  { id: 'power', title: 'Güç' },
-  { id: 'control', title: 'Kontrol' },
-  { id: 'motor', title: 'Motor' },
-  { id: 'sensor', title: 'Sensör' },
-  { id: 'connection', title: 'Bağlantı' },
-] as const
-
-// The catalog has no "connection" category: junctions and terminators are listed there instead.
-const groupOf = (d: DeviceDef) => (d.role === 'junction' || d.role === 'terminator' ? 'connection' : d.category)
+const TITLES: Record<(typeof PALETTE_GROUPS)[number], string> = { power: 'Güç', control: 'Kontrol', motor: 'Motor', sensor: 'Sensör', connection: 'Bağlantı' }
 
 const groups = computed(() => {
   const q = query.value.trim().toLocaleLowerCase('tr')
   const all = Object.values(catalog).filter(d => !q || [d.name, d.abbr, d.shortName].some(t => t?.toLocaleLowerCase('tr').includes(q)))
-  return GROUPS.map(g => ({ ...g, items: all.filter(d => groupOf(d) === g.id) })).filter(g => g.items.length)
+  return PALETTE_GROUPS.map(id => ({ id, title: TITLES[id], items: all.filter(d => paletteGroup(d) === id) })).filter(g => g.items.length)
 })
 
 function onDragStart(e: DragEvent, id: string) {

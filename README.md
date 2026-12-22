@@ -23,7 +23,7 @@ Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow
 - **Splicing**: "Ek yap" (menu or wire inspector) cuts a wire where you click and puts the smallest 3-conductor WAGO 221
   that takes the wire's gauge and fuse current on the cut (221-413, or 221-613 above 32 A); both halves keep colour,
   gauge and their corners, and the third port stays free for a branch. "Çifte ek yap" splices a +/- or CAN H/L pair with two
-  two connectors on opposite sides. "Buradan kablo çek" splices and starts a wire from the free port. While drawing, a
+  connectors side by side. "Buradan kablo çek" splices and starts a wire from the free port. While drawing, a
   click on a compatible wire ends the new wire on a splice (the tag says "ek yap: WAGO 221-…" first). Deleting a
   connector that joins exactly two wires of one kind joins them back into one wire. 6 AWG leads and Ethernet cannot be
   spliced.
@@ -72,23 +72,35 @@ Dependencies point one way: app -> engine -> catalog.
 
 Code under `shared/` uses relative imports only, so `bun test` runs it without Nuxt.
 
-## Adding a device
+## Adding a part
 
-1. Create `shared/catalog/devices/<id>.ts` exporting a `DeviceDef`, and register it in `shared/catalog/index.ts`.
-   Start the file with comments listing the official source URLs (manufacturer documentation or the FRC manual)
-   that confirm every port, its position and polarity. Leave out pins and devices that no official source confirms.
-   Give it a Turkish `description` (what it is) and `hint` (how it is wired), each at most 240 characters; the
-   inspector shows both.
-2. Add the image: `scripts/device-image.sh <render.png> <id> [W H]` writes `public/devices/<id>.png` (cut out onto
-   a transparent background, long side capped at 1024px). With the catalog width and height in cells (`W H`) it also
-   trims the device and pads it to that aspect ratio. Point the device's `image` field at it. Without an image the
-   device renders as a plain labelled body.
-3. Calibrate the pins: `bun scripts/device-preview.ts <id>` writes `.preview/<id>.svg` (and `.png` when
-   ImageMagick is installed) with the catalog ports and labels drawn over the image. Adjust port coordinates
-   until they sit on the connectors.
-4. Run `bun test`. The catalog tests check that port ids are unique, ports and labels lie inside the body, fuse
-   slots have both terminals and internal groups reference real ports. Add an engine test when the device brings
-   a new rule or role.
+One new file plus one image; the tests pick it up by themselves.
+
+1. **The file.** Create `shared/catalog/devices/<id>.ts` exporting a `DeviceDef` and register it in
+   `shared/catalog/index.ts`. Start it with comments listing the official source URLs (manufacturer documentation or
+   the FRC manual) for every port, its position and polarity; leave out what no official source confirms.
+   `shared/catalog/types.ts` documents the fields:
+   - `id`, `name`, `category` (`power`, `control`, `motor`, `sensor`), `width` / `height` in grid cells, `image`
+     (`/devices/<id>.png`);
+   - `ports`: `id`, `label` (and `shortLabel` when long), `kind`, `x` / `y` in cells inside the footprint, and where
+     it applies `group` (a channel's + and −), `awg` (accepted range) and `maxWires`. Pair ids as `pos` / `neg`,
+     `can_h…` / `can_l…`;
+   - `description` (what it is) and `hint` (how it is wired), Turkish, at most 240 characters each;
+   - optional `abbr` or `shortName` (at most 12 characters), `role`, `slots` (fused channels), `internal`
+     (connected terminals), `supply` (volts), `canTermination`.
+
+   Also add the maker to `shared/catalog/vendors.ts`, and either a row in the guide's `FACTS` table
+   (`shared/guide.ts`: strip length and action per pin, with a source) or an entry with a reason in `NO_END_FACT`
+   (`shared/catalog/devices.test.ts`).
+2. **The image.** `scripts/device-image.sh <render.png> <id> [W H]` writes `public/devices/<id>.png` (cut out on a
+   transparent background, long side capped at 1024 px); with the footprint `W H` it pads it to that aspect ratio.
+3. **Calibrate the pins.** `bun scripts/device-preview.ts <id>` writes `.preview/<id>.svg` (and `.png` with
+   ImageMagick) with ports and labels over the image; adjust coordinates until they sit on the connectors.
+4. **Test.** `bun test`. For every catalog device it checks the footprint and pin spacing, pairs and groups, labels
+   that never overlap, the image and its aspect ratio, texts and vendor, the guide fact, fuse slots, and builds a
+   minimal robot around the part (powered, fused, CAN chained and terminated) that must pass validation and work with
+   the guide, parts list, splicing, copy/paste and save. A part that cannot pass goes into `SMOKE_EXCEPTIONS` with
+   the reason.
 
 ## Image sources
 

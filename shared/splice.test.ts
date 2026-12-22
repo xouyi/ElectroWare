@@ -1,27 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
+import { lineOf } from './catalog/testProject'
 import { buildNets } from './engine/nets'
 import { referenceRobot, swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
 import { portPosition, removeNode } from './project'
 import type { PortRef, Project, Wire } from './project'
-import { portDir, route } from './route'
 import type { Pt } from './route'
 import { pairOf, removeJoining, spliceCompatible, spliceDevice, spliceName, splicePair, spliceRefusal, spliceWire, wireKind } from './splice'
 
 const CELL = 16
-/** The drawn route of a wire with corners, the way WireBody shows it. */
-function lineOf(p: Project, w: Wire): Pt[] {
-  const end = (r: PortRef) => {
-    const n = p.nodes.find(x => x.id === r[0])!, def = catalog[n.device]!
-    const turned = n.rotation === 90 || n.rotation === 270
-    const at = portPosition(n, def, r[1])
-    const rel = { x: at.x - n.x, y: at.y - n.y }
-    return { p: { x: at.x * CELL, y: at.y * CELL }, dir: portDir(rel, turned ? def.height : def.width, turned ? def.width : def.height) }
-  }
-  const [s, t] = [end(w.from), end(w.to)]
-  return route(s.p, s.dir, t.p, t.dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
-}
 const wire = (p: Project, a: PortRef, b: PortRef) => p.wires.find(w => (w.from[0] === a[0] && w.from[1] === a[1] && w.to[0] === b[0] && w.to[1] === b[1]) || (w.from[0] === b[0] && w.from[1] === b[1] && w.to[0] === a[0] && w.to[1] === a[1]))!
 const mid = (l: Pt[]) => ({ x: (l[0]!.x + l.at(-1)!.x) / 2, y: (l[0]!.y + l.at(-1)!.y) / 2 })
 

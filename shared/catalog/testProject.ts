@@ -1,0 +1,150 @@
+// Test support, used by the per-device tests only: the smallest legal robot with one catalog device wired into it, and the
+// drawn route of a wire. A new device file is picked up here without writing anything.
+import { catalog } from './index'
+import type { DeviceDef, PortDef } from './types'
+import { suggestFuses } from '../engine/fuses'
+import { addWire, emptyProject, partnerPort, portPosition } from '../project'
+import type { PortRef, Project, ProjectNode, Wire } from '../project'
+import { portDir, route } from '../route'
+import type { Pt } from '../route'
+
+const CELL = 16
+/** The device under test always has this node id, so it can be searched for in generated text. */
+export const DUT = 'zzdut'
+
+const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}): ProjectNode =>
+  ({ id, device, x, y, rotation: 0, ...extra })
+
+/** Adds a wire and fails loudly when the project refuses it. */
+function wire(p: Project, a: PortRef, b: PortRef, paired = false): Project {
+  const next = addWire(p, a, b, paired)
+  if (next === p) throw new Error(`wire refused: ${a.join('.')} -> ${b.join('.')}`)
+  return next
+}
+
+/** Battery, breaker, PDH, roboRIO, radio and RSL, with CAN from the roboRIO to the terminated PDH. Validates clean. */
+export function baseRobot(skipCan = false): Project {
+  let p: Project = {
+    ...emptyProject(),
+    name: 'Deneme robotu',
+    nodes: [
+      node('bat', 'battery', 0, 60), node('brk', 'main_breaker', 30, 58),
+      node('pdh', 'pdh', 50, 20, { termination: true, canId: 1, slots: { ch20: 10, ch21: 10 } }),
+      node('rio', 'roborio', 10, 0), node('radio', 'radio', 10, 24), node('rsl', 'rsl', 30, 26),
+    ],
+  }
+  p = wire(p, ['bat', 'pos'], ['brk', 'batt'])
+  p = wire(p, ['brk', 'aux'], ['pdh', 'main_pos'])
+  p = wire(p, ['bat', 'neg'], ['pdh', 'main_neg'])
+  p = wire(p, ['pdh', 'ch20_pos'], ['rio', 'pos'], true)
+  p = wire(p, ['pdh', 'ch21_pos'], ['radio', 'pos'], true)
+  p = wire(p, ['rio', 'ethernet'], ['radio', 'rio'])
+  p = wire(p, ['rio', 'rsl_s'], ['rsl', 'lb'])
+  p = wire(p, ['rio', 'rsl_gnd'], ['rsl', 'n'])
+  p = wire(p, ['rsl', 'la'], ['rsl', 'lb'])
+  if (!skipCan) for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+  return p
+}
+
+const portsOf = (d: DeviceDef, kind: PortDef['kind']) => d.ports.filter(x => x.kind === kind)
+/** The supply input of a device: a positive terminal that has a negative partner and is not an output of the device. */
+const powerInput = (d: DeviceDef) => portsOf(d, 'power_pos').find(x => partnerPort(d, x.id) && !d.slots?.some(s => s.group === x.group))
+
+/** Which parts of the base robot already are this device. */
+const IN_BASE: Record<string, string> = { battery: 'bat', main_breaker: 'brk', pdh: 'pdh', roborio: 'rio', radio: 'radio', rsl: 'rsl' }
+
+/** A junction carries the roboRIO's positive lead: PDH -> connector -> roboRIO. */
+function throughJunction(d: DeviceDef): Project {
+  let p = baseRobot()
+  p = { ...p, nodes: [...p.nodes, node(DUT, d.id, 90, 10)], wires: p.wires.filter(w => !(w.from[1] === 'ch20_pos' && w.to[0] === 'rio')) }
+  p = wire(p, ['pdh', 'ch20_pos'], [DUT, d.ports[0]!.id])
+  return wire(p, [DUT, d.ports[1]!.id], ['rio', 'pos'])
+}
+
+/** Puts CAN device `id` between the roboRIO and the PDH; a device with a single pair is the end of the bus. */
+function onCan(p: Project, d: DeviceDef, id: string): Project {
+  const pairs = portsOf(d, 'can_h').length
+  if (d.role === 'can_bridge') {
+    for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+    return wire(p, [id, 'usb'], ['rio', 'usb'])
+  }
+  // In id order, so "_1" is the incoming pair and "_2" the outgoing one whatever order the file lists them in.
+  const byId = (a: PortDef, b: PortDef) => a.id.localeCompare(b.id)
+  const [h1, h2] = portsOf(d, 'can_h').sort(byId), [l1, l2] = portsOf(d, 'can_l').sort(byId)
+  if (pairs > 1) {
+    p = wire(p, ['rio', 'can_h'], [id, h1!.id])
+    p = wire(p, ['rio', 'can_l'], [id, l1!.id])
+    p = wire(p, [id, h2!.id], ['pdh', 'can_h_1'])
+    return wire(p, [id, l2!.id], ['pdh', 'can_l_1'])
+  }
+  // End of the chain: roboRIO -> PDH (termination off) -> device.
+  for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+  p = wire(p, ['pdh', 'can_h_2'], [id, h1!.id])
+  p = wire(p, ['pdh', 'can_l_2'], [id, l1!.id])
+  return { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
+}
+
+/** Powers node `id` from PDH channel 0, or from the roboRIO's DIO 5 V when the device does not take 12 V. */
+function powered(p: Project, d: DeviceDef, id: string): Project {
+  const pos = powerInput(d)
+  if (!pos) return p
+  if (d.supply && d.supply[1] < 12) {
+    p = wire(p, ['rio', 'dio0_5v'], [id, pos.id])
+    return wire(p, ['rio', 'dio0_gnd'], [id, partnerPort(d, pos.id)!])
+  }
+  // Thin leads (thinner than 18 AWG) may not sit behind a PDH fuse (R622): they are fed by a VRM output.
+  if (pos.awg && pos.awg[0] > 18) {
+    p = { ...p, nodes: [...p.nodes, node('reg', 'vrm', 100, 30)] }
+    p = wire(p, ['pdh', 'ch22_pos'], ['reg', 'pos'], true)
+    p = wire(p, ['reg', 'out_12v_2a_pos'], [id, pos.id])
+    return wire(p, ['reg', 'out_12v_2a_neg'], [id, partnerPort(d, pos.id)!])
+  }
+  return wire(p, ['pdh', 'ch00_pos'], [id, pos.id], true)
+}
+
+/**
+ * The happy path for one device: powered from a PDH channel with a suggested fuse, CAN chained and terminated, motors on
+ * a controller (`controller`), signals on roboRIO DIO, Ethernet on the radio.
+ */
+export function deviceRobot(deviceId: string, controller = 'spark_max'): Project {
+  const d = catalog[deviceId]!
+  if (deviceId in IN_BASE) return baseRobot()
+  if (d.role === 'junction') return throughJunction(d)
+  const hasCan = portsOf(d, 'can_h').length > 0
+  // A motor has no CAN itself, but its controller takes the roboRIO's line.
+  let p = baseRobot(hasCan || d.role === 'motor')
+  p = { ...p, nodes: [...p.nodes, node(DUT, d.id, 80, 10, { ...(hasCan ? { canId: 10 } : {}), ...(d.canTermination === 'switch' ? { termination: true } : {}) })] }
+  if (d.role === 'motor') {
+    const c = catalog[controller]!
+    p = { ...p, nodes: [...p.nodes, node('ctl', c.id, 100, 10, { canId: 11 })] }
+    p = powered(p, c, 'ctl')
+    p = onCan(p, c, 'ctl')
+    for (const ph of portsOf(d, 'motor_phase')) p = wire(p, ['ctl', ph.id], [DUT, ph.id])
+    return suggestFuses(p)
+  }
+  p = powered(p, d, DUT)
+  if (hasCan) p = onCan(p, d, DUT)
+  if (d.integratedMotor !== true && d.role === 'motor_controller') {
+    const motor = controller === 'spark_flex' || d.id === 'spark_flex' ? 'neo_vortex' : 'neo'
+    p = { ...p, nodes: [...p.nodes, node('mot', motor, 100, 10)] }
+    for (const ph of portsOf(d, 'motor_phase')) p = wire(p, [DUT, ph.id], ['mot', ph.id])
+  }
+  const signal = d.ports.find(x => x.kind === 'signal' && x.id !== 'usb')
+  if (signal) p = wire(p, ['rio', 'dio0'], [DUT, signal.id])
+  const eth = d.ports.find(x => x.kind === 'ethernet')
+  if (eth) p = wire(p, ['radio', 'aux1'], [DUT, eth.id])
+  return suggestFuses(p)
+}
+
+/** The route of a wire as drawn (canvas px): automatic wires take the plain orthogonal route, without avoiding parts. */
+export function lineOf(p: Project, w: Wire): Pt[] {
+  const end = (r: PortRef) => {
+    const n = p.nodes.find(x => x.id === r[0])!, def = catalog[n.device]!
+    const turned = n.rotation === 90 || n.rotation === 270
+    const at = portPosition(n, def, r[1])
+    return { p: { x: at.x * CELL, y: at.y * CELL }, dir: portDir({ x: at.x - n.x, y: at.y - n.y }, turned ? def.height : def.width, turned ? def.width : def.height) }
+  }
+  const [s, t] = [end(w.from), end(w.to)]
+  return route(s.p, s.dir, t.p, t.dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
+}
+export const linesOf = (p: Project) => new Map(p.wires.map(w => [w.id, lineOf(p, w)]))
