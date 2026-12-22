@@ -3,7 +3,7 @@ useHead({ title: 'Devre Tasarımı' })
 
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
-import { swerveRobot } from '../../shared/engine/fixtures'
+import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
 import { emptyProject } from '../../shared/project'
 import type { Project } from '../../shared/project'
 
@@ -107,6 +107,7 @@ function askNew(next: () => Project) {
           <ElfDropdownMenuContent align="end" class="w-48">
             <ElfDropdownMenuItem @select="askNew(emptyProject)">Boş proje</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(swerveRobot)">Örnek: Swerve şasi</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(subsystemRobot)">Örnek: Shooter ve intake</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
         <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>

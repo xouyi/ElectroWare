@@ -4,7 +4,7 @@ import { addWire, parseProject, portPosition } from '../project'
 import { portDir, route } from '../route'
 import type { PortRef, Project, ProjectNode } from '../project'
 import { buildBom } from '../bom'
-import { dropWire, referenceRobot, setSlot, setWire, swerveRobot } from './fixtures'
+import { dropWire, referenceRobot, setSlot, setWire, subsystemRobot, swerveRobot } from './fixtures'
 import { buildNets } from './nets'
 import { traceFeeds } from './power'
 import { canRules } from './rules/can'
@@ -299,4 +299,12 @@ test('the swerve wiring keeps every wire on its own lane and no corner inside a 
   const corners = p.wires.flatMap(w => w.waypoints.flatMap(([x, y]) => p.nodes
     .filter(n => inside(n.id, x * CELL, y * CELL)).map(n => `${w.id} corner (${x}, ${y}) in ${n.id}`)))
   expect(corners).toEqual([])
+})
+
+test('the subsystem example validates clean, keeps every part upright and survives a save and load', () => {
+  const p = subsystemRobot()
+  expect(validate(p)).toEqual([])
+  expect(p.nodes.every(n => n.rotation === 0)).toBe(true)
+  expect(p.zones?.map(z => z.name)).toEqual(['Kontrol', 'Güç', 'Shooter', 'Intake'])
+  expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
 })

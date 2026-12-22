@@ -1,5 +1,5 @@
 import { catalog } from '../catalog'
-import { addWire, emptyProject, portPosition } from '../project'
+import { addNote, addWire, addZone, emptyProject, portPosition } from '../project'
 import type { PortRef, Project, ProjectNode, Wire } from '../project'
 
 const same = (a: PortRef, b: PortRef) => a[0] === b[0] && a[1] === b[1]
@@ -47,6 +47,60 @@ export function referenceRobot(): Project {
     wire([w, 'p3'], ['sm1', `can_${s}_1`])
     wire(['sm1', `can_${s}_2`], ['pdh', `can_${s}_1`])
   }
+  return p
+}
+
+/**
+ * A small robot split into subsystems to show zones and notes: a two-Kraken shooter and a SPARK MAX + NEO intake,
+ * each in its own zone, with the control and power parts in theirs. Wires carry no corners, so the router lays them out.
+ */
+export function subsystemRobot(): Project {
+  const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}): ProjectNode =>
+    ({ id, device, x, y, rotation: 0, ...extra })
+  let p: Project = {
+    ...emptyProject(),
+    name: 'Shooter ve intake',
+    nodes: [
+      node('rio', 'roborio', 4, 6),
+      node('radio', 'radio', 6, 30),
+      node('rsl', 'rsl', 26, 30),
+      node('bat', 'battery', 4, 50),
+      node('brk', 'main_breaker', 34, 50),
+      node('pdh', 'pdh', 50, 16, { termination: true, canId: 1, slots: { ch00: 40, ch01: 40, ch02: 40, ch20: 10, ch21: 10 } }),
+      node('sh_top', 'kraken_x60', 80, 6, { canId: 10, label: 'Shooter üst' }),
+      node('sh_bot', 'kraken_x60', 96, 6, { canId: 11, label: 'Shooter alt' }),
+      node('in_sm', 'spark_max', 80, 36, { canId: 12, label: 'Intake sürücü' }),
+      node('in_neo', 'neo', 96, 34, { label: 'Intake motoru' }),
+    ],
+  }
+  const wire = (a: PortRef, b: PortRef, paired = false) => { p = addWire(p, a, b, paired) }
+  wire(['bat', 'pos'], ['brk', 'batt'])
+  wire(['brk', 'aux'], ['pdh', 'main_pos'])
+  wire(['bat', 'neg'], ['pdh', 'main_neg'])
+  wire(['pdh', 'ch20_pos'], ['rio', 'pos'], true)
+  wire(['pdh', 'ch21_pos'], ['radio', 'pos'], true)
+  wire(['pdh', 'ch00_pos'], ['sh_top', 'pos'], true)
+  wire(['pdh', 'ch01_pos'], ['sh_bot', 'pos'], true)
+  wire(['pdh', 'ch02_pos'], ['in_sm', 'pos'], true)
+  wire(['rio', 'ethernet'], ['radio', 'rio'])
+  wire(['rio', 'rsl_s'], ['rsl', 'lb'])
+  wire(['rio', 'rsl_gnd'], ['rsl', 'n'])
+  wire(['rsl', 'la'], ['rsl', 'lb'])
+  for (const ph of ['a', 'b', 'c']) wire(['in_sm', ph], ['in_neo', ph])
+  // CAN chain: roboRIO -> shooter top -> shooter bottom -> intake SPARK MAX -> PDH (terminated).
+  for (const s of ['h', 'l']) {
+    wire(['rio', `can_${s}`], ['sh_top', `can_${s}_1`])
+    wire(['sh_top', `can_${s}_2`], ['sh_bot', `can_${s}_1`])
+    wire(['sh_bot', `can_${s}_2`], ['in_sm', `can_${s}_1`])
+    wire(['in_sm', `can_${s}_2`], ['pdh', `can_${s}_1`])
+  }
+  p = addZone(p, { name: 'Kontrol', description: 'roboRIO, radyo ve RSL', x: 1, y: 2, w: 36, h: 40, color: 'slate' })
+  p = addZone(p, { name: 'Güç', description: 'Akü ve 120 A ana şalter', x: 1, y: 46, w: 42, h: 18, color: 'amber' })
+  p = addZone(p, { name: 'Shooter', description: 'İki Kraken X60, ters yönde döner', x: 76, y: 2, w: 58, h: 24, color: 'red' })
+  p = addZone(p, { name: 'Intake', description: 'SPARK MAX + NEO', x: 76, y: 30, w: 58, h: 24, color: 'green' })
+  p = addNote(p, { text: 'Shooter motorları 40 A şalter ve 12 AWG kabloyla beslenir. CAN ID: 10 ve 11.', x: 114, y: 6, w: 18, h: 12, color: 'red' })
+  p = addNote(p, { text: 'Intake NEO faz kabloları A-B-C sırasıyla SPARK MAX çıkışlarına gider. CAN ID: 12.', x: 114, y: 34, w: 18, h: 12, color: 'green' })
+  p = addNote(p, { text: 'CAN zinciri roboRIO\'dan başlar, PDH\'de biter. PDH sonlandırması açık.', x: 50, y: 48, w: 22, h: 8 })
   return p
 }
 
