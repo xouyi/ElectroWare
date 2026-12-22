@@ -4,6 +4,7 @@ import { vendorOf } from '../../shared/catalog/vendors'
 import { ZONE_COLORS } from '../../shared/project'
 import type { ZoneColor } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
+import { wireInfo } from '../../shared/wireInfo'
 
 const { project, selection, patchNode, patchWire, setSlot, deleteSelection, renameZone, recolorZone } = useProject()
 const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
@@ -12,6 +13,7 @@ const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', gree
 const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
 const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
+const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id) : undefined))
 const hasCan = computed(() => def.value?.ports.some(p => p.kind === 'can_h' || p.kind === 'can_l') ?? false)
 
 // ATO slots hold breakers, ATM slots hold blade fuses.
@@ -95,7 +97,16 @@ const onSlot = (slotId: string, v: unknown) => {
     </template>
 
     <template v-else-if="wire">
-      <div class="font-semibold">Kablo</div>
+      <div class="font-semibold">{{ info?.title ?? 'Kablo' }}</div>
+      <div v-if="info" class="flex flex-col gap-1 text-xs">
+        <div><span class="text-muted-foreground">Nereden:</span> {{ info.from }}</div>
+        <div><span class="text-muted-foreground">Nereye:</span> {{ info.to }}</div>
+        <div class="flex items-center gap-1.5">
+          <span class="inline-block size-3 border border-border" :style="{ background: `var(--color-wire-${info.colorId})` }" />
+          {{ info.awg }} AWG · {{ info.colorName }}
+        </div>
+        <div v-if="info.fuse"><span class="text-muted-foreground">Koruma:</span> {{ info.fuse }}</div>
+      </div>
       <ElfField label="Kalınlık (AWG)">
         <ElfSelect :model-value="String(wire.awg)" @update:model-value="patchWire(wire.id, { awg: Number($event) })">
           <ElfFieldControl>
