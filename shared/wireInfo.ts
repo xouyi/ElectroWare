@@ -24,19 +24,27 @@ const TITLES: Partial<Record<PortKind, string>> = {
   motor_phase: 'Motor fazı', signal: 'Sinyal', ethernet: 'Ethernet',
 }
 
-/** Name and ends of a wire for the inspector and tooltips; `undefined` when the wire or one of its parts is gone. */
-export function wireInfo(p: Project, wireId: string): WireInfo | undefined {
+function resolve(p: Project, r: PortRef) {
+  const n = p.nodes.find(x => x.id === r[0])
+  const def = n && catalog[n.device]
+  const port = def?.ports.find(x => x.id === r[1])
+  return n && def && port ? { text: `${n.label ?? def.shortName ?? def.name} ${port.label}`, port } : undefined
+}
+
+/** "Part name pin label" for a pin, e.g. "Kraken X60 (Talon FX) V+". */
+export const portName = (p: Project, r: PortRef) => resolve(p, r)?.text
+
+/**
+ * Name and ends of a wire for the inspector and tooltips; `undefined` when the wire or one of its parts is gone.
+ * `withFuse` traces the power channels (not free): leave it off for tooltips on every wire.
+ */
+export function wireInfo(p: Project, wireId: string, withFuse = true): WireInfo | undefined {
   const w = p.wires.find(x => x.id === wireId)
-  const ref = (r: PortRef) => {
-    const n = p.nodes.find(x => x.id === r[0])
-    const def = n && catalog[n.device]
-    const port = def?.ports.find(x => x.id === r[1])
-    return n && def && port ? { text: `${n.label ?? def.shortName ?? def.name} ${port.label}`, port } : undefined
-  }
+  const ref = (r: PortRef) => resolve(p, r)
   const a = w && ref(w.from), b = w && ref(w.to)
   if (!w || !a || !b) return undefined
   // A WAGO ('any') end says nothing: take the kind of the first typed pin on its net.
-  let kind = [a.port.kind, b.port.kind].find(k => k !== 'any')
+  let kind: PortKind | undefined = [a.port.kind, b.port.kind].find(k => k !== 'any')
   if (!kind) {
     const nets = buildNets(p)
     const peer = nets.ports(nets.of(w.from)).map(ref).find(r => r && r.port.kind !== 'any')
@@ -45,7 +53,7 @@ export function wireInfo(p: Project, wireId: string): WireInfo | undefined {
   const usb = [a.port, b.port].some(x => x.id === 'usb')
   const title = usb ? 'USB' : (kind && TITLES[kind]) || 'Kablo'
   let fuse: string | undefined
-  if (kind === 'power_pos' || kind === 'power_neg') {
+  if (withFuse && (kind === 'power_pos' || kind === 'power_neg')) {
     const f = traceFeeds(p, buildNets(p)).find(x => x.wireIds.includes(w.id))
     if (f) fuse = `${f.slot.id.toUpperCase()} · ${f.amps === undefined ? 'sigortasız' : `${f.amps} A ${f.slot.type === 'ato' ? 'şalter' : 'sigorta'}`}`
   }

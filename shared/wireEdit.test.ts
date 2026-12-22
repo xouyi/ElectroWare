@@ -57,3 +57,9 @@ describe('turns and elbow', () => {
     expect(elbow(P(0, 0), P(8, 40))).toEqual(P(0, 40))
   })
 })
+
+test('a stub end that continues the pin line straight is not stored as a corner', () => {
+  // run [P(16,0), P(16,40)] moved sideways: the first point stays on the pin line, only real corners remain
+  const f = [P(0, 0), P(16, 0), P(48, 0), P(48, 40), P(96, 40)]
+  expect(moveSegment(f, 2, P(64, 0))).toEqual([P(64, 0), P(64, 40)])
+})

@@ -20,7 +20,11 @@ export function chain(pts: Pt[]): Pt[] {
   return [pts[0]!, ...simplify(pts.slice(1, -1)), pts.at(-1)!]
 }
 
-const inner = (f: Pt[]) => simplify(f.slice(1, -1))
+/** Waypoints of a full chain: a stub end that only continues the pin's straight line is not a corner and is dropped. */
+const inner = (f: Pt[]) => {
+  const all = simplify(f)
+  return all.length > 2 ? all.slice(1, -1) : []
+}
 
 /** Runs [k, k+1] that can be moved sideways: not the two that leave the pins. */
 export const movable = (f: Pt[], k: number) => k >= 1 && k <= f.length - 3
