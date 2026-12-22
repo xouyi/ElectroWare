@@ -2,8 +2,12 @@
 // https://www.brainboxes.com/product/ethernet-switches/sw-005 (5-port unmanaged 10/100 switch; +5 V to +30 VDC input,
 //   reverse polarity protected; removable power terminal; 100.8 x 106.6 x 25.8 mm)
 // https://frc-radio.vivid-hosting.net/tech-specs/ports (VH-109 AUX1/AUX2: "Camera, Switch, etc.")
-// No image: the body is drawn with captions. The vendor page does not label the power terminal pins or show where the
-// ports sit, so the pins are placed on the body edges for wiring only. Every Ethernet port is one network (internal).
+// https://www.brainboxes.com/wp-content/uploads/2021/10/brainboxes-sw-005-5x-port-10100-unmanaged-ethernet-switch-dual-redundant.jpg
+//   (Brainboxes' straight front photo, used as the image as-is after cut-out: ETH 1 and ETH 2 on the top edge, the green
+//   3-pin power terminal at the top right marked FE | -V | +V, ETH 3 to ETH 5 on the bottom edge)
+// The functional-earth (FE) pin is not modelled. Pins sit on the terminal screws and on the jacks of the top edge; the
+// bottom jacks face down and are hidden, so their pins sit on the bottom edge under their printed names.
+// Every Ethernet port is one network (internal).
 import type { DeviceDef } from '../types'
 
 export const networkSwitch: DeviceDef = {
@@ -15,11 +19,17 @@ export const networkSwitch: DeviceDef = {
   category: 'control',
   width: 13, // 100.8 mm
   height: 13, // 106.6 mm
+  image: '/devices/network_switch.png',
   supply: [5, 30],
   ports: [
-    { id: 'pos', label: '+', kind: 'power_pos', x: 5.5, y: 0 },
-    { id: 'neg', label: '-', kind: 'power_neg', x: 7.5, y: 0 },
-    ...[1, 2, 3, 4, 5].map(i => ({ id: `eth${i}`, label: `ETH${i}`, kind: 'ethernet' as const, x: 2 * i + 0.5, y: 13 })),
+    // Port x/y measured from public/devices/network_switch.png.
+    { id: 'pos', label: '+V', kind: 'power_pos', x: 9.43, y: 1.26 },
+    { id: 'neg', label: '-V', kind: 'power_neg', x: 8.89, y: 1.26 },
+    { id: 'eth1', label: 'ETH1', kind: 'ethernet', x: 3.71, y: 1.5 },
+    { id: 'eth2', label: 'ETH2', kind: 'ethernet', x: 5.5, y: 1.5 },
+    { id: 'eth3', label: 'ETH3', kind: 'ethernet', x: 4.11, y: 12.0 },
+    { id: 'eth4', label: 'ETH4', kind: 'ethernet', x: 5.97, y: 12.0 },
+    { id: 'eth5', label: 'ETH5', kind: 'ethernet', x: 7.83, y: 12.0 },
   ],
   internal: [['eth1', 'eth2', 'eth3', 'eth4', 'eth5']],
 }

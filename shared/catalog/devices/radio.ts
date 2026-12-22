@@ -6,8 +6,12 @@
 //   Ethernet ports; the top view shows only the power block sticking out of that end)
 // Top view: DS and AUX1 on the left end, 12V (+ above -), RIO and AUX2 on the right end. The port photos show the left
 // end as DS | AUX1 and the right end as AUX2 | RIO | - + when facing each end, which gives this top-to-bottom order.
-// The Ethernet jacks sit in the end faces and are not visible from above: their pins sit on the body edge at the jack
-// centres taken from the drawing's end views. The image is drawn from the mechanical drawing's top view.
+// https://4239402461-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2FzaDthb1gXvbj84qIfOUE%2Fuploads%2F7SwC2htYS7YBcCqqIZgD%2FVH-109_01012024.STEP?alt=media
+//   (Vivid-Hosting's STEP model, linked from the CAD page above)
+// The Ethernet jacks sit in the end faces and cannot be seen from above, so the image is an unfolded drawing rendered
+// from the STEP model: the top view in the middle, each end face folded out beside its end (top edge toward the top
+// view). The model has no colours: body drawn black, jacks grey, power terminal green. Pins sit on the jacks and the
+// terminal in the folded-out end faces.
 import type { DeviceDef } from '../types'
 
 export const radio: DeviceDef = {
@@ -17,17 +21,18 @@ export const radio: DeviceDef = {
   description: 'Vivid-Hosting VH-109: robotu sahaya ve sürücü istasyonuna bağlayan Wi-Fi radyo.',
   hint: "12V girişini PDH'de 10A'lik kendi kanalına bağla. roboRIO'yu RIO portuna, kamera gibi cihazları AUX1 ya da AUX2 portuna Ethernet ile tak.",
   category: 'control',
-  width: 14, // 115 mm
+  width: 14, // 115 mm body; the image also carries the two unfolded end faces, so it is drawn at about 2/3 scale
   height: 7, // 54 mm
   image: '/devices/radio.png',
   role: 'radio',
-  // Port x/y measured from public/devices/radio.png.
+  // Port x/y measured from public/devices/radio.png: Ethernet pins on the jacks of the unfolded end faces, power pins on
+  // the green terminal of the right end face.
   ports: [
-    { id: 'ds', label: 'DS', kind: 'ethernet', x: 0.6, y: 2.61 },
-    { id: 'aux1', label: 'AUX1', kind: 'ethernet', x: 0.6, y: 4.39 },
-    { id: 'pos', label: '12V +', kind: 'power_pos', x: 13.34, y: 1.78 },
-    { id: 'neg', label: '12V -', kind: 'power_neg', x: 13.34, y: 2.17 },
-    { id: 'rio', label: 'RIO', kind: 'ethernet', x: 13.15, y: 3.26 },
-    { id: 'aux2', label: 'AUX2', kind: 'ethernet', x: 13.15, y: 5.08 },
+    { id: 'ds', label: 'DS', kind: 'ethernet', x: 1.42, y: 2.85 },
+    { id: 'aux1', label: 'AUX1', kind: 'ethernet', x: 1.42, y: 4.01 },
+    { id: 'pos', label: '12V +', kind: 'power_pos', x: 12.72, y: 2.35 },
+    { id: 'neg', label: '12V -', kind: 'power_neg', x: 12.72, y: 2.63 },
+    { id: 'rio', label: 'RIO', kind: 'ethernet', x: 12.52, y: 3.49 },
+    { id: 'aux2', label: 'AUX2', kind: 'ethernet', x: 12.52, y: 4.54 },
   ],
 }
