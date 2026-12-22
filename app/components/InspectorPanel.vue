@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { catalog } from '../../shared/catalog'
+import { vendorOf } from '../../shared/catalog/vendors'
 import { ZONE_COLORS } from '../../shared/project'
 import type { ZoneColor } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
@@ -52,6 +53,7 @@ const onSlot = (slotId: string, v: unknown) => {
         <img :src="def.image" :alt="def.name" class="size-full object-contain">
       </div>
       <div class="font-semibold">{{ def.name }}</div>
+      <div class="text-xs text-muted-foreground">{{ vendorOf(def.id) }}</div>
       <p v-if="def.description" class="text-xs text-muted-foreground">{{ def.description }}</p>
       <div v-if="def.hint" class="flex flex-col gap-1">
         <div class="text-xs font-semibold uppercase text-muted-foreground">Nasıl bağlanır</div>
