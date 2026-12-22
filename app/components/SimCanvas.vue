@@ -4,7 +4,7 @@ import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from '@vue
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
-import { canConnect, nodeBox, portFull, portPosition } from '../../shared/project'
+import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
@@ -579,6 +579,8 @@ function focusNode(id: string) {
 // Armed (menu or palette): the next drag on the canvas draws a zone or a note, snapped to the grid, minimum 2x2.
 // A plain click drops the default size around the click. Esc or right-click cancels.
 const SIZES = { zone: { w: 16, h: 10 }, note: { w: 10, h: 5 } }
+// A click-placed note follows the zoom (see defaultNoteSize).
+const sizeOf = (kind: 'zone' | 'note') => (kind === 'note' ? defaultNoteSize(viewport.value.zoom) : SIZES.zone)
 const rubber = ref<{ x: number; y: number; w: number; h: number } | null>(null)
 let anchor: { x: number; y: number } | undefined
 const cellOf = (e: PointerEvent) => { const p = flowAt(e); return { x: Math.round(p.x / CELL), y: Math.round(p.y / CELL) } }
@@ -597,7 +599,7 @@ function armUp() {
   const a = armed.value, at = anchor
   anchor = undefined
   if (!a || !at) return
-  const size = SIZES[a.kind]
+  const size = sizeOf(a.kind)
   const r = rubber.value ?? { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h }
   rubber.value = null
   armed.value = null

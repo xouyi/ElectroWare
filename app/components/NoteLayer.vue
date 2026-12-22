@@ -17,7 +17,8 @@ const k = computed(() => Math.round(Math.min(4, Math.max(1, 0.85 / viewport.valu
 const move = ref<{ id: string; dx: number; dy: number } | null>(null)
 const resize = ref<{ id: string; x: number; y: number; w: number; h: number } | null>(null)
 const editor = ref<HTMLTextAreaElement[]>([])
-watch(editing, e => e?.kind === 'note' && nextTick(() => { editor.value[0]?.focus(); editor.value[0]?.select() }))
+// Caret at the end: typing must not wipe a note that already has text.
+watch(editing, e => e?.kind === 'note' && nextTick(() => { const t = editor.value[0]; t?.focus(); t?.setSelectionRange(t.value.length, t.value.length) }))
 const open = (id: string) => editing.value?.kind === 'note' && editing.value.id === id
 
 /** Notes as drawn: moving, resizing or riding along with a zone shows the draft. */
@@ -82,8 +83,8 @@ function finish(n: Note, e: Event, keep: boolean) {
       <div
         v-if="selection.noteId === n.id && !open(n.id)"
         data-export-skip
-        class="absolute right-0 bottom-0 size-3 cursor-nwse-resize border-2 bg-background"
-        style="border-color: var(--zone); transform: translate(50%, 50%)"
+        class="absolute right-0 bottom-0 cursor-nwse-resize border-2 bg-background"
+        style="border-color: var(--zone); width: calc(0.75rem * var(--k)); height: calc(0.75rem * var(--k)); transform: translate(50%, 50%)"
         title="Boyutlandır"
         @pointerdown.stop="startResize(n, $event)"
       />
@@ -103,7 +104,8 @@ function finish(n: Note, e: Event, keep: boolean) {
       :value="n.text"
       maxlength="500"
       aria-label="Not metni"
-      class="pointer-events-auto absolute inset-0 size-full resize-none cursor-text bg-background p-1.5 text-xs leading-snug text-foreground outline-none"
+      class="pointer-events-auto absolute top-0 left-0 resize-none cursor-text bg-background p-1.5 text-xs leading-snug text-foreground outline-none"
+      :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
       @keydown.esc="finish(n, $event, true)"
       @blur="finish(n, $event, true)"
       @pointerdown.stop

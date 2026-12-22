@@ -61,6 +61,11 @@ const NOTE_MAX = 100
 export const NOTE_MIN_W = 3
 export const NOTE_MIN_H = 2
 export const NOTE_TEXT_MAX = 500
+/** Size in cells of a note dropped with a plain click: 10x5 at normal zoom, bigger zoomed out so the text stays readable. */
+export const defaultNoteSize = (zoom: number) => {
+  const fit = (px: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(px / (16 * Math.max(zoom, 0.01)))))
+  return { w: fit(160, 10, 40), h: fit(80, 5, 20) }
+}
 
 export interface Project {
   version: 1

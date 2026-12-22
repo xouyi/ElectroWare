@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone } from './project'
+import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone, defaultNoteSize } from './project'
 import type { Project } from './project'
 import { swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
@@ -218,6 +218,14 @@ describe('zones', () => {
 })
 
 describe('notes', () => {
+  test('a clicked note is 10x5 at normal zoom and grows when zoomed out, within bounds', () => {
+    expect(defaultNoteSize(1)).toEqual({ w: 10, h: 5 })
+    expect(defaultNoteSize(2)).toEqual({ w: 10, h: 5 })
+    expect(defaultNoteSize(0.4)).toEqual({ w: 25, h: 13 })
+    expect(defaultNoteSize(0.2)).toEqual({ w: 40, h: 20 })
+    expect(defaultNoteSize(0)).toEqual({ w: 40, h: 20 })
+  })
+
   const base = (): Project => twoNodes('spark_max', 'neo')
   test('addNote sizes at least 3x2, trims text; helpers return the same project when nothing changes', () => {
     let p = addNote(base(), { text: 'x'.repeat(600), x: 1, y: 1, w: 1, h: 1 })
