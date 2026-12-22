@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { autoRoute, portDir, route, splitLeads, toPath, toRoundedPath } from './route'
+import { autoRoute, crosses, portDir, route, splitLeads, toPath, toRoundedPath } from './route'
 import type { Box, Pt, RouteEnd } from './route'
 import { catalog } from './catalog'
 import { referenceRobot, swerveRobot } from './engine/fixtures'
@@ -203,4 +203,12 @@ describe('default routes on the built-in robots', () => {
       expect(bad).toEqual([])
     })
   }
+})
+
+test('crosses: a leg through a box counts, one along its edge or beside it does not', () => {
+  const b = { x: 10, y: 10, w: 20, h: 20 }
+  expect(crosses([{ x: 0, y: 20 }, { x: 40, y: 20 }], b)).toBe(true)
+  expect(crosses([{ x: 0, y: 10 }, { x: 40, y: 10 }], b)).toBe(false)
+  expect(crosses([{ x: 0, y: 0 }, { x: 0, y: 40 }, { x: 5, y: 40 }], b)).toBe(false)
+  expect(crosses([{ x: 20, y: 0 }, { x: 20, y: 15 }], b)).toBe(true)
 })

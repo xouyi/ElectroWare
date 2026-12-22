@@ -306,3 +306,12 @@ export function splitLeads(pts: Pt[], sBox: Box, tBox: Box): { leads: [Pt[], Pt[
   const b = cut([...a.rest].reverse(), tBox)
   return { leads: [a.lead, b.lead.reverse()], main: b.rest.reverse() }
 }
+
+/** True when any leg of an orthogonal route runs through the inside of the box (touching its edge does not count). */
+export function crosses(pts: Pt[], b: Box): boolean {
+  return pts.slice(1).some((q, i) => {
+    const p = pts[i]!
+    const [x1, x2] = [Math.min(p.x, q.x), Math.max(p.x, q.x)], [y1, y2] = [Math.min(p.y, q.y), Math.max(p.y, q.y)]
+    return x2 > b.x && x1 < b.x + b.w && y2 > b.y && y1 < b.y + b.h
+  })
+}

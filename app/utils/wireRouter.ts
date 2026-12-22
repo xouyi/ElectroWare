@@ -2,7 +2,7 @@ import type { GraphNode } from '@vue-flow/core'
 import type { Ref } from 'vue'
 import { portPosition } from '../../shared/project'
 import type { Project } from '../../shared/project'
-import { autoRoute, portDir, route } from '../../shared/route'
+import { autoRoute, crosses, portDir, route } from '../../shared/route'
 import type { Box, Pt, RouteEnd } from '../../shared/route'
 import type { DeviceData } from '../components/DeviceNode.vue'
 
@@ -94,8 +94,20 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
     step()
   }
 
-  // Store-level change (a drop, a new wire, an undo): full pass. Live drag step: only the wires of the moved parts.
-  watch([() => project.value.wires, boxes], () => nextTick(() => run()), { immediate: true })
+  // Wires changed (drawn, deleted, reshaped, undone): full pass. Only parts moved or turned (a drop): just the wires of
+  // those parts and the ones now running through their new bodies, so the rest of the drawing stays where it was.
+  // Live drag step (below): only the wires of the moved parts.
+  watch([() => project.value.wires, boxes], ([wires, now], [oldWires, before]) => {
+    if (!before || wires !== oldWires) return nextTick(() => run())
+    const was = new Map(before.map(b => [b.id, JSON.stringify(b)]))
+    const changed = now.filter(b => was.get(b.id) !== JSON.stringify(b))
+    if (now.length !== before.length) return nextTick(() => run())
+    if (!changed.length) return
+    const ids = new Set(changed.map(b => b.id))
+    const hit = new Set(wires.filter(w => ids.has(w.from[0]) || ids.has(w.to[0])
+      || (!w.waypoints.length && changed.some(b => crosses(routes.value.get(w.id) ?? [], b)))).map(w => w.id))
+    nextTick(() => run(hit))
+  }, { immediate: true })
   let last = new Map<string, string>()
   watch(ends, (e) => {
     const moved = new Set<string>()
