@@ -85,6 +85,14 @@ export function clipBounds(c: Clip) {
   return { x, y, w: Math.max(...r.map(b => b.x + b.w)) - x, h: Math.max(...r.map(b => b.y + b.h)) - y }
 }
 
+/** The rectangle (cells) of a zone drawn around the parts and notes, `pad` cells clear of them; undefined for an empty selection. */
+export function zoneAround(p: Project, nodeIds: string[], noteIds: string[], pad = 2): { x: number; y: number; w: number; h: number } | undefined {
+  const c = copyGroup(p, nodeIds, noteIds)
+  if (!c.nodes.length && !c.notes.length) return undefined
+  const b = clipBounds(c)
+  return { x: Math.floor(b.x) - pad, y: Math.floor(b.y) - pad, w: Math.ceil(b.w) + 2 * pad, h: Math.ceil(b.h) + 2 * pad }
+}
+
 /**
  * Adds a copy of the clip with its top-left corner at the free spot nearest to `at` (cells). Copies get fresh ids and
  * no CAN id (two devices must not share one; the rule check then asks for it); a label ending in a number takes the next

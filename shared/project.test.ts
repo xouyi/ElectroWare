@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone, defaultNoteSize } from './project'
+import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone, defaultNoteSize, wireAwgOptions } from './project'
 import type { Project } from './project'
 import { swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
@@ -300,4 +300,23 @@ test('a new wire takes a gauge both terminals accept', () => {
   expect(w.awg).toBeLessThanOrEqual(range[1])
   // A high-current channel keeps the 12 AWG default.
   expect(addWire(p, ['pdh', 'ch00_pos'], ['rio', 'pos'], false).wires[0]!.awg).toBe(12)
+})
+
+describe('wire gauge options and a branch style', () => {
+  test('only gauges both terminals accept are offered, plus the wire own', () => {
+    let p: Project = { ...emptyProject(), nodes: [{ id: 'a', device: 'pdh', x: 0, y: 0, rotation: 0 }, { id: 'b', device: 'rsl', x: 20, y: 0, rotation: 0 }, { id: 'w', device: 'wago', x: 30, y: 0, rotation: 0 }] }
+    p = addWire(p, ['a', 'ch20_pos'], ['b', 'la'], false)
+    expect(wireAwgOptions(p, p.wires[0]!).every(a => a >= 14 || a === p.wires[0]!.awg)).toBe(true)
+    p = addWire(p, ['a', 'ch00_pos'], ['w', 'p1'], false)
+    const w = p.wires.at(-1)!
+    expect(wireAwgOptions(p, w)).toContain(12)
+    expect(wireAwgOptions(p, w)).not.toContain(6)
+    expect(wireAwgOptions({ ...p, wires: [{ ...w, awg: 6 }] }, { ...w, awg: 6 })).toContain(6)
+  })
+  test('a style applies to the first wire only and is clamped to the terminals', () => {
+    const p: Project = { ...emptyProject(), nodes: [{ id: 'a', device: 'pdh', x: 0, y: 0, rotation: 0 }, { id: 'w', device: 'wago', x: 30, y: 0, rotation: 0 }] }
+    const q = addWire(p, ['w', 'p2'], ['a', 'ch00_pos'], true, [], { awg: 12, color: 'blue' })
+    expect(q.wires).toHaveLength(1)
+    expect(q.wires[0]).toMatchObject({ awg: 12, color: 'blue' })
+  })
 })

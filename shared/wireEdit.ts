@@ -92,3 +92,18 @@ export function elbow(from: Pt, to: Pt): Pt | undefined {
   if (from.x === to.x || from.y === to.y) return undefined
   return Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? { x: to.x, y: from.y } : { x: from.x, y: to.y }
 }
+
+const dist = (q: Pt, a: Pt, b: Pt) => Math.hypot(q.x - Math.max(Math.min(a.x, b.x), Math.min(q.x, Math.max(a.x, b.x))), q.y - Math.max(Math.min(a.y, b.y), Math.min(q.y, Math.max(a.y, b.y))))
+
+/** Index k of the run of chain `f` (between f[k] and f[k+1]) nearest to `at`. */
+export function nearestRun(f: Pt[], at: Pt): number {
+  let k = 0
+  for (let i = 1; i < f.length - 1; i++) if (dist(at, f[i]!, f[i + 1]!) < dist(at, f[k]!, f[k + 1]!)) k = i
+  return k
+}
+
+/** The point on run k at the pointer's place along it, snapped by `snap`; the run's own coordinate is kept. */
+export function pointOnRun(f: Pt[], k: number, at: Pt, snap: (v: number) => number): Pt {
+  const a = f[k]!, b = f[k + 1]!
+  return a.y === b.y ? { x: snap(at.x), y: a.y } : { x: a.x, y: snap(at.y) }
+}

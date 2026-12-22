@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { chain, elbow, movable, moveCorner, moveSegment, simplify, turns, withCorner } from './wireEdit'
+import { chain, elbow, movable, moveCorner, moveSegment, nearestRun, pointOnRun, simplify, turns, withCorner } from './wireEdit'
 import type { Pt } from './route'
 
 const P = (x: number, y: number): Pt => ({ x, y })
@@ -92,5 +92,19 @@ describe('a corner added on a straight run', () => {
     const g = chain([P(0, 0), P(16, 0), P(16, 40), P(48, 40), P(80, 40), P(80, 0), P(96, 0)], keep)
     expect(g).toEqual([P(0, 0), P(16, 0), P(16, 40), P(48, 40), P(80, 40), P(80, 0), P(96, 0)])
     expect(moveSegment(g, 3, P(60, 56))).toEqual([P(16, 0), P(16, 40), P(48, 40), P(48, 56), P(80, 56), P(80, 0)])
+  })
+})
+
+describe('runs under a point', () => {
+  const f = [P(0, 0), P(16, 0), P(16, 64), P(80, 64)]
+  const snap = (v: number) => Math.round(v / 8) * 8
+  test('the nearest run is found by distance to its segment', () => {
+    expect(nearestRun(f, P(8, 3))).toBe(0)
+    expect(nearestRun(f, P(20, 30))).toBe(1)
+    expect(nearestRun(f, P(60, 70))).toBe(2)
+  })
+  test('the corner lands on the run at the pointer place, snapped along it', () => {
+    expect(pointOnRun(f, 2, P(61, 70), snap)).toEqual(P(64, 64))
+    expect(pointOnRun(f, 1, P(20, 29), snap)).toEqual(P(16, 32))
   })
 })

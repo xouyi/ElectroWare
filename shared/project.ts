@@ -1,6 +1,6 @@
 import { catalog } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
-import { WIRE_COLORS } from './wire'
+import { WIRE_AWGS, WIRE_COLORS } from './wire'
 
 export type PortRef = [nodeId: string, portId: string]
 export type Rotation = 0 | 90 | 180 | 270
@@ -301,7 +301,7 @@ function defaults(a: PortDef, b: PortDef): { awg: number; color: string } {
  * `waypoints` (cells) are the drawn corners; the partner gets them half a cell over, toward its own pin, so a drawn
  * pair runs as two parallel lanes.
  */
-export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean, waypoints: [number, number][] = []): Project {
+export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean, waypoints: [number, number][] = [], style?: { awg: number; color: string }): Project {
   const defOf = (id: string) => {
     const n = p.nodes.find(n => n.id === id)
     return n ? catalog[n.device] : undefined
@@ -315,6 +315,8 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean,
     if (!pa || !pb || same(a, b) || linked(q, a, b) || portFull(q, a) || portFull(q, b)) return
     while (wires.some(w => w.id === `w${next}`)) next++
     const d = defaults(pa, pb)
+    // A given style (a branch drawn from a splice) applies to the first wire only, still clamped to the terminals' gauge range.
+    if (style && wires.length === p.wires.length) Object.assign(d, style)
     // Clamped into the gauge range both terminals accept (a 12 AWG default does not fit a low-current PDH channel).
     const lo = Math.max(pa.awg?.[0] ?? 0, pb.awg?.[0] ?? 0), hi = Math.min(pa.awg?.[1] ?? 99, pb.awg?.[1] ?? 99)
     if (lo <= hi) d.awg = Math.min(hi, Math.max(lo, d.awg))
@@ -333,6 +335,13 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean,
     }
   }
   return wires.length === p.wires.length ? p : { ...p, wires }
+}
+
+/** Gauges the app offers that both terminals of the wire accept, and the wire's own gauge. */
+export function wireAwgOptions(p: Project, w: Wire): number[] {
+  const ranges = [w.from, w.to].map(r => catalog[p.nodes.find(n => n.id === r[0])?.device ?? '']?.ports.find(x => x.id === r[1])?.awg)
+  const ok = (a: number) => ranges.every(r => !r || (a >= r[0] && a <= r[1]))
+  return [...new Set([...WIRE_AWGS.filter(ok), w.awg])].sort((a, b) => a - b)
 }
 
 export function removeNode(p: Project, nodeId: string): Project {

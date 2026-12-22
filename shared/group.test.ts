@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { alignGroup, copyGroup, distributeGroup, moveGroup, parseClip, pasteClip, removeGroup } from './group'
-import { addWire, emptyProject, parseProject } from './project'
+import { alignGroup, zoneAround, copyGroup, distributeGroup, moveGroup, parseClip, pasteClip, removeGroup } from './group'
+import { addWire, emptyProject, nodeBox, parseProject } from './project'
 import type { Project } from './project'
 import { swerveRobot } from './engine/fixtures'
 
@@ -146,4 +146,18 @@ test('the swerve example: copying one module keeps its internal wires', () => {
   const c = copyGroup(p, ids, [])
   const r = pasteClip(p, c, { x: 0, y: 0 })
   expect(r.project.wires.length - p.wires.length).toBe(c.wires.length)
+})
+
+test('a zone around a selection clears the parts and notes by the padding', () => {
+  const p = module()
+  const ids = p.nodes.map(n => n.id)
+  const z = zoneAround(p, ids, [], 2)!
+  for (const n of p.nodes) {
+    const b = nodeBox(n)
+    expect(b.x).toBeGreaterThanOrEqual(z.x + 2)
+    expect(b.y).toBeGreaterThanOrEqual(z.y + 2)
+    expect(b.x + b.w).toBeLessThanOrEqual(z.x + z.w - 2)
+    expect(b.y + b.h).toBeLessThanOrEqual(z.y + z.h - 2)
+  }
+  expect(zoneAround(p, [], [])).toBeUndefined()
 })
