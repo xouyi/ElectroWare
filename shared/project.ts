@@ -74,6 +74,14 @@ export interface Project {
 
 export const emptyProject = (): Project => ({ version: 1, name: 'Yeni proje', ruleset: '2026', nodes: [], wires: [] })
 
+/** A short random part id not used in `p`. */
+export const newNodeId = (p: Project) => {
+  let id: string
+  do id = Math.random().toString(36).slice(2, 8)
+  while (p.nodes.some(n => n.id === id))
+  return id
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isRef = (v: unknown): v is PortRef => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string'
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
@@ -342,7 +350,7 @@ export function portPosition(node: ProjectNode, def: DeviceDef, portId: string):
 }
 
 /** Box of a node in cells, turned with the part. */
-function nodeBox(n: ProjectNode) {
+export function nodeBox(n: ProjectNode) {
   const def = catalog[n.device]
   const turned = n.rotation === 90 || n.rotation === 270
   const w = def ? (turned ? def.height : def.width) : 1, h = def ? (turned ? def.width : def.height) : 1
@@ -355,11 +363,15 @@ function nodeBox(n: ProjectNode) {
  */
 export function freeSpot(p: Project, device: string, x: number, y: number): { x: number; y: number } {
   const def = catalog[device]
-  if (!def) return { x, y }
+  return def ? freeBox(p, def.width, def.height, x, y) : { x, y }
+}
+
+/** The top-left cell nearest to (x, y) where a w x h box keeps a 2-cell gap to every part (see freeSpot). */
+export function freeBox(p: Project, w: number, h: number, x: number, y: number): { x: number; y: number } {
   const GAP = 2
   const boxes = p.nodes.map(nodeBox)
   const free = (cx: number, cy: number) => boxes.every(b =>
-    cx + def.width + GAP <= b.x || b.x + b.w + GAP <= cx || cy + def.height + GAP <= b.y || b.y + b.h + GAP <= cy)
+    cx + w + GAP <= b.x || b.x + b.w + GAP <= cx || cy + h + GAP <= b.y || b.y + b.h + GAP <= cy)
   // Rings of growing radius (2-cell steps), nearest candidate first; 60 rings covers any sane canvas.
   for (let r = 0; r <= 120; r += 2) {
     const ring: { x: number; y: number }[] = []

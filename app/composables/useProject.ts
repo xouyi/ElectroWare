@@ -4,7 +4,7 @@ import { validate } from '../../shared/engine/validate'
 import { suggestFuses } from '../../shared/engine/fuses'
 import type { Finding } from '../../shared/engine/validate'
 import { createHistory } from '../../shared/history'
-import { addNote, addWire, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
+import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
 import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
@@ -87,13 +87,6 @@ function commit(change: (p: Project) => Project) {
   set(next)
 }
 
-const newId = (p: Project) => {
-  let id: string
-  do id = Math.random().toString(36).slice(2, 8)
-  while (p.nodes.some(n => n.id === id))
-  return id
-}
-
 /** Shallow: nested arrays/objects count as changed unless they are the same reference. */
 const unchanged = <T extends object>(a: T, b: T) =>
   Object.keys({ ...a, ...b }).every(k => a[k as keyof T] === b[k as keyof T])
@@ -114,7 +107,7 @@ export function useProject() {
     addNode(device: string, x: number, y: number) {
       if (!Object.hasOwn(catalog, device)) return
       commit((p) => {
-        const id = newId(p)
+        const id = newNodeId(p)
         selection.value = { nodeId: id }
         return { ...p, nodes: [...p.nodes, { id, device, x, y, rotation: 0 }] }
       })
