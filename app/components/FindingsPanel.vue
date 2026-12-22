@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { suggestFuses as suggested } from '../../shared/engine/fuses'
+
 const emit = defineEmits<{ focus: [nodeId: string] }>()
-const { findings, project } = useProject()
+const { findings, project, suggestFuses } = useProject()
+// Offered while findings are listed and some wired channel still has no fuse.
+const canSuggest = computed(() => !!findings.value?.length && suggested(project.value) !== project.value)
 
 const errors = computed(() => findings.value?.filter(f => f.severity === 'error').length ?? 0)
 const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
@@ -12,9 +16,10 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
     <ElfBadge v-else-if="!project.nodes.length" variant="secondary" class="self-start">Tuval boş</ElfBadge>
     <ElfBadge v-else-if="!findings.length" variant="success" class="self-start">Devre temel kontrollerden geçti</ElfBadge>
     <template v-else>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <ElfBadge variant="destructive">{{ errors }} hata</ElfBadge>
         <ElfBadge variant="warning">{{ warnings }} uyarı</ElfBadge>
+        <ElfButton v-if="canSuggest" variant="outline" size="sm" class="ml-auto" title="Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar" @click="suggestFuses">Önerilen sigortaları tak</ElfButton>
       </div>
       <ul class="flex flex-col gap-1">
         <li v-for="(f, i) in findings" :key="i">

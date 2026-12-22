@@ -1,6 +1,7 @@
 import { toast } from '@xouyi/elfui'
 import { catalog } from '../../shared/catalog'
 import { validate } from '../../shared/engine/validate'
+import { suggestFuses } from '../../shared/engine/fuses'
 import type { Finding } from '../../shared/engine/validate'
 import { createHistory } from '../../shared/history'
 import { addNote, addWire, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
@@ -178,6 +179,12 @@ export function useProject() {
       if (s) { set(s); selection.value = {} }
     },
     runValidation() { findings.value = validate(project.value) },
+    /** Recommended fuses in every wired, empty channel (one undo step); validation reruns if it had run. */
+    suggestFuses() {
+      const had = findings.value !== null
+      commit(suggestFuses)
+      if (had) findings.value = validate(project.value)
+    },
     renameProject: (name: string) => commit(p => (name.trim().slice(0, 60) || 'Yeni proje') === p.name ? p : { ...p, name: name.trim().slice(0, 60) || 'Yeni proje' }),
     /** Replaces the project with a blank one, or with `start()` (e.g. the swerve example). */
     newProject(start: () => Project = emptyProject) { commit(() => start()); selection.value = {} },

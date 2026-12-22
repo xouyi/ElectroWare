@@ -5,8 +5,9 @@ import { ZONE_COLORS, nodesInZone } from '../../shared/project'
 import type { ZoneColor } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
+import { FUSE_OPTIONS, suggestFuses as suggested } from '../../shared/engine/fuses'
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection, renameZone, recolorZone, describeZone, recolorNote, setNoteText } = useProject()
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText } = useProject()
 const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
 const note = computed(() => project.value.notes?.find(n => n.id === selection.value.noteId))
 const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.value.id) : []).map((id) => {
@@ -28,10 +29,11 @@ const usedSlots = computed(() => {
   return d.slots.filter(s => allSlots.value || n.slots?.[s.id] !== undefined || wired.has(s.group))
 })
 watch(() => selection.value.nodeId, () => { allSlots.value = false })
+// Only offered while some wired channel of the project is still empty and a rating fits it.
+const canSuggest = computed(() => !!def.value?.slots && suggested(project.value) !== project.value)
 const hasCan = computed(() => def.value?.ports.some(p => p.kind === 'can_h' || p.kind === 'can_l') ?? false)
 
-// ATO slots hold breakers, ATM slots hold blade fuses.
-const OPTIONS = { ato: [10, 20, 30, 40], atm: [10, 15, 20] } as const
+const OPTIONS = FUSE_OPTIONS
 const NONE = 'none'
 
 /** Offered amps plus the installed value when it is not in the list (e.g. from an imported file). */
@@ -107,6 +109,7 @@ const onSlot = (slotId: string, v: unknown) => {
             </ElfSelectContent>
           </ElfSelect>
         </ElfField>
+        <ElfButton v-if="canSuggest" variant="outline" size="sm" class="self-start" title="Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar" @click="suggestFuses">Önerilen sigortaları tak</ElfButton>
         <ElfButton v-if="usedSlots.length < def.slots.length" variant="ghost" size="sm" class="self-start" @click="allSlots = true">Tüm yuvaları göster ({{ def.slots.length }})</ElfButton>
       </div>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Parçayı sil</ElfButton>

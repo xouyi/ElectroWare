@@ -13,6 +13,8 @@ const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
 /** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
+/** The protection the rules ask for by load: roboRIO and radio exactly 10A (R615, R617), a VRM at most 20A (R621). */
+export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, regulator: 20 }
 export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
 // R624: positive red/yellow/white/brown (or black-with-stripe), negative black/blue.
 const POS_COLORS = new Set(['red', 'yellow', 'white', 'brown'])
@@ -120,7 +122,7 @@ const supply: Rule = (ctx) => {
     const problems = [
       !fromPd && `${nameOf(p, f.sourceNodeId)} üzerinden`,
       f.slot.switched && 'anahtarlı kanalda',
-      f.amps !== 10 && (f.amps === undefined ? 'sigorta yok' : `şu an ${f.amps}A`),
+      f.amps !== LOAD_AMPS[def.role!] && (f.amps === undefined ? 'sigorta yok' : `şu an ${f.amps}A`),
       f.loadNodeIds.length > 1 && 'kanalda başka yük var',
     ].filter(Boolean)
     if (problems.length) {
@@ -255,7 +257,7 @@ const regulatorBreaker: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
   const vrms = f.loadNodeIds.filter(id => defOf(p, id)?.role === 'regulator')
   if (!vrms.length) return []
   const problems = [
-    f.amps !== undefined && f.amps > 20 && `şu an ${f.amps}A, en çok 20A`,
+    f.amps !== undefined && f.amps > LOAD_AMPS.regulator! && `şu an ${f.amps}A, en çok ${LOAD_AMPS.regulator}A`,
     vrms.length > 3 && `${vrms.length} VRM, en çok 3`,
     vrms.length < f.loadNodeIds.length && 'kanalda VRM dışında yük var',
   ].filter(Boolean)
