@@ -43,6 +43,8 @@ export interface DeviceDef {
   role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
     | 'can_device' | 'junction' | 'terminator' | 'regulator' | 'sub_pd' | 'can_bridge'
   canTermination?: 'fixed' | 'switch'
+  /** Caption per port `group`, drawn beside the group on a body without an image (default: from the port labels). */
+  groupLabels?: Record<string, string>
   /** Port groups wired together inside the device. */
   internal?: string[][]
   /** Motor and controller in one body (Kraken). */

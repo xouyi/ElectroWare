@@ -89,6 +89,34 @@ const slots = computed(() => (def.value.slots ?? []).flatMap((slot) => {
 }))
 
 const imgFailed = ref(false)
+
+/** "5+"/"5-" -> "Kanal 5"; otherwise the labels' shared start without the polarity sign. */
+function autoCaption(labels: string[]) {
+  let pre = labels[0] ?? ''
+  for (const l of labels) while (!l.startsWith(pre)) pre = pre.slice(0, -1)
+  pre = pre.replace(/[\s+-]+$/, '')
+  return /^\d+$/.test(pre) ? `Kanal ${pre}` : pre.replace('/', ' ')
+}
+
+// A body without an image shows what each port group is; past the fuse slot when there is one, else just inside the pins.
+const captions = computed(() => {
+  if (def.value.image && !imgFailed.value) return []
+  const groups = new Map<string, typeof pins.value>()
+  for (const x of pins.value) if (x.port.group) groups.set(x.port.group, [...(groups.get(x.port.group) ?? []), x])
+  return [...groups].flatMap(([g, ps]) => {
+    const text = def.value.groupLabels?.[g] ?? autoCaption(ps.map(x => x.port.label))
+    if (!text) return []
+    const slotted = !!def.value.slots?.some(s => s.group === g)
+    const mx = ps.reduce((a, x) => a + x.p.x, 0) / ps.length
+    const my = ps.reduce((a, x) => a + x.p.y, 0) / ps.length
+    const side = ps[0]!.side
+    const off = slotted ? 44 : ps[0]!.size / 2 + 3
+    const x = side === 'left' ? mx - off : side === 'right' ? mx + off : mx
+    const y = side === 'above' ? my - off : side === 'below' ? my + off : my
+    // Without a slot the caption sits where the pin labels appear; those say the same, so it steps aside for them.
+    return [{ g, text, x, y, side, slotted }]
+  })
+})
 watch(() => def.value.image, () => { imgFailed.value = false })
 watch(rotation, () => nextTick(() => updateNodeInternals([props.id])))
 
@@ -123,9 +151,11 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       }"
       @error="imgFailed = true"
     >
+    <!-- A body with fuse slots keeps its middle for the channel captions, so its name sits low, clear of the bottom-edge pins. -->
     <div
       v-else
-      class="absolute inset-0 flex items-center justify-center overflow-hidden border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
+      class="absolute inset-0 flex justify-center overflow-hidden border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
+      :class="def.slots?.length ? 'items-end pb-4' : 'items-center'"
     >
       {{ def.shortName ?? def.name }}
     </div>
@@ -136,6 +166,14 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       class="pointer-events-none absolute bg-background/70 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground/85"
       :style="{ left: `${rot(l.x, l.y).x}px`, top: `${rot(l.x, l.y).y}px`, transform: 'translate(-50%, -50%)' }"
     >{{ l.text }}</span>
+
+    <span
+      v-for="c in captions"
+      v-show="c.slotted || !showLabels"
+      :key="`c${c.g}`"
+      class="pointer-events-none absolute font-mono text-[8px] leading-none font-semibold whitespace-nowrap text-foreground"
+      :style="{ left: `${c.x}px`, top: `${c.y}px`, transform: LABEL_TRANSFORM[c.side] }"
+    >{{ c.text }}</span>
 
     <span
       v-for="s in slots"

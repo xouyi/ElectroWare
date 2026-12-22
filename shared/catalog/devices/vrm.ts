@@ -27,11 +27,12 @@ export const vrm: DeviceDef = {
   height: 6, // 51.6 mm
   role: 'regulator',
   ports: [
-    { id: 'pos', label: '12Vin +', kind: 'power_pos', x: 3, y: 0, awg: AWG },
-    { id: 'neg', label: '12Vin -', kind: 'power_neg', x: 4, y: 0, awg: AWG },
+    { id: 'pos', label: '12Vin +', kind: 'power_pos', x: 3, y: 0, group: 'in', awg: AWG },
+    { id: 'neg', label: '12Vin -', kind: 'power_neg', x: 4, y: 0, group: 'in', awg: AWG },
     ...out('out_12v_2a', '12V/2A', 0, 1.5),
     ...out('out_12v_500ma', '12V/500mA', 0, 3.5),
     ...out('out_5v_2a', '5V/2A', 7, 1.5, true),
     ...out('out_5v_500ma', '5V/500mA', 7, 3.5, true),
   ],
+  groupLabels: { in: '12V GİRİŞ', out_12v_2a: '12V 2A', out_12v_500ma: '12V 500mA', out_5v_2a: '5V 2A', out_5v_500ma: '5V 500mA' },
 }
