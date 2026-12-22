@@ -138,12 +138,13 @@ function askNew(next: () => Project) {
       <aside v-if="guideOpen" class="flex min-h-0 flex-col border-l border-border">
         <GuidePanel class="min-h-0 flex-1" @print="print" />
       </aside>
-      <aside v-else class="grid min-h-0 grid-rows-2 border-l border-border">
-        <section class="min-h-0 overflow-y-auto border-b border-border p-3">
+      <!-- The inspector takes the column; findings stay a short bar until there is something to list. -->
+      <aside v-else class="flex min-h-0 flex-col border-l border-border">
+        <section class="min-h-0 flex-1 overflow-y-auto p-3">
           <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili öğe</h2>
           <InspectorPanel />
         </section>
-        <section class="min-h-0 overflow-y-auto p-3">
+        <section class="max-h-[45%] min-h-0 shrink-0 overflow-y-auto border-t border-border p-3">
           <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Bulgular</h2>
           <FindingsPanel @focus="canvas?.focusNode($event)" />
         </section>
