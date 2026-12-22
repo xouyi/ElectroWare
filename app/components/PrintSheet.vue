@@ -57,8 +57,8 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
       </tbody>
     </table>
 
-    <h2 class="mt-4 font-semibold">Güç dağıtım kanalları</h2>
-    <table class="w-full border-collapse text-left">
+    <h2 v-if="bom.channels.length" class="mt-4 font-semibold">Güç dağıtım kanalları</h2>
+    <table v-if="bom.channels.length" class="w-full border-collapse text-left">
       <thead>
         <tr>
           <th class="border border-black p-1">Kanal</th><th class="border border-black p-1">Koruma</th>
@@ -75,8 +75,8 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
       </tbody>
     </table>
 
-    <h2 class="mt-4 font-semibold">CAN cihazları</h2>
-    <table class="w-full border-collapse text-left">
+    <h2 v-if="bom.canDevices.length" class="mt-4 font-semibold">CAN cihazları</h2>
+    <table v-if="bom.canDevices.length" class="w-full border-collapse text-left">
       <thead><tr><th class="border border-black p-1">Cihaz</th><th class="w-24 border border-black p-1">CAN ID</th></tr></thead>
       <tbody>
         <tr v-for="(d, i) in bom.canDevices" :key="i" class="break-inside-avoid"><td class="border border-black p-1">{{ d.name }}</td><td class="border border-black p-1">{{ d.canId ?? '—' }}</td></tr>
