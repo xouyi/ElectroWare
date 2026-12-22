@@ -309,7 +309,13 @@ const controlSystem: Rule = ({ project: p }) => [
   ...(byRole(p, 'radio').length ? [] : [err('R702', 'Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.')]),
 ]
 
+/** A junction (WAGO) rated below the breaker of the channel it sits on. */
+const junctionRating: Rule = ({ project: p, feeds }) => feeds.flatMap(f => f.amps === undefined ? [] : [...new Set(p.wires
+  .filter(w => f.wireIds.includes(w.id)).flatMap(w => [w.from[0], w.to[0]]))]
+  .filter(id => (defOf(p, id)?.maxAmps ?? Infinity) < f.amps!)
+  .map(id => err('iyi-uygulama', `${nameOf(p, id)} en çok ${defOf(p, id)!.maxAmps}A taşır ama ${channel(f.slot.group)} ${f.amps}A sigortalı; bağlantı parçası sigortadan düşük akıma göre.`, [id], f.wireIds)))
+
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, encoder, voltage, mpmTotal, controlSystem,
+  wireColor, reversed, signalLight, motorPairs, encoder, voltage, mpmTotal, controlSystem, junctionRating,
 ]
