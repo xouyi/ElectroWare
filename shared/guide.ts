@@ -479,7 +479,7 @@ export function wireLine(w: GuideWire): string {
 
 /** The guide as Markdown, ticked items marked with [x]. */
 export function guideMarkdown(name: string, steps: GuideStep[], done: ReadonlySet<string> = new Set(), unit: LengthUnit = 'metric'): string {
-  const out = [`# ${name} — kurulum rehberi`, '', '_Electroware ile hazırlandı._', '']
+  const out = [`# ${name} — kurulum rehberi`, '', '_ElectroWare ile hazırlandı._', '']
   steps.forEach((s, i) => {
     out.push(`## ${i + 1}. ${s.title}`, '')
     const { common, items } = stepLines(s, unit)

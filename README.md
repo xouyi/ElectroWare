@@ -1,6 +1,6 @@
-# Electroware
+# ElectroWare
 
-Electroware is a browser-based FRC robot electrical wiring simulator. Place parts on a 16px grid, wire them, run a basic rule
+ElectroWare is a browser-based FRC robot electrical wiring simulator. Place parts on a 16px grid, wire them, run a basic rule
 check against the FRC 2026 robot rules, and export the diagram (PNG, SVG, print/PDF) or the project (JSON).
 No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps the current project in `localStorage`.
 

@@ -82,7 +82,10 @@ function askNew(next: () => Project) {
 
   <div class="flex h-dvh flex-col max-lg:hidden print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
-      <span class="font-semibold text-primary">Electroware</span>
+      <span class="flex flex-col leading-none">
+        <span class="font-semibold text-primary">ElectroWare</span>
+        <span class="mt-0.5 text-[10px] text-muted-foreground">made by xouyi</span>
+      </span>
       <ElfInput
         :model-value="project.name"
         class="h-8 w-56"

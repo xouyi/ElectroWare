@@ -1,4 +1,4 @@
-// The product was called "Novatron Sim" before it became Electroware: saved projects live under the old key prefix.
+// The product was called "Novatron Sim" before it became ElectroWare: saved projects live under the old key prefix.
 export const STORAGE_PREFIX = 'electroware:'
 const OLD_PREFIX = 'novatron-sim:'
 
