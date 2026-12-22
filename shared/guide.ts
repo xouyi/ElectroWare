@@ -17,7 +17,7 @@ import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
 import { minAwgFor } from './engine/rules/power'
 import type { PortRef, Project, ProjectNode, Wire } from './project'
-import { portPosition } from './project'
+import { nodesInZone, portPosition } from './project'
 import { WIRE_COLORS } from './wire'
 
 export interface GuideSource { id: string; title: string; url: string }
@@ -60,6 +60,8 @@ export interface GuideItem {
   text: string
   wireId?: string
   wire?: GuideWire
+  /** Names of the zones (subsystems) holding the part, or either end part of a wire; absent when none. */
+  zones?: string[]
 }
 
 export interface GuideStep {
@@ -129,6 +131,12 @@ export function buildGuide(p: Project): GuideStep[] {
   const node = (id: string) => p.nodes.find(n => n.id === id)
   const def = (id: string): DeviceDef | undefined => catalog[node(id)?.device ?? '']
   const port = (r: PortRef): PortDef | undefined => def(r[0])?.ports.find(x => x.id === r[1])
+  const zoneNames = new Map<string, string[]>()
+  for (const z of p.zones ?? []) for (const id of nodesInZone(p, z.id)) zoneNames.set(id, [...zoneNames.get(id) ?? [], z.name])
+  const zonesOf = (...ids: string[]) => {
+    const names = [...new Set(ids.flatMap(id => zoneNames.get(id) ?? []))]
+    return names.length ? names : undefined
+  }
   const nets = buildNets(p)
   const feeds = traceFeeds(p, nets)
   const feedOf = (w: Wire) => feeds.find(f => f.wireIds.includes(w.id))
@@ -156,6 +164,7 @@ export function buildGuide(p: Project): GuideStep[] {
       wireId: w.id,
       text: `${from.label} → ${to.label}`,
       wire: { color: w.color, colorName, awg: w.awg, mm2: MM2[w.awg] ?? 0, lengthCm: lengthCm(w), from, to },
+      zones: zonesOf(w.from[0], w.to[0]),
     }
   }
   const textItem = (stepId: string, key: string, text: string): GuideItem => ({ id: `${stepId}:${key}`, text })
@@ -217,7 +226,7 @@ export function buildGuide(p: Project): GuideStep[] {
   add('mount', 'Parçaları yerleştir ve güvenliğe geç', [
     textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 konnektörü ayrık).'),
     textItem('mount', 'breaker-off', 'Ana şalter KAPALI konumda.'),
-    ...p.nodes.map(n => textItem('mount', n.id, `${nameOf(n)}: şasiye sabitle.`)),
+    ...p.nodes.map(n => ({ ...textItem('mount', n.id, `${nameOf(n)}: şasiye sabitle${zonesOf(n.id) ? ` (${zonesOf(n.id)!.join(', ')} alanı)` : ''}.`), zones: zonesOf(n.id) })),
   ], 'Kabloya başlamadan önce tüm parçaları yerlerine vidala; kablolama sırasında akü bağlanmaz.', p.nodes.map(n => n.id))
 
   add('main', 'Akü, ana şalter ve dağıtım kartı girişi', wireItems('main', wiresOf('main')),
@@ -300,7 +309,7 @@ export function guideMarkdown(name: string, steps: GuideStep[], done: ReadonlySe
     out.push(`## ${i + 1}. ${s.title}`, '')
     if (s.intro) out.push(s.intro, '')
     for (const it of s.items) {
-      out.push(`- [${done.has(it.id) ? 'x' : ' '}] ${it.text}`)
+      out.push(`- [${done.has(it.id) ? 'x' : ' '}] ${it.zones?.length ? `[${it.zones.join(', ')}] ` : ''}${it.text}`)
       const w = it.wire
       if (w) {
         out.push(`  - ${w.colorName}, ${w.awg} AWG (${fmt(w.mm2)} mm²)${w.lengthCm ? `, yaklaşık ${w.lengthCm} cm` : ''}`)

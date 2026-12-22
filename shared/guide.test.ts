@@ -75,3 +75,18 @@ test('an end line states a strip length once', async () => {
   expect(endLine({ label: 'x', terminal: 'T', note: 'üretici uzunluk vermiyor' })).toBe('T — üretici uzunluk vermiyor')
   expect(endLine({ label: 'x', terminal: 'T', stripMm: 12, note: '24-8 AWG' })).toBe('T — 12 mm soy (24-8 AWG)')
 })
+
+test('wire items carry the zones of their two parts and the mounting step names the zone', async () => {
+  const { addZone } = await import('./project')
+  const p0 = referenceRobot()
+  expect(buildGuide(p0).flatMap(s => s.items).some(i => i.zones)).toBe(false)
+  const pdh = p0.nodes.find(n => n.device === 'pdh')!
+  const p = addZone(p0, { name: 'Güç', x: pdh.x - 1, y: pdh.y - 1, w: 16, h: 30 })
+  const steps = buildGuide(p)
+  const wires = steps.flatMap(s => s.items).filter(i => i.wire)
+  const touching = wires.filter(i => i.zones?.includes('Güç'))
+  expect(touching.length).toBeGreaterThan(0)
+  expect(touching.length).toBeLessThan(wires.length)
+  expect(steps[0]!.items.find(i => i.id === `mount:${pdh.id}`)!.text).toContain('Güç')
+  expect(guideMarkdown('x', steps)).toContain('[Güç]')
+})
