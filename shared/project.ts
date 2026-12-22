@@ -1,5 +1,6 @@
 import { catalog } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
+import { WIRE_COLORS } from './wire'
 
 export type PortRef = [nodeId: string, portId: string]
 export type Rotation = 0 | 90 | 180 | 270
@@ -76,6 +77,8 @@ export const emptyProject = (): Project => ({ version: 1, name: 'Yeni proje', ru
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isRef = (v: unknown): v is PortRef => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string'
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+// The colour goes into style values (var(--color-wire-<id>)), so only palette ids are accepted.
+const isWireColor = (v: unknown) => WIRE_COLORS.some(c => c.id === v)
 
 /** Validates untrusted JSON; throws an Error with a Turkish message. Only repair: old Kraken CAN pin ids (see below). */
 export function parseProject(input: unknown): Project {
@@ -113,7 +116,7 @@ export function parseProject(input: unknown): Project {
   const hasPort = (r: PortRef) => !!defs.get(r[0])?.ports.some(p => p.id === r[1])
   for (const w of wires) {
     if (!isObj(w) || typeof w.id !== 'string' || !isRef(w.from) || !isRef(w.to) || !isNum(w.awg)
-      || typeof w.color !== 'string' || !Array.isArray(w.waypoints)) throw new Error('Geçersiz kablo kaydı.')
+      || !isWireColor(w.color) || !Array.isArray(w.waypoints)) throw new Error('Geçersiz kablo kaydı.')
     if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(`Geçersiz yol noktası: ${w.id}`)
     if (wireIds.has(w.id)) throw new Error(`Yinelenen kablo kimliği: ${w.id}`)
     wireIds.add(w.id)
