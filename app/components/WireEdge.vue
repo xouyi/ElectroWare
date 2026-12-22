@@ -37,10 +37,10 @@ const pts = computed(() => {
   const fresh = auto && auto[0]!.x === s.p.x && auto[0]!.y === s.p.y && auto.at(-1)!.x === t.p.x && auto.at(-1)!.y === t.p.y
   return fresh ? auto : route(s.p, s.dir, t.p, t.dir, wps, props.data.lane)
 })
-const path = computed(() => toRoundedPath(pts.value))
+const path = computed(() => toRoundedPath(line.value))
 // The stretch inside each end part is drawn as a thin lead so the product image (and the pin it reaches) stays visible.
 const pieces = computed(() => {
-  const { leads, main } = splitLeads(pts.value, ends.value[0]!.box, ends.value[1]!.box)
+  const { leads, main } = splitLeads(line.value, ends.value[0]!.box, ends.value[1]!.box)
   return { leads: leads.filter(l => l.length > 1).map(l => toPath(l)), main: toRoundedPath(main), plugs: main.length > 1 ? [plug(main[0]!, main[1]!), plug(main.at(-1)!, main.at(-2)!)] : [] }
 })
 /** An Ethernet plug body at a cable end: a short block along the cable's last stretch. */
@@ -56,13 +56,23 @@ function flowAt(e: MouseEvent): Pt {
 }
 const toCells = (q: Pt[]): [number, number][] => q.map(p => [p.x / CELL, p.y / CELL])
 
-/** The polyline without repeated or collinear points: each straight run is one segment. */
+/**
+ * The polyline without repeated or collinear points, so each straight run is one segment; a run that doubles back
+ * on itself (a corner placed past a pin) is cut at its turning point instead of drawing a spur.
+ */
 function simplify(points: Pt[]): Pt[] {
-  const all = points.filter((p, i) => !i || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y)
-  return all.filter((q, i) => {
-    const a = all[i - 1], b = all[i + 1]
-    return !a || !b || !((a.x === q.x && q.x === b.x) || (a.y === q.y && q.y === b.y))
-  })
+  const out: Pt[] = []
+  const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y
+  for (const p of points) {
+    // Drop the last point while it lies on the straight line through its neighbour and p (collinear or doubling back).
+    while (out.length >= 2) {
+      const a = out.at(-2)!, q = out.at(-1)!
+      if (!((a.x === q.x && q.x === p.x) || (a.y === q.y && q.y === p.y))) break
+      out.pop()
+    }
+    if (!out.length || !same(out.at(-1)!, p)) out.push(p)
+  }
+  return out
 }
 
 /** The shown route's corners as editable waypoints (never none, or the wire would turn automatic again). */
