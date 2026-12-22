@@ -4,7 +4,10 @@ import { endLine, guideMarkdown, usedSources, wireLine } from '../../shared/guid
 
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
-const { open, printGuide, index, steps, done, toggle } = useGuide()
+const { open, printGuide, index, steps, done, toggle, current, setCurrent } = useGuide()
+const list = ref<HTMLElement>()
+// The current item stays in view whether it changed by a tick, a click or a step change.
+watch(() => current.value?.id, () => nextTick(() => list.value?.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })), { flush: 'post' })
 
 const at = computed(() => Math.min(index.value, steps.value.length - 1))
 const step = computed(() => steps.value[at.value]!)
@@ -38,10 +41,21 @@ function printNow() {
       <p v-if="step.intro" class="mt-1 text-xs text-muted-foreground">{{ step.intro }}</p>
       <p v-if="real" class="mt-1 text-xs text-muted-foreground">{{ ticked }} / {{ step.items.length }} tamam</p>
 
-      <ul class="mt-3 flex flex-col gap-2">
-        <li v-for="it in step.items" :key="it.id" class="flex gap-2 border border-border p-2 text-sm">
-          <ElfCheckbox class="mt-0.5" :model-value="done.has(it.id)" :aria-label="`Yaptım: ${it.text}`" @update:model-value="toggle(it.id, $event === true)" />
+      <ul ref="list" class="mt-3 flex flex-col gap-2">
+        <li
+          v-for="it in step.items"
+          :key="it.id"
+          class="flex gap-2 border border-l-4 border-border p-2 text-sm"
+          :class="current?.id === it.id ? 'border-l-primary bg-primary/10' : 'cursor-pointer'"
+          :data-current="current?.id === it.id ? '' : undefined"
+          @click="setCurrent(it.id)"
+        >
+          <ElfCheckbox class="mt-0.5" @click.stop :model-value="done.has(it.id)" :aria-label="`Yaptım: ${it.text}`" @update:model-value="toggle(it.id, $event === true)" />
           <div class="min-w-0 flex-1">
+            <div v-if="current?.id === it.id" class="mb-1 flex items-center gap-2">
+              <span class="bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">Şimdi</span>
+              <ElfButton variant="outline" size="sm" class="ml-auto h-6 px-2 text-xs" @click.stop="setCurrent(it.id, true)">Göster</ElfButton>
+            </div>
             <p :class="done.has(it.id) ? 'text-muted-foreground line-through' : ''">
               <span v-for="z in it.zones" :key="z" class="mr-1 border border-border bg-muted px-1 py-px text-[10px] font-semibold text-foreground">{{ z }}</span>{{ it.text }}
             </p>
