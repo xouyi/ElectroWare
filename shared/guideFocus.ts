@@ -1,0 +1,39 @@
+// Which guide item is "current" and what the canvas should light up for it. Pure, so it is tested without the UI.
+import { stripText } from './guide'
+import type { GuideEnd, GuideItem, GuideStep } from './guide'
+import type { PortRef, Project } from './project'
+
+/** The picked item when it is in the step; else the first unticked item; else the first. */
+export function currentItem(step: GuideStep | undefined, done: ReadonlySet<string>, picked?: string): GuideItem | undefined {
+  const items = step?.items ?? []
+  return items.find(i => i.id === picked) ?? items.find(i => !done.has(i.id)) ?? items[0]
+}
+
+/** After `id` is ticked: the next unticked item below it, else the first unticked one, else undefined (nothing picked). */
+export function nextAfterTick(step: GuideStep | undefined, done: ReadonlySet<string>, id: string): string | undefined {
+  const items = step?.items ?? []
+  const at = items.findIndex(i => i.id === id)
+  const open = (i: GuideItem) => i.id !== id && !done.has(i.id)
+  return [...items.slice(at + 1), ...items.slice(0, Math.max(at, 0))].find(open)?.id
+}
+
+/** What lights up for an item: parts, wires and the two numbered pins (1 = start end, 2 = end). */
+export function itemFocus(item: GuideItem | undefined, project: Project): { nodeIds: string[]; wireIds: string[]; ends: { ref: PortRef; n: 1 | 2 }[] } {
+  if (!item) return { nodeIds: [], wireIds: [], ends: [] }
+  const wire = item.wireId ? project.wires.find(w => w.id === item.wireId) : undefined
+  const ends = ([item.wire?.from, item.wire?.to] as (GuideEnd | undefined)[])
+    .flatMap((e, i) => (e?.ref ? [{ ref: e.ref, n: (i + 1) as 1 | 2 }] : []))
+  if (wire) return { nodeIds: [...new Set([wire.from[0], wire.to[0]])], wireIds: [wire.id], ends }
+  return { nodeIds: item.nodeIds ?? [], wireIds: [], ends }
+}
+
+/** "Şimdi burayı yap: A → B · kırmızı 12 AWG · 12 mm soy" for the tag on the canvas. */
+export function calloutText(item: GuideItem): string {
+  const w = item.wire
+  const parts = [item.text]
+  if (w) {
+    parts.push(w.cable ? 'hazır kablo' : `${w.colorName.toLocaleLowerCase('tr')} ${w.awg} AWG`)
+    if (w.from.stripMm !== undefined) parts.push(stripText(w.from))
+  }
+  return `Şimdi burayı yap: ${parts.join(' · ')}`
+}

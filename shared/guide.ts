@@ -61,6 +61,8 @@ export const GUIDE_SOURCES: GuideSource[] = [
 export interface GuideEnd {
   /** "Parça Pin", with the full printed pin label. */
   label: string
+  /** The part and pin this end sits on (the canvas rings it). */
+  ref?: PortRef
   terminal: string
   stripMm?: number
   note?: string
@@ -88,6 +90,8 @@ export interface GuideItem {
   wire?: GuideWire
   /** Names of the zones (subsystems) holding the part, or either end part of a wire; absent when none. */
   zones?: string[]
+  /** The parts a text item is about (a wire item uses its wire's end parts). */
+  nodeIds?: string[]
 }
 
 export interface GuideStep {
@@ -221,7 +225,7 @@ export function buildGuide(p: Project): GuideStep[] {
     const f = terminalFact(n.device, r[1])
     // A WAGO names its real model (221-412, 221-613 ...) instead of the family.
     const model = catalog[n.device]?.role === 'junction' ? /221-\d+/.exec(catalog[n.device]!.name)?.[0] : undefined
-    return { label: portName(r), terminal: model ? f.terminal.replace(/221-[46]xx/, model) : f.terminal, stripMm: f.stripMm, note: f.note, src: f.src }
+    return { label: portName(r), ref: r, terminal: model ? f.terminal.replace(/221-[46]xx/, model) : f.terminal, stripMm: f.stripMm, note: f.note, src: f.src }
   }
   const lengthCm = (w: Wire) => {
     const [na, nc] = [node(w.from[0]), node(w.to[0])]
@@ -268,7 +272,7 @@ export function buildGuide(p: Project): GuideStep[] {
       zones: zonesOf(w.from[0], w.to[0]),
     }
   }
-  const textItem = (stepId: string, key: string, text: string, ...ids: string[]): GuideItem => ({ id: `${stepId}:${key}`, text, zones: zonesOf(...ids) })
+  const textItem = (stepId: string, key: string, text: string, ...ids: string[]): GuideItem => ({ id: `${stepId}:${key}`, text, zones: zonesOf(...ids), nodeIds: ids.length ? ids : undefined })
 
   // Each wire lands in exactly one step, first matching rule wins.
   const isMain = (w: Wire) => [w.from, w.to].some(r => roleOf(r) === 'battery' || roleOf(r) === 'main_breaker' || (roleOf(r) === 'pd' && /^main_/.test(r[1])))
@@ -375,7 +379,7 @@ export function buildGuide(p: Project): GuideStep[] {
   add('mount', 'Parçaları yerleştir ve güvenliğe geç', [
     textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 konnektörü ayrık).'),
     textItem('mount', 'breaker-off', 'Ana şalter KAPALI konumda.'),
-    ...p.nodes.map(n => ({ ...textItem('mount', n.id, mountText(n)), zones: undefined })),
+    ...p.nodes.map(n => ({ ...textItem('mount', n.id, mountText(n), n.id), zones: undefined })),
   ], 'Kabloya başlamadan önce tüm parçaları yerlerine vidala; kablolama sırasında akü bağlanmaz. Kablo boyları tuvaldeki mesafeden hesaplanan yaklaşık değerlerdir (servis payı yok): kesmeden önce şasi üzerinde ölç.', p.nodes.map(n => n.id))
 
   add('main', 'Akü, ana şalter ve dağıtım kartı girişi', wireItems('main', wiresOf('main')),
@@ -454,7 +458,7 @@ export function buildGuide(p: Project): GuideStep[] {
     textItem('final', 'tug', 'Her kabloyu hafifçe çek (çekme testi): hiçbir uç yerinden çıkmamalı.'),
     textItem('final', 'bare', 'Çıplak bakır görünmesin; soyulan kısım terminalin içine tam girsin.'),
     textItem('final', 'polarity', 'Kutupları kontrol et: kırmızı +, siyah −; hiçbir kablo ters girmemiş olsun.'),
-    textItem('final', 'validate', 'Simülatörde "Doğrula" düğmesine bas ve bulguları gider.'),
+    textItem('final', 'validate', 'Electroware\'de "Doğrula" düğmesine bas ve bulguları gider.'),
     textItem('final', 'power', 'Aküyü bağla, ana şalteri aç ve cihaz LED\'lerini kontrol et.'),
   ])
   return steps
