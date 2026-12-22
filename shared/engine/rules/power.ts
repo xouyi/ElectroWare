@@ -12,9 +12,9 @@ const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   breaker: [[5, 22], [20, 18], [30, 14], [40, 12]],
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
-/** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
 /** The protection the rules ask for by load: roboRIO and radio exactly 10A (R615, R617), a VRM at most 20A (R621). */
 export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, regulator: 20 }
+/** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
 export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
 // R624: positive red/yellow/white/brown (or black-with-stripe), negative black/blue.
 const POS_COLORS = new Set(['red', 'yellow', 'white', 'brown'])
