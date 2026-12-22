@@ -97,6 +97,11 @@ html[data-theme] {
   --color-wire-ethernet-core: #a5f3fc;
 }
 
+/* Note text that does not fit fades out at the bottom edge (the padding below the last line is the fade). */
+.sim-note-text {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 8px), transparent);
+}
+
 /* Zone (subsystem area) colours: outline and name tab; the fill is a faint mix of the same colour.
    Static: they are only named in inline styles, which Tailwind cannot see. */
 @theme static {
@@ -106,4 +111,6 @@ html[data-theme] {
   --color-zone-amber: #f59e0b;
   --color-zone-red: #ef4444;
   --color-zone-violet: #8b5cf6;
+  --color-zone-orange: #f97316;
+  --color-zone-cyan: #06b6d4;
 }

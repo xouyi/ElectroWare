@@ -9,7 +9,10 @@ const props = defineProps<{ zoneDrag: ZoneDrag | null }>()
 const CELL = 16
 const { project, selection, moveNote, resizeNote, setNoteText } = useProject()
 const { editing } = useDraw()
-const { screenToFlowCoordinate } = useVueFlow('sim')
+const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
+
+// Text keeps a readable size when the view is zoomed out (1 = no change): at least ~10px on screen, up to 4x.
+const k = computed(() => Math.round(Math.min(4, Math.max(1, 0.85 / viewport.value.zoom)) * 20) / 20)
 
 const move = ref<{ id: string; dx: number; dy: number } | null>(null)
 const resize = ref<{ id: string; x: number; y: number; w: number; h: number } | null>(null)
@@ -56,7 +59,7 @@ function finish(n: Note, e: Event, keep: boolean) {
 
 <template>
   <!-- Above zones, below parts and wires. -->
-  <div class="pointer-events-none absolute top-0 left-0" style="z-index: -1">
+  <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: -1" :style="{ '--k': k }">
     <div
       v-for="n in shown"
       :key="n.id"
@@ -69,13 +72,13 @@ function finish(n: Note, e: Event, keep: boolean) {
         '--zone': `var(--color-zone-${n.color ?? 'amber'})`,
         borderColor: 'var(--zone)',
         background: 'color-mix(in srgb, var(--zone) 18%, var(--elf-card))',
-        outline: selection.noteId === n.id ? '2px solid var(--zone)' : undefined,
-        outlineOffset: '1px',
         overflow: 'visible',
       }"
+      :title="n.text || undefined"
       @pointerdown.stop="!open(n.id) && startMove(n, $event)"
       @dblclick.stop="editing = { kind: 'note', id: n.id }"
     >
+      <div v-if="selection.noteId === n.id" data-export-skip class="pointer-events-none absolute -inset-[3px] border-2" style="border-color: var(--zone)" />
       <textarea
         v-if="open(n.id)"
         ref="editor"
@@ -88,12 +91,18 @@ function finish(n: Note, e: Event, keep: boolean) {
         @pointerdown.stop
         @keydown.stop
       />
-      <div v-else class="size-full overflow-hidden p-1.5 text-xs leading-snug break-words whitespace-pre-wrap text-foreground">
+      <!-- Counter-scaled to a readable size; what does not fit is clipped with a fade (full text on hover and in the inspector). -->
+      <div
+        v-else
+        class="sim-note-text absolute top-0 left-0 overflow-hidden px-1.5 pt-1.5 pb-2 text-xs leading-snug break-words whitespace-pre-wrap text-foreground"
+        :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
+      >
         <span v-if="n.text">{{ n.text }}</span>
-        <span v-else class="text-muted-foreground">Not yazmak için çift tıkla</span>
+        <span v-else data-export-skip class="text-muted-foreground">Not yazmak için çift tıkla</span>
       </div>
       <div
         v-if="selection.noteId === n.id && !open(n.id)"
+        data-export-skip
         class="absolute right-0 bottom-0 size-3 cursor-nwse-resize border-2 bg-background"
         style="border-color: var(--zone); transform: translate(50%, 50%)"
         title="Boyutlandır"

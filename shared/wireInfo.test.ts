@@ -36,6 +36,8 @@ describe('wireInfo', () => {
   test('motor phase, ethernet, signal, USB', () => {
     expect(wireInfo(p, find('sm1.a', 'neo1.a').id)!.title).toBe('Motor fazı')
     expect(wireInfo(p, find('rio.ethernet', 'radio.rio').id)!.title).toBe('Ethernet')
+    // The cable's jacket colour is fixed, whatever the stored wire colour says.
+    expect(wireInfo(p, find('rio.ethernet', 'radio.rio').id)).toMatchObject({ colorId: 'ethernet', colorName: 'Turkuaz' })
     expect(wireInfo(p, find('rio.rsl_s', 'rsl.lb').id)!.title).toBe('Sinyal')
     const usb: Project = { ...p, wires: [{ id: 'u', from: ['rio', 'usb'], to: ['rio', 'usb'], awg: 22, color: 'white', waypoints: [] }] }
     expect(wireInfo(usb, 'u')!.title).toBe('USB')

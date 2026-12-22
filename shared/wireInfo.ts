@@ -13,6 +13,8 @@ export interface WireInfo {
   awg: number
   colorId: string
   colorName: string
+  /** True for a cable whose jacket colour is fixed (Ethernet): the stored colour is not shown. */
+  fixedColor?: boolean
   /** Protecting channel of a power wire, e.g. "CH00 · 40 A şalter"; absent when unknown. */
   fuse?: string
   /** One line for tooltips. */
@@ -57,9 +59,12 @@ export function wireInfo(p: Project, wireId: string, withFuse = true): WireInfo 
     const f = traceFeeds(p, buildNets(p)).find(x => x.wireIds.includes(w.id))
     if (f) fuse = `${f.slot.id.toUpperCase()} · ${f.amps === undefined ? 'sigortasız' : `${f.amps} A ${f.slot.type === 'ato' ? 'şalter' : 'sigorta'}`}`
   }
-  const colorName = WIRE_COLORS.find(c => c.id === w.color)?.name ?? w.color
+  // Ethernet cables are drawn in their own jacket colour (see WireEdge), so the stored wire colour does not apply.
+  const fixedColor = a.port.kind === 'ethernet' && b.port.kind === 'ethernet'
+  const colorId = fixedColor ? 'ethernet' : w.color
+  const colorName = fixedColor ? 'Turkuaz' : WIRE_COLORS.find(c => c.id === w.color)?.name ?? w.color
   return {
-    title, from: a.text, to: b.text, awg: w.awg, colorId: w.color, colorName, fuse,
+    title, from: a.text, to: b.text, awg: w.awg, colorId, colorName, fixedColor, fuse,
     summary: `${title}: ${a.text} → ${b.text} · ${w.awg} AWG ${colorName.toLowerCase()}`,
   }
 }

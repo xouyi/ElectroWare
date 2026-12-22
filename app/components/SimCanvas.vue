@@ -419,10 +419,11 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
         <NoteLayer :zone-drag="zoneDrag" />
         <div
           v-if="rubber"
+          data-export-skip
           class="pointer-events-none absolute border-2 border-dashed"
           :style="{ left: `${rubber.x * CELL}px`, top: `${rubber.y * CELL}px`, width: `${rubber.w * CELL}px`, height: `${rubber.h * CELL}px`, zIndex: 3000, borderColor: armed?.kind === 'zone' ? `var(--color-zone-${armed.color})` : 'var(--elf-primary)', background: 'color-mix(in srgb, var(--elf-primary) 10%, transparent)' }"
         />
-        <svg v-if="drawing" class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
+        <svg v-if="drawing" data-export-skip class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
           <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
           <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2.5" stroke-dasharray="6 3" stroke-linejoin="round" />
           <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
@@ -430,6 +431,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
         </svg>
         <div
           v-if="tagInfo && wireTag"
+          data-export-skip
           class="pointer-events-none absolute w-max max-w-72 border border-border bg-card p-1.5 text-xs text-foreground"
           :style="{ left: `${wireTag.x + 12 / viewport.zoom}px`, top: `${wireTag.y + 12 / viewport.zoom}px`, transform: `scale(${1 / viewport.zoom})`, transformOrigin: '0 0', zIndex: 3000 }"
         >

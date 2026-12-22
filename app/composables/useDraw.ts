@@ -7,8 +7,8 @@ export const ZONE_PRESETS: { name: string; color: ZoneColor }[] = [
   { name: 'Intake', color: 'green' },
   { name: 'Elevator', color: 'amber' },
   { name: 'Climber', color: 'violet' },
-  { name: 'Kontrol', color: 'slate' },
-  { name: 'Güç', color: 'amber' },
+  { name: 'Kontrol', color: 'cyan' },
+  { name: 'Güç', color: 'orange' },
   { name: 'Boş alan', color: 'slate' },
 ]
 

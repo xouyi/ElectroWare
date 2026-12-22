@@ -27,7 +27,7 @@ async function shrinkImage(url: string): Promise<Blob | undefined> {
 export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
   // The pane carries the pan/zoom transform; the minimap and controls live outside it.
   const el = document.querySelector<HTMLElement>('.vue-flow__transformationpane')
-  const parts = [...document.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-note')]
+  const parts = [...document.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-zone-head > div, .sim-note')]
   if (!el || !parts.length) throw new Error('Dışa aktarılacak devre yok.')
   // Bounds come from the rendered DOM (nodes and wire paths, rotation included), converted from screen to flow pixels.
   const pane = el.getBoundingClientRect()
@@ -47,20 +47,24 @@ export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
         return images.get(url)
       },
     },
+    // Editing chrome (handles, selection frames, tags, placeholders, hit areas) carries data-export-skip.
+    filter: (n: Node) => !(n instanceof Element && n.hasAttribute('data-export-skip')),
     backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--elf-background').trim(),
     width,
     height,
     style: { width: `${width}px`, height: `${height}px`, transform: `translate(${PAD - left}px, ${PAD - top}px) scale(1)` },
   }
   // Zone titles counter-scale with the zoom of the view; the export is drawn at scale 1, so they must not.
-  const layers = [...document.querySelectorAll<HTMLElement>('.sim-zone-layer')]
+  const layers = [...document.querySelectorAll<HTMLElement>('.sim-k')]
   const kept = layers.map(l => l.style.getPropertyValue('--k'))
   layers.forEach(l => l.style.setProperty('--k', '1'))
+  el.style.setProperty('--nk', '1')
   try {
     return await (format === 'png' ? toPng(el, { ...opts, pixelRatio: 2 }) : toSvg(el, opts))
   }
   finally {
     layers.forEach((l, i) => l.style.setProperty('--k', kept[i]!))
+    el.style.removeProperty('--nk')
   }
 }
 

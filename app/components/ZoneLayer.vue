@@ -82,8 +82,8 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
 </script>
 
 <template>
-  <!-- Behind parts and wires; only the border strips, the name tab and the handles take the pointer. -->
-  <div class="sim-zone-layer pointer-events-none absolute top-0 left-0" style="z-index: -1" :style="{ '--k': k }">
+  <!-- Behind parts and wires: the fill and the border strips. Only the strips and the handles take the pointer. -->
+  <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: -1" :style="{ '--k': k }">
     <div
       v-for="z in shown"
       :key="z.id"
@@ -96,9 +96,14 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
         '--zone': `var(--color-zone-${z.color ?? 'slate'})`,
         borderColor: 'var(--zone)',
         background: 'color-mix(in srgb, var(--zone) 7%, transparent)',
-        outline: selection.zoneId === z.id ? '2px solid var(--zone)' : undefined,
       }"
     >
+      <div
+        v-if="selection.zoneId === z.id"
+        data-export-skip
+        class="pointer-events-none absolute -inset-[3px] border-2"
+        style="border-color: var(--zone)"
+      />
       <div
         v-for="side in ['top-0 left-0 w-full -translate-y-1/2', 'bottom-0 left-0 w-full translate-y-1/2', 'top-0 left-0 h-full -translate-x-1/2', 'top-0 right-0 h-full translate-x-1/2']"
         :key="side"
@@ -107,43 +112,62 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
         :style="side.includes('w-full') ? { height: 'calc(6px * var(--k))' } : { width: 'calc(6px * var(--k))' }"
         @pointerdown.stop="startMove(z, $event)"
       />
-      <div
-        class="nodrag nopan pointer-events-auto absolute bottom-full -left-px flex h-5 max-w-none cursor-move items-center px-1.5 text-xs leading-none font-semibold whitespace-nowrap text-[#050505]"
-        style="background: var(--zone); transform-origin: left bottom; transform: scale(var(--k))"
-        :title="`${z.name} — sürükle: taşı, çift tıkla: yeniden adlandır`"
-        @pointerdown.stop="!nameOpen(z.id) && startMove(z, $event)"
-        @dblclick.stop="editing = { kind: 'zone', id: z.id }"
-      >
-        <input
-          v-if="nameOpen(z.id)"
-          ref="editor"
-          :value="z.name"
-          maxlength="40"
-          aria-label="Alan adı"
-          class="w-36 bg-background px-0.5 text-foreground outline-none"
-          @keydown.enter="finishRename(z, $event, true)"
-          @keydown.esc="finishRename(z, $event, false)"
-          @blur="finishRename(z, $event, true)"
-          @pointerdown.stop
-          @keydown.stop
-        >
-        <template v-else>{{ z.name }}</template>
-      </div>
-      <p
-        v-if="z.description"
-        class="pointer-events-none absolute top-0.5 left-1 line-clamp-2 text-[11px] leading-snug text-foreground/80"
-        :style="{ transformOrigin: 'left top', transform: 'scale(var(--k))', width: 'calc((100% - 8px) / var(--k))' }"
-      >{{ z.description }}</p>
       <template v-if="selection.zoneId === z.id">
         <div
           v-for="c in HANDLES"
           :key="c.k"
+          data-export-skip
           class="nodrag nopan pointer-events-auto absolute size-2.5 border-2 bg-background"
           :class="c.cursor"
           :style="{ borderColor: 'var(--zone)', left: at(c.sx), top: at(c.sy), transform: 'translate(-50%, -50%) scale(var(--k))' }"
           @pointerdown.stop="startResize(z, c, $event)"
         />
       </template>
+    </div>
+  </div>
+  <!-- Name tab and description above wires and parts, so neither is covered; only the tab takes the pointer. -->
+  <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: 2500" :style="{ '--k': k }">
+    <div
+      v-for="z in shown"
+      :key="z.id"
+      class="sim-zone-head absolute"
+      :style="{ left: `${z.x * CELL}px`, top: `${z.y * CELL}px`, '--zone': `var(--color-zone-${z.color ?? 'slate'})` }"
+    >
+      <!-- Tab and description share one row above the zone's top edge, as wide as the zone. -->
+      <div
+        class="absolute bottom-full left-0 flex h-5 items-stretch"
+        :style="{ width: `calc(${z.w * CELL}px / var(--k))`, transformOrigin: 'left bottom', transform: 'scale(var(--k))' }"
+      >
+        <div
+          class="nodrag nopan pointer-events-auto -ml-px flex max-w-[60%] shrink-0 cursor-move items-center px-1.5 text-xs leading-none font-semibold whitespace-nowrap text-[#050505]"
+          style="background: var(--zone)"
+          :title="`${z.name}${z.description ? ` — ${z.description}` : ''} · sürükle: taşı, çift tıkla: yeniden adlandır`"
+          @pointerdown.stop="!nameOpen(z.id) && startMove(z, $event)"
+          @dblclick.stop="editing = { kind: 'zone', id: z.id }"
+        >
+          <input
+            v-if="nameOpen(z.id)"
+            ref="editor"
+            :value="z.name"
+            maxlength="40"
+            aria-label="Alan adı"
+            class="w-36 bg-background px-0.5 text-foreground outline-none"
+            @keydown.enter="finishRename(z, $event, true)"
+            @keydown.esc="finishRename(z, $event, false)"
+            @blur="finishRename(z, $event, true)"
+            @pointerdown.stop
+            @keydown.stop
+          >
+          <span v-else class="truncate">{{ z.name }}</span>
+        </div>
+        <p
+          v-if="z.description"
+          class="pointer-events-none flex min-w-0 flex-1 items-center border border-l-0 px-1.5 text-[11px] leading-none text-foreground/90"
+          style="border-color: var(--zone); background: color-mix(in srgb, var(--zone) 14%, var(--elf-card))"
+        >
+          <span class="truncate">{{ z.description }}</span>
+        </p>
+      </div>
     </div>
   </div>
 </template>

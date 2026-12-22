@@ -208,6 +208,7 @@ describe('zones', () => {
     expect(bad({ x: Infinity })).toThrow()
     expect(bad({ name: 'x'.repeat(41) })).toThrow()
     expect(bad({ color: 'pink' })).toThrow()
+    for (const color of ['orange', 'cyan']) expect(parseProject(JSON.parse(JSON.stringify({ ...p, zones: [{ ...p.zones![0], color }] }))).zones![0]!.color).toBe(color)
     expect(() => parseProject({ ...JSON.parse(JSON.stringify(p)), zones: Array.from({ length: 51 }, (_, i) => ({ ...p.zones![0], id: `z${i}` })) })).toThrow()
   })
 })

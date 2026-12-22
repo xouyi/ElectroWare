@@ -13,7 +13,7 @@ const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.valu
   const n = project.value.nodes.find(x => x.id === id)!
   return { id, text: n.label ?? catalog[n.device]?.shortName ?? catalog[n.device]?.name ?? n.device }
 }))
-const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor' }
+const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor', orange: 'Turuncu', cyan: 'Turkuaz' }
 
 const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
@@ -122,7 +122,8 @@ const onSlot = (slotId: string, v: unknown) => {
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>
-      <ElfField label="Renk">
+      <p v-if="info?.fixedColor" class="text-xs text-muted-foreground">Ethernet kablosunun rengi sabittir (turkuaz).</p>
+      <ElfField v-else label="Renk">
         <ElfSelect :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
           <ElfFieldControl>
             <ElfSelectTrigger class="w-full" aria-label="Renk"><ElfSelectValue /></ElfSelectTrigger>

@@ -94,8 +94,8 @@ export function subsystemRobot(): Project {
     wire(['sh_bot', `can_${s}_2`], ['in_sm', `can_${s}_1`])
     wire(['in_sm', `can_${s}_2`], ['pdh', `can_${s}_1`])
   }
-  p = addZone(p, { name: 'Kontrol', description: 'roboRIO, radyo ve RSL', x: 1, y: 2, w: 36, h: 40, color: 'slate' })
-  p = addZone(p, { name: 'Güç', description: 'Akü ve 120 A ana şalter', x: 1, y: 46, w: 42, h: 18, color: 'amber' })
+  p = addZone(p, { name: 'Kontrol', description: 'roboRIO, radyo ve RSL', x: 1, y: 2, w: 36, h: 40, color: 'cyan' })
+  p = addZone(p, { name: 'Güç', description: 'Akü ve 120 A ana şalter', x: 1, y: 46, w: 42, h: 18, color: 'orange' })
   p = addZone(p, { name: 'Shooter', description: 'İki Kraken X60, ters yönde döner', x: 76, y: 2, w: 58, h: 24, color: 'red' })
   p = addZone(p, { name: 'Intake', description: 'SPARK MAX + NEO', x: 76, y: 30, w: 58, h: 24, color: 'green' })
   p = addNote(p, { text: 'Shooter motorları 40 A şalter ve 12 AWG kabloyla beslenir. CAN ID: 10 ve 11.', x: 114, y: 6, w: 18, h: 12, color: 'red' })
@@ -266,7 +266,7 @@ export function swerveRobot(): Project {
     zones: [
       { id: 'z1', name: 'Sol sürüş', x: 1, y: 8.5, w: 33, h: 57, color: 'blue' },
       { id: 'z2', name: 'Sağ sürüş', x: 99, y: 8.5, w: 33, h: 57, color: 'blue' },
-      { id: 'z3', name: 'Kontrol', x: 18, y: 54.5, w: 48, h: 42, color: 'amber' },
+      { id: 'z3', name: 'Kontrol', x: 18, y: 54.5, w: 48, h: 42, color: 'cyan' },
     ],
   }
   return p

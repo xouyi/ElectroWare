@@ -51,7 +51,7 @@ export interface Note {
 }
 
 /** Zone colour ids (the --color-zone-* tokens in main.css). */
-export const ZONE_COLORS = ['slate', 'blue', 'green', 'amber', 'red', 'violet'] as const
+export const ZONE_COLORS = ['slate', 'blue', 'green', 'amber', 'red', 'violet', 'orange', 'cyan'] as const
 export type ZoneColor = (typeof ZONE_COLORS)[number]
 const ZONE_MAX = 50
 const ZONE_NAME_MAX = 40

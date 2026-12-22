@@ -12,7 +12,9 @@ import type { PortRef } from '../../shared/project'
 export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean; highlighted: boolean }
 
 const props = defineProps<NodeProps<DeviceData>>()
-const { connectionStartHandle, updateNodeInternals, findNode } = useVueFlow()
+const { connectionStartHandle, updateNodeInternals, findNode, viewport } = useVueFlow()
+// A body without an image keeps its name readable when the view is zoomed out (font size multiplier, 1 = none); an export sets --nk to 1.
+const nameK = computed(() => Math.round(Math.min(4, Math.max(1, 1.1 / viewport.value.zoom)) * 10) / 10)
 // Wire being drawn by clicks (SimCanvas): its start pin and the pin a click would take.
 const draw = inject<Ref<{ from: PortRef; target?: PortRef } | null>>('sim-draw', ref(null))
 // The pin a click would start a wire from (nearest within reach of the pointer).
@@ -110,14 +112,20 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 <template>
   <div
     class="group relative"
-    :class="[
-      data.focused ? 'outline-2 outline-offset-2 outline-destructive' : data.flagged ? 'outline-1 outline-offset-2 outline-destructive' : data.highlighted ? 'outline-2 outline-offset-2 outline-primary' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
-    ]"
     :style="{ width: `${boxW}px`, height: `${boxH}px` }"
     :aria-label="def.name"
   >
+    <!-- Focus, finding, guide and selection frames are editing chrome: they stay out of exports. -->
+    <div
+      v-if="data.focused || data.flagged || data.highlighted || selected"
+      data-export-skip
+      class="pointer-events-none absolute"
+      :class="data.focused || data.highlighted ? '-inset-1 border-2' : '-inset-[3px] border'"
+      :style="{ borderColor: data.focused || data.flagged ? 'var(--elf-destructive)' : 'var(--elf-primary)' }"
+    />
     <!-- Name tag above the top-left corner, clear of top-edge pins (up to 7px out) and the selection outline. -->
     <span
+      data-export-skip
       class="pointer-events-none absolute bottom-[calc(100%+9px)] left-0 z-10 border border-border bg-card px-1 py-px font-sans text-[10px] leading-tight whitespace-nowrap text-foreground"
       :class="selected ? 'block' : 'hidden group-hover:block'"
     ><template v-if="data.node.label"><span class="font-semibold">{{ data.node.label }}</span> · </template>{{ def.shortName ?? def.name }}</span>
@@ -139,8 +147,9 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
     <!-- A body with fuse slots keeps its middle for the channel captions, so its name sits low, clear of the bottom-edge pins. -->
     <div
       v-else
-      class="absolute inset-0 flex justify-center overflow-hidden border border-border bg-card p-1 text-center text-[10px] leading-tight text-muted-foreground"
+      class="absolute inset-0 flex justify-center overflow-hidden border border-border bg-card p-1 text-center leading-tight break-words text-muted-foreground"
       :class="def.slots?.length ? 'items-end pb-4' : 'items-center'"
+      :style="{ fontSize: `calc(10px * var(--nk, ${nameK}))` }"
     >
       {{ def.shortName ?? def.name }}
     </div>
