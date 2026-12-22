@@ -36,6 +36,9 @@ const channel = (g: string) => g.startsWith('out_')
   : `${Number(g.slice(2))}. kanal`
 const isEncoder = (p: Project, id: string) => defOf(p, id)?.id === 'through_bore_encoder'
 const portName = (p: Project, r: PortRef) => `${nameOf(p, r[0])} ${defOf(p, r[0])?.ports.find(x => x.id === r[1])?.label ?? ''}`.trim()
+/** A roboRIO DIO header 5V pin: a 5V rail for low-current sensors (NI roboRIO user manual, table 1). */
+const isDio5v = (p: Project, r: PortRef) => defOf(p, r[0])?.role === 'controller' && /^dio\d+_5v$/.test(r[1])
+const onDio5v = ({ project: p, nets }: Ctx, id: string, port: string) => nets.ports(nets.of([id, port])).some(r => isDio5v(p, r))
 const colorName = (c: string) => WIRE_COLORS.find(x => x.id === c)?.name.toLocaleLowerCase('tr') ?? c
 
 const battery: Rule = ({ project: p }) => {
@@ -67,7 +70,8 @@ const mainPath: Rule = ({ project: p }) => {
 }
 
 /** R610 for general loads, R615 for the roboRIO, R616/R617 for the radio. */
-const supply: Rule = ({ project: p, nets, feeds }) => {
+const supply: Rule = (ctx) => {
+  const { project: p, nets, feeds } = ctx
   const out: Finding[] = []
   const mainNets = new Set([
     ...byRole(p, 'battery').map(n => nets.of([n.id, 'pos'])),
@@ -84,10 +88,10 @@ const supply: Rule = ({ project: p, nets, feeds }) => {
       out.push(err('R610', `${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, [n.id]))
       continue
     }
-    // The encoder takes 5V and ground from the roboRIO DIO header (see `encoder`). The CANivore is USB-powered and V+/V-
+    // The encoder's supply is checked by `encoder`; anything on a DIO 5V pin by `dioSupply`. The CANivore is USB-powered and V+/V-
     // are optional redundancy (CTRE CANivore User's Guide; v6 docs "V+/V- or USB power"): USB on the roboRIO = powered.
     const vWired = p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id]))
-    if (isEncoder(p, n.id) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
+    if (isEncoder(p, n.id) || onDio5v(ctx, n.id, pos.id) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
     if (!mine.length) {
       // A load on a VRM / MPM output is unfed because that VRM / MPM is not itself on a PD channel (e.g. VRM on an MPM).
@@ -201,13 +205,19 @@ const signalLight: Rule = ({ project: p, nets }) => {
   const out: Finding[] = []
   if (rsls.length > 2) out.push(err('R709', `Robotta ${rsls.length} RSL var; en çok iki olabilir.`, rsls.map(n => n.id)))
   const joined = (a: PortRef, b: PortRef) => nets.of(a) === nets.of(b)
+  const rioIds = rios.map(r => r.id)
   for (const l of rsls) {
     const name = nameOf(p, l.id)
-    // WPILib wiring: roboRIO RSL S to Lb, GND to N.
-    if (!rios.some(r => joined([r.id, 'rsl_s'], [l.id, 'lb']) && joined([r.id, 'rsl_gnd'], [l.id, 'n']))) {
-      out.push(err('R709', `${name} roboRIO RSL portuna bağlı olmalı (S → Lb, GND → N).`, [l.id, ...rios.map(r => r.id)]))
+    const e = (message: string) => out.push(err('R709', `${name}: ${message}`, [l.id, ...rioIds]))
+    // WPILib: roboRIO S to Lb, GND to N, La and Lb jumpered; with the jumper S on La is the same terminal.
+    if (!rios.some(r => joined([r.id, 'rsl_s'], [l.id, 'lb']) || joined([r.id, 'rsl_s'], [l.id, 'la']))) {
+      e('roboRIO RSL portunun S ucunu RSL\'nin Lb ucuna bağla.')
     }
-    if (!joined([l.id, 'la'], [l.id, 'lb'])) out.push(err('R709', `${name} sabit yanması için La ile Lb arasında köprü olmalı.`, [l.id]))
+    if (!rios.some(r => joined([r.id, 'rsl_gnd'], [l.id, 'n']))) e('roboRIO RSL portunun GND ucunu RSL\'nin N (orta) ucuna bağla.')
+    if (!joined([l.id, 'la'], [l.id, 'lb'])) e('La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.')
+    const others = [...new Set(['la', 'n', 'lb'].flatMap(x => nets.ports(nets.of([l.id, x])))
+      .filter(r => r[0] !== l.id && !(rioIds.includes(r[0]) && /^rsl_/.test(r[1]))).map(r => r[0]))]
+    if (others.length) e(`yalnız roboRIO'nun RSL portundan (S ve GND) beslenir; ${others.map(id => nameOf(p, id)).join(', ')} bağlantısını kaldır.`)
   }
   return out
 }
@@ -266,16 +276,40 @@ const capacity: Rule = ({ project: p }) => p.nodes.flatMap((n) => {
   })
 })
 
-/** The Through Bore Encoder is powered from the roboRIO DIO header, so a signal lead on a DIO port is the whole hookup. */
+/**
+ * The Through Bore Encoder needs a signal lead and a 5V supply: +V and GND on a roboRIO DIO header's 5V and GND pins
+ * (any channel) or on a VRM 5V output. A +V on another source is the `voltage` rule's finding.
+ */
 const encoder: Rule = ({ project: p, nets }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
-  const dio = catalog[n.device]!.ports.filter(x => x.kind === 'signal').some(x => nets.ports(nets.of([n.id, x.id]))
-    .some(r => defOf(p, r[0])?.role === 'controller' && /^dio\d+$/.test(r[1])))
-  return dio ? [] : [warn('iyi-uygulama', `${nameOf(p, n.id)} sinyal ucu roboRIO DIO portuna bağlı değil; güç ve toprak da DIO başlığından gelir.`, [n.id])]
+  const name = nameOf(p, n.id)
+  const def = catalog[n.device]!
+  const wired = (port: string) => p.wires.some(w => same(w.from, [n.id, port]) || same(w.to, [n.id, port]))
+  if (!def.ports.some(x => x.kind === 'signal' && wired(x.id))) {
+    return [warn('iyi-uygulama', `${name} sinyal ucu bağlı değil; ABS ya da ENC A ucunu roboRIO'nun bir DIO S pinine bağla.`, [n.id])]
+  }
+  const pos = nets.ports(nets.of([n.id, 'pos'])).filter(r => r[0] !== n.id)
+  const neg = nets.ports(nets.of([n.id, 'neg'])).filter(r => r[0] !== n.id)
+  const supplied = pos.some(r => sourceVolts(p, r) !== undefined)
+    && neg.some(r => defOf(p, r[0])?.ports.find(x => x.id === r[1])?.kind === 'power_neg')
+  if (supplied || pos.some(r => sourceVolts(p, r) !== 5 && sourceVolts(p, r) !== undefined)) return []
+  return [err('iyi-uygulama', `${name} sinyali bağlı ama beslemesi yok: +V ucunu roboRIO DIO başlığındaki 5V pinine, GND ucunu aynı başlığın GND pinine bağla.`, [n.id])]
+})
+
+/** A DIO 5V pin feeds only low-current 5V sensors; a device that cannot run on 5V is the `voltage` rule's finding. */
+const dioSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  const pos = def?.ports.find(x => x.kind === 'power_pos')
+  if (!def || !pos || NOT_LOADS.has(def.role) || def.role === 'controller' || !onDio5v(ctx, n.id, pos.id)) return []
+  const [min, max] = def.supply ?? [12, 12]
+  return min <= 5 && max > 5
+    ? [err('iyi-uygulama', `${nameOf(ctx.project, n.id)} roboRIO DIO 5V pininden beslenemez; bu pin yalnız enkoder gibi düşük akımlı 5V sensörler içindir. PD'nin sigortalı bir kanalından besle.`, [n.id])]
+    : []
 })
 
 /** Voltage a source terminal puts on its net: VRM outputs per group, every other supply terminal the 12V system. */
 const sourceVolts = (p: Project, r: PortRef): number | undefined => {
   const role = defOf(p, r[0])?.role
+  if (role === 'controller') return isDio5v(p, r) ? 5 : undefined
   if (role === 'regulator') return /^out_5v_\w+_pos$/.test(r[1]) ? 5 : /^out_12v_\w+_pos$/.test(r[1]) ? 12 : undefined
   if (role === 'pd' || role === 'sub_pd') return /^(ch\d+|main)_pos$/.test(r[1]) ? 12 : undefined
   return role === 'battery' && r[1] === 'pos' ? 12 : role === 'main_breaker' ? 12 : undefined
@@ -309,7 +343,31 @@ const controlSystem: Rule = ({ project: p }) => [
   ...(byRole(p, 'radio').length ? [] : [err('R702', 'Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.')]),
 ]
 
+/**
+ * R703: the roboRIO Ethernet goes straight to the radio RIO port. Every other Ethernet device must reach a radio port
+ * over Ethernet wires, directly or through a switch (whose ports are one net).
+ */
+const ethernet: Rule = ({ project: p, nets }) => {
+  const radios = byRole(p, 'radio')
+  if (!radios.length) return []
+  return p.nodes.flatMap((n) => {
+    const def = catalog[n.device]
+    const eth = def?.ports.filter(x => x.kind === 'ethernet') ?? []
+    if (!def || !eth.length || def.role === 'radio') return []
+    const name = nameOf(p, n.id)
+    if (def.role === 'controller') {
+      return radios.some(r => eth.some(x => wireBetween(p, [n.id, x.id], [r.id, 'rio'])))
+        ? []
+        : [err('R703', `${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla bağlı olmalı.`, [n.id, ...radios.map(r => r.id)])]
+    }
+    const reaches = eth.some(x => nets.ports(nets.of([n.id, x.id])).some(r => defOf(p, r[0])?.role === 'radio'))
+    return reaches
+      ? []
+      : [err('iyi-uygulama', `${name} radyoya Ethernet ile bağlı değil: Ethernet kablosunu radyonun AUX1 ya da AUX2 portuna (ya da radyoya bağlı bir switch'e) tak.`, [n.id])]
+  })
+}
+
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, encoder, voltage, mpmTotal, controlSystem,
+  wireColor, reversed, signalLight, motorPairs, encoder, dioSupply, voltage, mpmTotal, controlSystem, ethernet,
 ]

@@ -19,9 +19,15 @@ export const rsl: DeviceDef = {
   image: '/devices/rsl.png',
   role: 'rsl',
   ports: [
-    { id: 'la', label: 'La', kind: 'signal', x: 2.6, y: 5.75 },
+    // La and Lb each take the jumper plus, on one of them, the roboRIO S lead (WPILib uses Lb, others La).
+    { id: 'la', label: 'La', kind: 'signal', x: 2.6, y: 5.75, maxWires: 2 },
     { id: 'n', label: 'N', kind: 'signal', x: 3.0, y: 5.75 },
-    // Lb takes the roboRIO S lead and the La jumper (WPILib wiring diagram).
     { id: 'lb', label: 'Lb', kind: 'signal', x: 3.4, y: 5.75, maxWires: 2 },
+  ],
+  // Terminal names, always shown (staggered: the pins are 0.4 cell apart) so the hookup reads without hovering.
+  labels: [
+    { text: 'La', x: 2.45, y: 5.3 },
+    { text: 'N', x: 3.0, y: 4.95 },
+    { text: 'Lb', x: 3.55, y: 5.3 },
   ],
 }
