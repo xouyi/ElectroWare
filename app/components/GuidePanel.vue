@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { downloadUrl, slug } from '../utils/exportDiagram'
 import { guideMarkdown, stepLines, usedSources, wireLine } from '../../shared/guide'
+import { hasFocus } from '../../shared/guideFocus'
 
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
@@ -66,7 +67,7 @@ function printNow() {
           <div class="min-w-0 flex-1">
             <div v-if="current?.id === it.id" class="mb-1 flex items-center gap-2">
               <span class="bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">Şimdi</span>
-              <ElfButton variant="outline" size="sm" class="ml-auto h-6 px-2 text-xs" @click.stop="setCurrent(it.id, true)">Göster</ElfButton>
+              <ElfButton v-if="hasFocus(it)" variant="outline" size="sm" class="ml-auto h-6 px-2 text-xs" title="Tuvalde bu adımın parçasına ya da kablosuna yakınlaş" @click.stop="setCurrent(it.id, true)">Göster</ElfButton>
             </div>
             <p :class="done.has(it.id) ? 'text-muted-foreground line-through' : ''">
               <span v-for="z in it.zones" :key="z" class="mr-1 border border-border bg-muted px-1 py-px text-[10px] font-semibold text-foreground">{{ z }}</span>{{ it.text }}

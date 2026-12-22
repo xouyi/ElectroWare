@@ -237,6 +237,7 @@ export function buildGuide(p: Project): GuideStep[] {
       zones: zonesOf(w.from[0], w.to[0]),
     }
   }
+  const ofRole = (role: NonNullable<DeviceDef['role']>) => p.nodes.filter(n => roleOf(n.id) === role).map(n => n.id)
   const textItem = (stepId: string, key: string, text: string, ...ids: string[]): GuideItem => ({ id: `${stepId}:${key}`, text, zones: zonesOf(...ids), nodeIds: ids.length ? ids : undefined })
 
   // Each wire lands in exactly one step, first matching rule wins.
@@ -350,8 +351,8 @@ export function buildGuide(p: Project): GuideStep[] {
   })
   const rest = p.nodes.map(n => n.id).filter(id => !placed.has(id))
   add('mount', 'Parçaları yerleştir', [
-    textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 ayrık).'),
-    textItem('mount', 'breaker-off', 'Ana şalter KAPALI.'),
+    textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 ayrık).', ...ofRole('battery')),
+    textItem('mount', 'breaker-off', 'Ana şalter KAPALI.', ...ofRole('main_breaker')),
     ...zoneGroups,
     ...(rest.length ? [textItem('mount', 'rest', listed(zoneGroups.length ? 'Diğer parçaları şasiye sabitle: ' : 'Parçaları şasiye sabitle: ', rest), ...rest)] : []),
   ], 'Kabloya başlamadan önce bütün parçaları yerine vidala; CAN sonlandırıcı zincirin son cihazına takılır.', p.nodes.map(n => n.id))
@@ -429,7 +430,7 @@ export function buildGuide(p: Project): GuideStep[] {
     textItem('final', 'bare', 'Terminal dışında çıplak bakır kalmasın.'),
     textItem('final', 'polarity', 'Kutupları kontrol et: kırmızı +, siyah −.'),
     textItem('final', 'validate', '"Doğrula"ya bas ve bulguları gider.'),
-    textItem('final', 'power', 'Aküyü bağla, şalteri aç, LED\'lere bak.'),
+    textItem('final', 'power', 'Aküyü bağla, şalteri aç, LED\'lere bak.', ...ofRole('battery'), ...ofRole('main_breaker')),
   ], 'Güç vermeden önce son bir tur.')
   return steps
 }

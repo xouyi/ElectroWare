@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test'
-import { mechanismRobot } from './engine/guideSchematics'
+import { describe, expect, test } from 'bun:test'
+import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
+import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { buildGuide } from './guide'
-import { calloutText, currentItem, itemFocus, nextAfterTick } from './guideFocus'
+import { calloutText, currentItem, hasFocus, itemFocus, nextAfterTick } from './guideFocus'
 
 const p = mechanismRobot()
 const g = buildGuide(p)
@@ -42,4 +43,21 @@ test('callout text names the action, colour, gauge and strip length', () => {
   expect(t).toContain(' mm soy')
   expect(calloutText(it, 'inch')).toContain(' in soy')
   expect(calloutText(g[0]!.items[0]!)).toBe(`Şimdi burayı yap: ${g[0]!.items[0]!.text}`)
+})
+
+describe('every item points at something on the canvas, or says it has nothing to show', () => {
+  const all = [['reference', referenceRobot], ['swerve', swerveRobot], ['subsystem', subsystemRobot], ['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot]] as const
+  test.each(all)('%s', (_, make) => {
+    const p = make()
+    for (const it of buildGuide(p).flatMap(s => s.items)) {
+      const f = itemFocus(it, p)
+      expect(hasFocus(it), it.id).toBe(f.nodeIds.length > 0 || f.wireIds.length > 0)
+      // Only the general final checks have no target.
+      if (!hasFocus(it)) expect(['final:tug', 'final:bare', 'final:polarity', 'final:validate']).toContain(it.id)
+    }
+    const items = buildGuide(p)[0]!.items
+    const dev = (id: string) => p.nodes.find(n => n.id === id)?.device
+    expect(items.find(i => i.id === 'mount:battery-off')!.nodeIds!.map(dev)).toEqual(['battery'])
+    expect(items.find(i => i.id === 'mount:breaker-off')!.nodeIds!.map(dev)).toEqual(['main_breaker'])
+  })
 })

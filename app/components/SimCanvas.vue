@@ -7,7 +7,7 @@ import { catalog } from '../../shared/catalog'
 import { canConnect, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
-import { calloutText, itemFocus } from '../../shared/guideFocus'
+import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
 import type { Project } from '../../shared/project'
 import { elbow } from '../../shared/wireEdit'
@@ -45,7 +45,7 @@ const highlight = computed(() => {
   const s = real ? guideSteps.value[Math.min(guideIndex.value, guideSteps.value.length - 1)] : undefined
   const f = real ? itemFocus(guideCurrent.value, project.value) : itemFocus(undefined, project.value)
   const doneWires = new Set(real ? guideSteps.value.flatMap(st => st.items).filter(i => i.wireId && guideDone.value.has(i.id)).map(i => i.wireId!) : [])
-  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: real && !!guideCurrent.value, current: f, curNodes: new Set(f.nodeIds), curWires: new Set(f.wireIds), doneWires }
+  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: real && hasFocus(guideCurrent.value), current: f, curNodes: new Set(f.nodeIds), curWires: new Set(f.wireIds), doneWires }
 })
 
 // Pan/zoom to the current item when it changes, unless the user has just panned or zoomed the view themselves
@@ -56,7 +56,8 @@ const onMove = ({ event }: { event: { sourceEvent?: unknown } | WheelEvent }) =>
 async function settled() {
   let last = ''
   for (let i = 0; i < 30; i++) {
-    await new Promise(r => requestAnimationFrame(r))
+    // A frame, or 100 ms where frames do not come (a tab in the background): the fit must not wait forever.
+    await new Promise<void>((r) => { requestAnimationFrame(() => r()); setTimeout(r, 100) })
     const r = root.value?.getBoundingClientRect()
     const k = r ? `${r.width}x${r.height}` : ''
     if (k === last) return

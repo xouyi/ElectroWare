@@ -18,6 +18,9 @@ export function nextAfterTick(step: GuideStep | undefined, done: ReadonlySet<str
   return [...items.slice(at + 1), ...items.slice(0, Math.max(at, 0))].find(open)?.id
 }
 
+/** True when the item has something on the canvas to show (a wire or parts); the general checks have not. */
+export const hasFocus = (item: GuideItem | undefined) => !!item && (!!item.wireId || !!item.nodeIds?.length)
+
 /** What lights up for an item: parts, wires and the two numbered pins (1 = start end, 2 = end). */
 export function itemFocus(item: GuideItem | undefined, project: Project): { nodeIds: string[]; wireIds: string[]; ends: { ref: PortRef; n: 1 | 2 }[] } {
   if (!item) return { nodeIds: [], wireIds: [], ends: [] }
