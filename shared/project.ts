@@ -298,7 +298,11 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean,
     const q = { ...p, wires }
     if (!pa || !pb || same(a, b) || linked(q, a, b) || portFull(q, a) || portFull(q, b)) return
     while (wires.some(w => w.id === `w${next}`)) next++
-    wires.push({ id: `w${next}`, from: a, to: b, waypoints: corners, ...defaults(pa, pb) })
+    const d = defaults(pa, pb)
+    // Clamped into the gauge range both terminals accept (a 12 AWG default does not fit a low-current PDH channel).
+    const lo = Math.max(pa.awg?.[0] ?? 0, pb.awg?.[0] ?? 0), hi = Math.min(pa.awg?.[1] ?? 99, pb.awg?.[1] ?? 99)
+    if (lo <= hi) d.awg = Math.min(hi, Math.max(lo, d.awg))
+    wires.push({ id: `w${next}`, from: a, to: b, waypoints: corners, ...d })
   }
   add(from, to, waypoints)
   // The battery-to-PDH negative path is never auto-paired: the positive lead must run through the main breaker.

@@ -279,3 +279,13 @@ describe('freeSpot', () => {
     for (const n of p.nodes) expect(Math.hypot(n.x, n.y)).toBeLessThan(60)
   })
 })
+
+test('a new wire takes a gauge both terminals accept', () => {
+  const p = { ...emptyProject(), nodes: [{ id: 'pdh', device: 'pdh', x: 0, y: 0, rotation: 0 as const }, { id: 'rio', device: 'roborio', x: 30, y: 0, rotation: 0 as const }] }
+  const w = addWire(p, ['pdh', 'ch20_pos'], ['rio', 'pos'], false).wires[0]!
+  const range = catalog.pdh!.ports.find(x => x.id === 'ch20_pos')!.awg!
+  expect(w.awg).toBeGreaterThanOrEqual(range[0])
+  expect(w.awg).toBeLessThanOrEqual(range[1])
+  // A high-current channel keeps the 12 AWG default.
+  expect(addWire(p, ['pdh', 'ch00_pos'], ['rio', 'pos'], false).wires[0]!.awg).toBe(12)
+})
