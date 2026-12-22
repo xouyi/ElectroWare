@@ -149,9 +149,9 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
     <!-- A body with fuse slots keeps its middle for the channel captions, so its name sits low, clear of the bottom-edge pins. -->
     <div
       v-else
-      class="absolute inset-0 flex justify-center overflow-hidden border border-border bg-card p-1 text-center leading-tight break-words text-muted-foreground"
+      class="absolute inset-0 flex justify-center overflow-hidden border-2 border-input bg-muted p-1 text-center font-semibold leading-tight break-words text-foreground"
       :class="def.slots?.length ? 'items-end pb-4' : 'items-center'"
-      :style="{ fontSize: `max(6px, min(calc(10px * var(--nk, ${nameK})), ${nameFit}px))` }"
+      :style="{ fontSize: `max(7px, min(calc(14px * var(--nk, ${nameK})), ${nameFit}px))` }"
     >
       {{ def.shortName ?? def.name }}
     </div>
