@@ -122,7 +122,8 @@ const onSlot = (slotId: string, v: unknown) => {
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>
-      <ElfField label="Renk">
+      <p v-if="info?.fixedColor" class="text-xs text-muted-foreground">Ethernet kablosunun rengi sabittir (turkuaz).</p>
+      <ElfField v-else label="Renk">
         <ElfSelect :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
           <ElfFieldControl>
             <ElfSelectTrigger class="w-full" aria-label="Renk"><ElfSelectValue /></ElfSelectTrigger>
