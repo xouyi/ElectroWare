@@ -12,9 +12,24 @@ Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow
   good-practice checks the manual does not state (marked `iyi-uygulama`). "Önerilen sigortaları tak" fills every wired,
   empty channel with the largest fuse or breaker the rules allow.
 - **Build guide** ("Rehber"): ordered assembly steps for the current project, one item lit on the canvas at a time,
-  with tick boxes, print and Markdown download. Strip lengths appear only where a vendor page gives them.
+  with tick boxes, print and Markdown download. "Sonraki" / "Önceki" (and the left / right arrow keys when nothing is
+  selected) walk item by item and cross into the next step only after its last item; "Adım n / m" opens a step list. Strip lengths appear only where a vendor page gives them.
 - **Canvas**: click-to-wire with corners, paired +/- and CAN H/L wires, wire reshaping, a list to pick from where wires
   overlap, subsystem zones and free notes, undo/redo, keyboard shortcuts ("Kısayollar").
+- **Right-click menu**: on a part or a selection (copy, cut, duplicate, rotate, align, "Alan içine al", delete), on a wire
+  (add corner, reset route, colour and gauge, splice, branch, delete), on a zone (rename, colour, select its parts,
+  delete), on a note (edit, colour, duplicate, delete) and on empty canvas (paste at the pointer, add zone or note,
+  select all, fit). Every action is one undo step. While a wire is being drawn right-click still cancels.
+- **Splicing**: "Ek yap" (menu or wire inspector) cuts a wire where you click and puts the smallest 3-conductor WAGO 221
+  that takes the wire's gauge and fuse current on the cut (221-413, or 221-613 above 32 A); both halves keep colour,
+  gauge and their corners, and the third port stays free for a branch. "Çifte ek yap" splices a +/- or CAN H/L pair with
+  two connectors on opposite sides. "Buradan kablo çek" splices and starts a wire from the free port. While drawing, a
+  click on a compatible wire ends the new wire on a splice (the tag says "ek yap: WAGO 221-…" first). Deleting a
+  connector that joins exactly two wires of one kind joins them back into one wire. 6 AWG leads and Ethernet cannot be
+  spliced.
+- **Abbreviations**: parts with a name the community shortens carry it (`abbr` in the catalog: PDH, MPM, VRM, RSL, RIO). It
+  is used on the canvas tag, in the guide and in wire info, shown as a chip in the palette and found by search; the CSV
+  keeps full names.
 - **Multi-select**: Shift/Ctrl+click, Shift+drag a box on empty canvas, Shift+click a zone name, Ctrl+A. A selected
   group drags as one (wires inside it keep their shape), arrow keys nudge it (Shift: 4 cells), Delete removes it.
   Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D copy, cut, paste at the pointer and duplicate parts with their wires and settings;
@@ -25,7 +40,7 @@ Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow
   and gauge with estimated length, and totals per gauge. Semicolon-separated UTF-8 with BOM for Turkish Excel. Lengths
   follow the routed paths (a 16 px grid cell is about 8 mm) plus 10 cm per wire for stripping and slack; the print
   sheet shows the totals per gauge. The build guide shows no wire lengths.
-- **Settings** ("Ayarlar"): length unit (mm or inch). Themes: ElfUI `nova` (dark, default) and `seaelf` (light).
+- **Settings** ("Ayarlar"): length unit (mm or inch). Themes: ElfUI `nova` (dark, default) and `seaelf` (light); the sun / moon button in the header switches.
 - **Examples**: "Yeni → Örnek: Swerve şasi" and "Örnek: Shooter ve intake" (`shared/engine/fixtures.ts`); more
   projects to open with "Aç" are in `examples/*.json`.
 - `patches/` holds a Bun patch for `@xouyi/elfui` (a type fix in its Nuxt module), applied on `bun install`.
@@ -50,7 +65,7 @@ Dependencies point one way: app -> engine -> catalog.
   connections, `power.ts` traces each power distribution channel to its loads, `rules/` holds the power and CAN
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
 - `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
-  `wireEdit.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
+  `routeAll.ts` with the layout metrics, `wireEdit.ts`, `splice.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
   (`guide.ts`, `guideFocus.ts`), storage migration and length units; also pure and tested with `bun test`.
 - `app/` — the Nuxt app: the canvas (`SimCanvas`, `DeviceNode`, `WireEdge`), part palette, inspector,
   findings panel, guide panel, zones and notes, export and print sheet. Project state lives in `app/composables/useProject.ts`.
