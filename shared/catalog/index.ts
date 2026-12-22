@@ -5,8 +5,10 @@ import { cancoder } from './devices/cancoder'
 import { canivore } from './devices/canivore'
 import { krakenX44 } from './devices/kraken_x44'
 import { krakenX60 } from './devices/kraken_x60'
+import { limelight4 } from './devices/limelight_4'
 import { mainBreaker } from './devices/main_breaker'
 import { mpm } from './devices/mpm'
+import { networkSwitch } from './devices/network_switch'
 import { neo } from './devices/neo'
 import { neo550 } from './devices/neo_550'
 import { neoVortex } from './devices/neo_vortex'
@@ -25,6 +27,6 @@ export type * from './types'
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
   [battery, mainBreaker, pdh, vrm, mpm, roborio, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
-    sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, wago, canTerminator]
+    sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, canTerminator]
     .map(d => [d.id, d]),
 )
