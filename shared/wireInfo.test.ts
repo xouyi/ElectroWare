@@ -10,12 +10,16 @@ describe('wireInfo', () => {
   test('power wire names kind, ends, gauge, colour and the protecting channel', () => {
     const i = wireInfo(p, find('pdh.ch00_pos', 'kr1.pos').id)!
     expect(i.title).toBe('Güç +')
-    expect(i.from).toBe('REV Power Distribution Hub 0+')
+    expect(i.from).toBe('REV PDH 0+')
     expect(i.awg).toBe(12)
     expect(i.colorName).toBe('Kırmızı')
     expect(i.fuse).toBe('CH00 · 40 A şalter')
     expect(i.summary).toContain('→')
     expect(i.summary).toContain('12 AWG')
+  })
+  test('a part with a label of its own is named by it', () => {
+    const q: Project = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, label: 'Ana PDH' } : n)) }
+    expect(wireInfo(q, find('pdh.ch00_pos', 'kr1.pos').id)!.from).toBe('Ana PDH 0+')
   })
   test('negative power wire shares the channel fuse', () => {
     const i = wireInfo(p, find('pdh.ch00_neg', 'kr1.neg').id)!

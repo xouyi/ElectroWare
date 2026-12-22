@@ -9,6 +9,7 @@ import type { DeviceDef } from '../types'
 export const mainBreaker: DeviceDef = {
   id: 'main_breaker',
   name: '120A Main Circuit Breaker',
+  shortName: 'Main breaker',
   description: '120A ana şalter: robotun bütün gücünü açıp kesen tek devre kesici.',
   hint: "Akünün + kablosunu BATT ucuna bağla; AUX ucundan çıkan 6 AWG kabloyu PDH'nin ana + girişine götür.",
   category: 'power',

@@ -26,11 +26,29 @@ const inner = (f: Pt[]) => {
   return all.length > 2 ? all.slice(1, -1) : []
 }
 
-/** Runs [k, k+1] that can be moved sideways: not the two that leave the pins. */
-export const movable = (f: Pt[], k: number) => k >= 1 && k <= f.length - 3
+/** Runs [k, k+1] that can be moved sideways: every run of a wire with at least one point between its pins. */
+export const movable = (f: Pt[], k: number) => f.length >= 3 && k >= 0 && k <= f.length - 2
+
+/** Size of the stub (px) that stays on the pin line when a run leaving a pin is moved. */
+const STUB = 8
+
+/** The chain with a coincident corner pair inserted `stub` px from the pin on run 0 (or on the last run), so that run's far part can slide. */
+function splitEnd(f: Pt[], last: boolean): Pt[] {
+  const [pin, next] = last ? [f.at(-1)!, f.at(-2)!] : [f[0]!, f[1]!]
+  const len = Math.hypot(next.x - pin.x, next.y - pin.y)
+  const d = Math.min(STUB, len / 2)
+  const s = { x: pin.x + ((next.x - pin.x) / len) * d, y: pin.y + ((next.y - pin.y) / len) * d }
+  return last ? [...f.slice(0, -1), { ...s }, { ...s }, pin] : [pin, { ...s }, { ...s }, ...f.slice(1)]
+}
 
 /** Waypoints after dragging run k to `to` (snapped by the caller): both its points take the pointer's coordinate across the run. */
 export function moveSegment(f: Pt[], k: number, to: Pt): Pt[] {
+  // A run leaving a pin keeps a short stub at the pin: a corner pair is inserted and the run behind it moves.
+  if (k === 0 || k === f.length - 2) {
+    const last = k !== 0
+    if (f[k]!.x === f[k + 1]!.x && f[k]!.y === f[k + 1]!.y) return inner(f)
+    return moveSegment(splitEnd(f, last), last ? k : 2, to)
+  }
   const horiz = f[k]!.y === f[k + 1]!.y
   const next = f.map(p => ({ ...p }))
   for (const j of [k, k + 1]) {

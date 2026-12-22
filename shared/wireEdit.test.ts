@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { chain, elbow, moveCorner, moveSegment, simplify, turns } from './wireEdit'
+import { chain, elbow, movable, moveCorner, moveSegment, simplify, turns } from './wireEdit'
 import type { Pt } from './route'
 
 const P = (x: number, y: number): Pt => ({ x, y })
@@ -62,4 +62,21 @@ test('a stub end that continues the pin line straight is not stored as a corner'
   // run [P(16,0), P(16,40)] moved sideways: the first point stays on the pin line, only real corners remain
   const f = [P(0, 0), P(16, 0), P(48, 0), P(48, 40), P(96, 40)]
   expect(moveSegment(f, 2, P(64, 0))).toEqual([P(64, 0), P(64, 40)])
+})
+
+describe('the runs that leave a pin', () => {
+  const f = [P(0, 0), P(16, 0), P(16, 40), P(80, 40), P(80, 0), P(96, 0)]
+  test('the first run moves behind a short stub that stays on the pin line', () => {
+    expect(moveSegment(f, 0, P(5, 24))).toEqual([P(8, 0), P(8, 24), P(16, 24), P(16, 40), P(80, 40), P(80, 0)])
+  })
+  test('the last run does the same at the other pin', () => {
+    expect(moveSegment(f, 4, P(90, 24))).toEqual([P(16, 0), P(16, 40), P(80, 40), P(80, 24), P(88, 24), P(88, 0)])
+  })
+  test('dropping it back on its own lane leaves the wire as it was', () => {
+    expect(moveSegment(f, 0, P(5, 0))).toEqual([P(16, 0), P(16, 40), P(80, 40), P(80, 0)])
+  })
+  test('every run is draggable once the wire has a run besides the pin ends', () => {
+    expect(f.slice(1).map((_, k) => movable(f, k))).toEqual([true, true, true, true, true])
+    expect(movable([P(0, 0), P(8, 0)], 0)).toBe(false)
+  })
 })
