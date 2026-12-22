@@ -4,7 +4,8 @@
 // https://docs.revrobotics.com/ion-control/mpm/specs (input 24-8 AWG; latching WAGO outputs 26-16 AWG; 40A total)
 // https://www.revrobotics.com/rev-11-1956/ (15A per channel, 40A device; 3.375 x 1.875 in; WAGO 2606 input, 2601 outputs)
 // https://www.revrobotics.com/rev-11-1956/ top-view product photo: same order (5 at the top, red housing above black, input + left).
-// Portrait: input on the bottom edge, outputs down the right edge, channel 5 at the top.
+// Portrait: input on the bottom edge, outputs down the right edge, channel 5 at the top. The image is an edit of the
+// top-view product photo with all markings removed.
 import type { DeviceDef, PortDef, SlotDef } from '../types'
 
 const OUT_AWG: [number, number] = [16, 26]
@@ -13,13 +14,14 @@ const IN_AWG: [number, number] = [8, 24]
 const nn = (n: number) => String(n).padStart(2, '0')
 
 const ports: PortDef[] = [
-  { id: 'pos', label: '+', kind: 'power_pos', x: 3, y: 11, awg: IN_AWG },
-  { id: 'neg', label: '-', kind: 'power_neg', x: 4, y: 11, awg: IN_AWG },
+  // Port x/y measured from public/devices/mpm.png: input pins on the lever test holes, outputs on the lever ends.
+  { id: 'pos', label: '+', kind: 'power_pos', x: 2.35, y: 9.5, awg: IN_AWG },
+  { id: 'neg', label: '-', kind: 'power_neg', x: 3.25, y: 9.5, awg: IN_AWG },
   ...Array.from({ length: 6 }, (_, i): PortDef[] => {
     const n = 5 - i, g = `ch${nn(n)}`
     return [
-      { id: `${g}_pos`, label: `${n}+`, kind: 'power_pos', x: 6, y: 1 + i, group: g, awg: OUT_AWG },
-      { id: `${g}_neg`, label: `${n}-`, kind: 'power_neg', x: 6, y: 1.5 + i, group: g, awg: OUT_AWG },
+      { id: `${g}_pos`, label: `${n}+`, kind: 'power_pos', x: 5.3, y: +(2.15 + 0.778 * i).toFixed(2), group: g, awg: OUT_AWG },
+      { id: `${g}_neg`, label: `${n}-`, kind: 'power_neg', x: 5.3, y: +(2.54 + 0.778 * i).toFixed(2), group: g, awg: OUT_AWG },
     ]
   }).flat(),
 ]
@@ -35,6 +37,7 @@ export const mpm: DeviceDef = {
   category: 'power',
   width: 6, // 47.6 mm
   height: 11, // 85.7 mm
+  image: '/devices/mpm.png',
   role: 'sub_pd',
   ports,
   slots,

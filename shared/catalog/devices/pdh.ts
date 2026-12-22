@@ -4,14 +4,13 @@
 // https://docs.revrobotics.com/ion-control/pdh/gs/wiring (wiring diagram: channel numbering, terminal colors, CAN H L H L, TERM switch)
 // https://docs.revrobotics.com/rev-hardware-client/ion/power-distribution-hub (low current channels are 20-23)
 // https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html (non-switchable fused channels 20-22, "TERM" switch)
+// https://www.revrobotics.com/rev-11-1850/ (top-view product photo; the image is an edit of it with all markings removed)
 // Layout follows the REV drawing in portrait: channels 9..0 down the right edge, 10..19 down the left edge,
-// 20..23 below them on the left, CAN and battery input on the bottom edge.
+// 20..23 below them on the left, CAN, TERM switch and battery input along the bottom.
 import type { DeviceDef, PortDef, SlotDef } from '../types'
 
 const HIGH_AWG: [number, number] = [8, 24]
 const LOW_AWG: [number, number] = [14, 26]
-const PITCH = 0.9
-
 const nn = (n: number) => String(n).padStart(2, '0')
 
 function channel(n: number, x: number, yFirst: number, posFirst: boolean, pitch: number, awg: [number, number]): PortDef[] {
@@ -21,19 +20,28 @@ function channel(n: number, x: number, yFirst: number, posFirst: boolean, pitch:
   return [pos, neg]
 }
 
+// Port x/y measured from public/devices/pdh.png; each pin sits on its WAGO lever (on the lever's test hole for the
+// high-current channels). The levers come in two blocks of five channels per side; `block` takes five channels from
+// `first`, counting up on the left edge and down on the right.
+const block = (first: number, y0: number, pitch: number, x: number, posFirst: boolean): PortDef[] =>
+  Array.from({ length: 5 }, (_, i) => channel(first + (posFirst ? -i : i), x, y0 + 2 * i * pitch, posFirst, pitch, HIGH_AWG)).flat()
+
 const ports: PortDef[] = [
   // Right edge, channel 9 at the top, red terminal above black.
-  ...Array.from({ length: 10 }, (_, i) => channel(9 - i, 14, 2 + 2 * i * PITCH, true, PITCH, HIGH_AWG)).flat(),
+  ...block(9, 2.81, 0.853, 12.55, true),
+  ...block(4, 11.71, 0.85, 12.55, true),
   // Left edge, channel 10 at the top, black terminal above red.
-  ...Array.from({ length: 10 }, (_, i) => channel(10 + i, 0, 2 + 2 * i * PITCH, false, PITCH, HIGH_AWG)).flat(),
+  ...block(10, 2.93, 0.846, 1.5, false),
+  ...block(15, 11.79, 0.842, 1.5, false),
   // Low-current block, channel 20 at the top, black above red; 23 is the switched channel.
-  ...Array.from({ length: 4 }, (_, i) => channel(20 + i, 0, 21 + i, false, 0.5, LOW_AWG)).flat(),
-  { id: 'can_h_1', label: 'H', kind: 'can_h', x: 3, y: 28, awg: LOW_AWG },
-  { id: 'can_l_1', label: 'L', kind: 'can_l', x: 3.75, y: 28, awg: LOW_AWG },
-  { id: 'can_h_2', label: 'H', kind: 'can_h', x: 4.5, y: 28, awg: LOW_AWG },
-  { id: 'can_l_2', label: 'L', kind: 'can_l', x: 5.25, y: 28, awg: LOW_AWG },
-  { id: 'main_pos', label: '+', kind: 'power_pos', x: 9.5, y: 28, awg: [4, 18] },
-  { id: 'main_neg', label: '-', kind: 'power_neg', x: 11.5, y: 28, awg: [4, 18] },
+  ...Array.from({ length: 4 }, (_, i) => channel(20 + i, 1.2, 20.14 + 0.75 * i, false, 0.4, LOW_AWG)).flat(),
+  // CAN push-in terminals H L H L, wires leaving downward.
+  { id: 'can_h_1', label: 'H', kind: 'can_h', x: 3.93, y: 25.5, awg: LOW_AWG },
+  { id: 'can_l_1', label: 'L', kind: 'can_l', x: 4.31, y: 25.5, awg: LOW_AWG },
+  { id: 'can_h_2', label: 'H', kind: 'can_h', x: 4.71, y: 25.5, awg: LOW_AWG },
+  { id: 'can_l_2', label: 'L', kind: 'can_l', x: 5.1, y: 25.5, awg: LOW_AWG },
+  { id: 'main_pos', label: '+', kind: 'power_pos', x: 9.21, y: 25.54, awg: [4, 18] },
+  { id: 'main_neg', label: '-', kind: 'power_neg', x: 10.89, y: 25.54, awg: [4, 18] },
 ]
 
 const slots: SlotDef[] = Array.from({ length: 24 }, (_, n) => ({
@@ -51,10 +59,16 @@ export const pdh: DeviceDef = {
   category: 'power',
   width: 14, // 111.1 mm
   height: 28, // 227.1 mm
+  image: '/devices/pdh.png',
   role: 'pd',
   canTermination: 'switch',
   ports,
   slots,
+  labels: [
+    { text: 'CAN', x: 4.5, y: 23.75 },
+    { text: 'TERM', x: 5.95, y: 23.75 },
+    { text: 'BATTERY', x: 10.05, y: 23.25 },
+  ],
   internal: [
     ['main_neg', ...slots.map(s => `${s.group}_neg`)],
     ['can_h_1', 'can_h_2'],
