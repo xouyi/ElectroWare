@@ -12,6 +12,8 @@ const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   breaker: [[5, 22], [20, 18], [30, 14], [40, 12]],
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
+/** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
+export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
 // R624: positive red/yellow/white/brown (or black-with-stripe), negative black/blue.
 const POS_COLORS = new Set(['red', 'yellow', 'white', 'brown'])
 const NEG_COLORS = new Set(['black', 'blue'])
@@ -156,10 +158,9 @@ const oneController: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
 const wireGauge: Rule = ({ project: p, feeds }) => feeds.flatMap((f) => {
   if (f.amps === undefined) return []
   // shortcut: ATO slots are read as breakers and ATM slots as fuses; a slot does not record which part is installed.
-  const table = MIN_AWG[f.slot.type === 'ato' ? 'breaker' : 'fuse']
   // R622 Table 8-4: VRM 2A circuits 22 AWG; VRM 500mA outputs are SIGNAL LEVEL, 28 AWG.
   const min = defOf(p, f.sourceNodeId)?.role === 'regulator' ? (f.amps >= 2 ? 22 : 28)
-    : table.find(([amps]) => f.amps! <= amps)?.[1] ?? 12
+    : minAwgFor(f.slot.type, f.amps)
   return p.wires.filter(w => f.wireIds.includes(w.id) && w.awg > min).map(w =>
     err('R622', `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group)} ${f.amps}A: kablo en az ${min} AWG olmalı (şu an ${w.awg} AWG).`, [f.sourceNodeId, ...f.loadNodeIds], [w.id]))
 })

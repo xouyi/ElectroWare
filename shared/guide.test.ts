@@ -1,0 +1,71 @@
+import { describe, expect, test } from 'bun:test'
+import { referenceRobot, swerveRobot } from './engine/fixtures'
+import { buildGuide, guideMarkdown, terminalFact, usedSources } from './guide'
+import { emptyProject } from './project'
+
+const ids = (p: ReturnType<typeof buildGuide>) => p.map(s => s.id)
+
+describe('buildGuide', () => {
+  test('an empty project asks for parts first', () => {
+    const g = buildGuide(emptyProject())
+    expect(g).toHaveLength(1)
+    expect(g[0]!.items).toEqual([])
+    expect(g[0]!.title).toContain('parça')
+  })
+
+  test.each([['reference', referenceRobot], ['swerve', swerveRobot]])('%s: ordered steps, each wire exactly once', (_, make) => {
+    const p = make()
+    const g = buildGuide(p)
+    const order = ['mount', 'main', 'fuses', 'branches', 'motors', 'regulators', 'rio', 'can', 'io', 'final']
+    const got = ids(g)
+    expect(got.map(i => order.indexOf(i))).toEqual([...got.map(i => order.indexOf(i))].sort((a, b) => a - b))
+    expect(got[0]).toBe('mount')
+    expect(got.at(-1)).toBe('final')
+    const wires = g.flatMap(s => s.wireIds).sort()
+    expect(wires).toEqual(p.wires.map(w => w.id).sort())
+    const itemIds = g.flatMap(s => s.items.map(i => i.id))
+    expect(new Set(itemIds).size).toBe(itemIds.length)
+  })
+
+  test('reference robot: main path, fuse values and CAN from the roboRIO', () => {
+    const g = buildGuide(referenceRobot())
+    const step = (id: string) => g.find(s => s.id === id)!
+    expect(step('main').wireIds).toHaveLength(3)
+    expect(step('fuses').items.some(i => i.text.includes('40 A') && i.text.includes('12 AWG'))).toBe(true)
+    expect(step('motors').wireIds).toHaveLength(3)
+    expect(step('rio').wireIds.length).toBeGreaterThan(0)
+    const can = step('can')
+    const first = can.items.find(i => i.wire)!
+    expect(first.wire!.from.label).toContain('roboRIO')
+    expect(can.items.some(i => i.text.includes('TERM'))).toBe(true)
+  })
+
+  test('PDH and WAGO ends carry strip lengths and wire facts', () => {
+    const g = buildGuide(swerveRobot())
+    const wires = g.flatMap(s => s.items).filter(i => i.wire)
+    const pdh = wires.find(i => i.wire!.from.label.includes('Distribution') && / \d+\+$/.test(i.wire!.from.label))!
+    expect(pdh.wire!.from.stripMm).toBeGreaterThan(0)
+    expect(pdh.wire!.mm2).toBeGreaterThan(0)
+    expect(pdh.wire!.colorName).toBeTruthy()
+    expect(terminalFact('pdh', 'ch05_pos').stripMm).toBe(12)
+    expect(terminalFact('pdh', 'ch21_pos').stripMm).toBe(8)
+    expect(terminalFact('wago', 'p1').stripMm).toBe(11)
+    expect(terminalFact('wago_221_612', 'p1').stripMm).toBe(12)
+  })
+
+  test('an end without a published length has no number', () => {
+    expect(terminalFact('roborio', 'dio0').stripMm).toBeUndefined()
+    expect(terminalFact('radio', 'pos').stripMm).toBeUndefined()
+    expect(terminalFact('nope', 'x').stripMm).toBeUndefined()
+  })
+
+  test('markdown lists steps, ticks and sources', () => {
+    const p = referenceRobot()
+    const g = buildGuide(p)
+    const md = guideMarkdown(p.name, g, new Set([g[0]!.items[0]!.id]))
+    expect(md).toContain('- [x]')
+    expect(md).toContain('## 1. ')
+    expect(md).toContain('## Kaynaklar')
+    expect(usedSources(g).every(s => s.url.startsWith('https://'))).toBe(true)
+  })
+})
