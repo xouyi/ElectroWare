@@ -31,3 +31,13 @@ describe('createHistory', () => {
     expect(h.undo(2)).toBeUndefined()
   })
 })
+
+test('drop forgets the last recorded state without offering it as redo', () => {
+  const h = createHistory<number>()
+  h.push(1)
+  h.push(2)
+  expect(h.peek()).toBe(2)
+  h.drop()
+  expect(h.undo(3)).toBe(1)
+  expect(h.canUndo()).toBe(false)
+})

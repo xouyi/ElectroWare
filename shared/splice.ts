@@ -83,9 +83,11 @@ const cells = (q: Pt[]): [number, number][] => q.map(v => [v.x / CELL, v.y / CEL
 /**
  * Cuts wire `wireId` at the point of its drawn route `line` (canvas px, from-pin first) nearest to `at` and puts a
  * WAGO there. Each half keeps colour, gauge and the corners on its side. `side` is where the connector body sits next
- * to the run: -1 above (horizontal run) or left (vertical run), 1 below or right. Undefined when no WAGO fits.
+ * to the run: -1 above (horizontal run) or left (vertical run), 1 below or right. `place` overrides where it goes (the
+ * second connector of a pair sits next to the first). A wire routed automatically stays so: corners are stored only when
+ * the original had hand-placed ones. Undefined when no WAGO fits.
  */
-export function spliceWire(p: Project, wireId: string, line: Pt[], at: Pt, side?: -1 | 1): SpliceResult | undefined {
+export function spliceWire(p: Project, wireId: string, line: Pt[], at: Pt, side?: -1 | 1, place?: Pick<ProjectNode, 'x' | 'y' | 'rotation'>): SpliceResult | undefined {
   const w = p.wires.find(x => x.id === wireId)
   const pts = simplify(line)
   const def = w && spliceDevice(p, w)
@@ -94,30 +96,39 @@ export function spliceWire(p: Project, wireId: string, line: Pt[], at: Pt, side?
   let k = 0
   for (let i = 1; i < pts.length - 1; i++) if (distTo(at, pts[i]!, pts[i + 1]!) < distTo(at, pts[k]!, pts[k + 1]!)) k = i
   const a = pts[k]!, b = pts[k + 1]!
-  const horiz = a.y === b.y
+  const cut = a.y === b.y
+  // The connector's axis: the run's own, or the first connector's when this is the second of a pair.
+  const horiz = place ? place.rotation === 0 || place.rotation === 180 : cut
   const [lo, hi] = horiz ? [Math.min(a.x, b.x), Math.max(a.x, b.x)] : [Math.min(a.y, b.y), Math.max(a.y, b.y)]
   const along = horiz ? at.x : at.y
   // Two cells clear of both ends of the run when it is long enough, else the middle.
   const t = (hi - lo >= 4 * CELL ? Math.min(hi - 2 * CELL, Math.max(lo + 2 * CELL, along)) : (lo + hi) / 2) / CELL
   const run = (horiz ? a.y : a.x) / CELL
-  const forward = horiz ? b.x > a.x : b.y > a.y
+  const along2 = (q: Pt) => (horiz ? q.x : q.y)
+  const forward = along2(a) === along2(b) ? along2(pts.at(-1)!) > along2(pts[0]!) : along2(b) > along2(a)
   const dir = side ?? (horiz ? -1 : 1)
   // Ports face the run: rotation 0 faces down (body above the run), 180 up, 90 left (body right), 270 right.
-  const rotation: Rotation = horiz ? (dir < 0 ? 0 : 180) : (dir < 0 ? 270 : 90)
+  const rotation: Rotation = place?.rotation ?? (horiz ? (dir < 0 ? 0 : 180) : (dir < 0 ? 270 : 90))
   const probe: ProjectNode = { id: '', device: def.id, x: 0, y: 0, rotation }
   const at2 = (id: string) => portPosition(probe, def, id)
   const mid = at2('p2')
   const out = rotation === 0 ? 1 : rotation === 180 ? -1 : rotation === 270 ? 1 : -1
   // The stub of a port ends one cell out; the run must lie at or beyond that stub end so each half climbs straight in.
-  const x = horiz ? Math.round(t - mid.x) : out > 0 ? Math.floor(run - mid.x - 1) : Math.ceil(run - mid.x + 1)
-  const y = horiz ? (out > 0 ? Math.floor(run - mid.y - 1) : Math.ceil(run - mid.y + 1)) : Math.round(t - mid.y)
+  const x = place?.x ?? (horiz ? Math.round(t - mid.x) : out > 0 ? Math.floor(run - mid.x - 1) : Math.ceil(run - mid.x + 1))
+  const y = place?.y ?? (horiz ? (out > 0 ? Math.floor(run - mid.y - 1) : Math.ceil(run - mid.y + 1)) : Math.round(t - mid.y))
   const id = newNodeId(p)
   const ends = ['p1', 'p3'].sort((m, n) => (horiz ? at2(m).x - at2(n).x : at2(m).y - at2(n).y))
   const [first, last] = forward ? ends : [ends[1]!, ends[0]!]
   let n = 1
   while (p.wires.some(v => v.id === `w${n}`)) n++
-  const head: Wire = { ...w, to: [id, first!], waypoints: cells(pts.slice(1, k + 1)) }
-  const tail: Wire = { ...w, id: `w${n}`, from: [id, last!], waypoints: cells(pts.slice(k + 1, -1)) }
+  // Where a half turns off the old run into its port.
+  const turn = (port: string): Pt => {
+    const q = at2(port)
+    return cut ? { x: (x + q.x) * CELL, y: a.y } : { x: a.x, y: (y + q.y) * CELL }
+  }
+  const hand = w.waypoints.length > 0
+  const head: Wire = { ...w, to: [id, first!], waypoints: hand ? cells([...pts.slice(1, k + 1), turn(first!)]) : [] }
+  const tail: Wire = { ...w, id: `w${n}`, from: [id, last!], waypoints: hand ? cells([turn(last!), ...pts.slice(k + 1, -1)]) : [] }
   return {
     project: {
       ...p,
@@ -132,24 +143,26 @@ export function spliceWire(p: Project, wireId: string, line: Pt[], at: Pt, side?
 }
 
 /**
- * Splices a +/- or CANH/CANL pair: two connectors on opposite sides of the pair, so neither wire crosses the other's
- * connector. `lines` gives each wire's drawn route. Falls back to a single splice when the wire has no partner.
+ * Splices a +/- or CANH/CANL pair: two connectors side by side, turned the same way, on the outer side of the clicked
+ * wire. `lines` gives each wire's drawn route. Undefined when the wire has no partner or either half cannot be spliced.
  */
 export function splicePair(p: Project, wireId: string, lines: (id: string) => Pt[] | undefined, at: Pt): { project: Project; nodeIds: string[] } | undefined {
   const w = p.wires.find(x => x.id === wireId)
   const mate = w && pairOf(p, w)
   const l1 = lines(wireId), l2 = mate && lines(mate.id)
   if (!w || !mate || !l1 || !l2 || spliceRefusal(p, mate.id)) return undefined
-  // Which wire runs on the low side (smaller y, or smaller x on a vertical run) decides who gets the connector above / left.
   const near = (l: Pt[]) => { const q = simplify(l); let k = 0; for (let i = 1; i < q.length - 1; i++) if (distTo(at, q[i]!, q[i + 1]!) < distTo(at, q[k]!, q[k + 1]!)) k = i; return [q[k]!, q[k + 1]!] as const }
-  const [a1, b1] = near(l1), [a2, b2] = near(l2)
+  const [a1, b1] = near(l1), [a2] = near(l2)
   const horiz = a1.y === b1.y
-  const key = (a: Pt) => (horiz ? a.y : a.x)
-  const sides: [-1 | 1, -1 | 1] = key(a1) <= key(a2) ? [-1, 1] : [1, -1]
-  if ((a2.y === b2.y) !== horiz) sides[0] = sides[1] = (horiz ? -1 : 1) as -1 | 1
-  const one = spliceWire(p, wireId, l1, at, sides[0])
+  const side = (horiz ? a1.y <= a2.y : a1.x <= a2.x) ? -1 : 1
+  // Shift the click back by half a connector so the two of them centre on it.
+  const size = spliceDevice(p, w)?.width ?? 2
+  const from = horiz ? { x: at.x - size * CELL / 2, y: at.y } : { x: at.x, y: at.y - size * CELL / 2 }
+  const one = spliceWire(p, wireId, l1, from, side)
   if (!one) return undefined
-  const two = spliceWire(one.project, mate.id, l2, at, sides[1])
+  const first = one.project.nodes.find(n => n.id === one.nodeId)!
+  const step = catalog[first.device]!.width
+  const two = spliceWire(one.project, mate.id, l2, at, side, { rotation: first.rotation, x: first.x + (horiz ? step : 0), y: first.y + (horiz ? 0 : step) })
   return two && { project: two.project, nodeIds: [one.nodeId, two.nodeId] }
 }
 
@@ -175,9 +188,11 @@ export function removeJoining(p: Project, nodeId: string): Project {
   const at = portPosition(node, def, def.ports.some(q => q.id === 'p2') ? 'p2' : def.ports[0]!.id)
   const centre: [number, number] = [Math.round(at.x * 2) / 2, Math.round(at.y * 2) / 2]
   const manual = w1.waypoints.length || w2.waypoints.length
-  const joined: Wire = {
-    ...w1, from: e1, to: e2, awg,
-    waypoints: manual ? [...toward(w1), centre, ...[...toward(w2)].reverse()] : [],
-  }
+  const c1 = toward(w1), c2 = [...toward(w2)].reverse()
+  // When the two halves already line up, a corner at the connector would only leave a bump behind.
+  const p1 = c1.at(-1), p2 = c2[0]
+  const via: [number, number][] = p1 && p2 && (p1[0] === p2[0] || p1[1] === p2[1]) ? [] : [centre]
+  const points = simplify([...c1, ...via, ...c2].map(([x, y]) => ({ x, y })))
+  const joined: Wire = { ...w1, from: e1, to: e2, awg, waypoints: manual ? points.map(q => [q.x, q.y]) : [] }
   return { ...p, nodes: p.nodes.filter(n => n.id !== nodeId), wires: p.wires.flatMap(w => (w === w1 ? [joined] : w === w2 ? [] : [w])) }
 }

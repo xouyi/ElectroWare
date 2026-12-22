@@ -115,20 +115,43 @@ describe('pairs', () => {
     expect(pairOf(p, neg)!.id).toBe(pos.id)
     expect(pairOf(p, wire(p, ['bat', 'pos'], ['brk', 'batt']))).toBeUndefined()
   })
-  test('both wires are spliced with two connectors on opposite sides of the pair; nets and checks unchanged', () => {
+  test('both wires are spliced with two connectors side by side; auto-routed halves stay so; nets and checks unchanged', () => {
     const lines = (id: string) => lineOf(p, p.wires.find(x => x.id === id)!)
     const l = lines(pos.id)
     const r = splicePair(p, pos.id, lines, mid(l))!
     expect(r.nodeIds).toHaveLength(2)
     expect(r.project.wires).toHaveLength(p.wires.length + 2)
     const [n1, n2] = r.nodeIds.map(id => r.project.nodes.find(x => x.id === id)!)
-    expect(n1!.rotation).not.toBe(n2!.rotation)
+    expect(n2!.rotation).toBe(n1!.rotation)
+    // Adjacent: level with each other across the run, one connector width apart along it.
+    const step = catalog[n1!.device]!.width
+    const horiz = n1!.rotation === 0 || n1!.rotation === 180
+    expect({ x: n2!.x - n1!.x, y: n2!.y - n1!.y }).toEqual(horiz ? { x: step, y: 0 } : { x: 0, y: step })
+    expect(r.project.wires.filter(x => r.nodeIds.includes(x.from[0]) || r.nodeIds.includes(x.to[0])).every(x => !x.waypoints.length)).toBe(true)
     const nets = buildNets(r.project)
     expect(nets.of(pos.from)).toBe(nets.of(pos.to))
     expect(nets.of(neg.from)).toBe(nets.of(neg.to))
     expect(nets.of(pos.from)).not.toBe(nets.of(neg.from))
     const errors = (q: Project) => validate(q).filter(f => f.severity === 'error').map(f => f.message)
     expect(errors(r.project)).toEqual(errors(p))
+  })
+})
+
+describe('hand-routed splices', () => {
+  const p = referenceRobot()
+  const pos = wire(p, ['pdh', 'ch00_pos'], ['kr1', 'pos']), neg = wire(p, ['pdh', 'ch00_neg'], ['kr1', 'neg'])
+  const corners = (id: string, dy: number): [number, number][] => (id === pos.id ? [[52, 20], [52, 24 + dy], [68, 24 + dy], [68, 4]] : [[51, 20], [51, 25], [69, 25], [69, 4]])
+  const q = { ...p, wires: p.wires.map(x => (x.id === pos.id || x.id === neg.id ? { ...x, waypoints: corners(x.id, 0) } : x)) }
+  const lines = (id: string) => lineOf(q, q.wires.find(x => x.id === id)!)
+  test('a pair keeps its corners and each half turns straight into its port', () => {
+    const r = splicePair(q, pos.id, lines, { x: 60 * CELL, y: 24 * CELL })!
+    for (const id of r.nodeIds) {
+      const n = r.project.nodes.find(x => x.id === id)!
+      for (const h of r.project.wires.filter(x => x.from[0] === id || x.to[0] === id)) {
+        const [port, turn] = h.to[0] === id ? [h.to[1], h.waypoints.at(-1)!] : [h.from[1], h.waypoints[0]!]
+        expect(turn[0]).toBeCloseTo(portPosition(n, catalog[n.device]!, port).x, 6)
+      }
+    }
   })
 })
 

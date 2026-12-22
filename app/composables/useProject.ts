@@ -218,6 +218,13 @@ export function useProject() {
     resizeNote: (id: string, r: { x: number; y: number; w: number; h: number }) => commit(p => resizeNote(p, id, r)),
     setNoteText: (id: string, text: string) => commit(p => setNoteText(p, id, text)),
     recolorNote: (id: string, color: ZoneColor) => commit(p => recolorNote(p, id, color)),
+    /** A note left without text goes away, and its creation with it: undo must not bring back an empty box. */
+    discardNote(id: string) {
+      const before = history.peek()
+      if (before && !before.notes?.some(n => n.id === id)) { history.drop(); set(before) }
+      else commit(p => removeNote(p, id))
+      if (selection.value.noteId === id) selection.value = {}
+    },
     setSlot: (nodeId: string, slotId: string, amps: number | undefined) => commit(p => mapNode(p, nodeId, (n) => {
       if (n.slots?.[slotId] === amps) return n
       const { [slotId]: _drop, ...rest } = n.slots ?? {}

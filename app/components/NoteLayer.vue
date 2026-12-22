@@ -7,7 +7,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const props = defineProps<{ zoneDrag: ZoneDrag | null }>()
 const CELL = 16
-const { project, selection, moveNote, resizeNote, setNoteText, toggle } = useProject()
+const { project, selection, moveNote, resizeNote, setNoteText, discardNote, toggle } = useProject()
 const { editing } = useDraw()
 const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
 
@@ -54,7 +54,9 @@ function startResize(n: Note, e: PointerEvent) {
 function finish(n: Note, e: Event, keep: boolean) {
   if (!open(n.id)) return
   editing.value = null
-  if (keep) setNoteText(n.id, (e.target as HTMLTextAreaElement).value)
+  const text = (e.target as HTMLTextAreaElement).value
+  if (!n.text && !text.trim()) discardNote(n.id)
+  else if (keep) setNoteText(n.id, text)
 }
 </script>
 
@@ -91,8 +93,8 @@ function finish(n: Note, e: Event, keep: boolean) {
       />
     </div>
   </div>
-  <!-- Text above wires: each line sits on an opaque token background, so a wire crossing a note never runs through letters. -->
-  <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: 2400" :style="{ '--k': k }">
+  <!-- Text above wires and zone name tabs: each line sits on an opaque token background, so a wire crossing a note never runs through letters. -->
+  <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: 2600" :style="{ '--k': k }">
     <div
       v-for="n in shown"
       :key="n.id"

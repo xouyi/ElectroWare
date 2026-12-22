@@ -22,7 +22,7 @@ Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow
   select all, fit). Every action is one undo step. While a wire is being drawn right-click still cancels.
 - **Splicing**: "Ek yap" (menu or wire inspector) cuts a wire where you click and puts the smallest 3-conductor WAGO 221
   that takes the wire's gauge and fuse current on the cut (221-413, or 221-613 above 32 A); both halves keep colour,
-  gauge and their corners, and the third port stays free for a branch. "Çifte ek yap" splices a +/- or CAN H/L pair with
+  gauge and their corners, and the third port stays free for a branch. "Çifte ek yap" splices a +/- or CAN H/L pair with two
   two connectors on opposite sides. "Buradan kablo çek" splices and starts a wire from the free port. While drawing, a
   click on a compatible wire ends the new wire on a splice (the tag says "ek yap: WAGO 221-…" first). Deleting a
   connector that joins exactly two wires of one kind joins them back into one wire. 6 AWG leads and Ethernet cannot be

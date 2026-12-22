@@ -4,6 +4,10 @@ export interface History<T> {
   undo(current: T): T | undefined
   redo(current: T): T | undefined
   canUndo(): boolean
+  /** The last recorded state. */
+  peek(): T | undefined
+  /** Forgets the last recorded state, for a change that turned out to be nothing. */
+  drop(): void
   canRedo(): boolean
 }
 
@@ -27,6 +31,8 @@ export function createHistory<T>(limit = 100): History<T> {
       return s
     },
     canUndo: () => past.length > 0,
+    peek: () => past.at(-1),
+    drop: () => { past.pop() },
     canRedo: () => future.length > 0,
   }
 }
