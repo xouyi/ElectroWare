@@ -9,6 +9,7 @@ import { chain, movable, moveCorner, moveSegment, simplify, turns, withCorner } 
 import { wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
+import { useFlowPoint } from '../utils/flowPoint'
 import type { DeviceData } from './DeviceNode.vue'
 
 export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean; current: boolean; done: boolean; callout?: string }
@@ -16,7 +17,7 @@ export interface WireData { wire: Wire; lane: number; selected: boolean; flagged
 // Drawn by WireEdge with only these props: Vue Flow hands every edge a fresh `events` object on each render, which would
 // re-render all wires whenever any part moves.
 const props = defineProps<{ id: string; data: WireData; sourceNode: GraphNode; targetNode: GraphNode }>()
-const { screenToFlowCoordinate, viewport, dimensions } = useVueFlow()
+const { viewport, dimensions } = useVueFlow()
 const { project, selection, patchWire } = useProject()
 // Routes of wires without corners, made for all wires at once by SimCanvas (see utils/wireRouter).
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
@@ -57,9 +58,7 @@ function plug(at: Pt, toward: Pt) {
 
 // Shaping happens on the half-cell grid (where automatic lanes run too); waypoints are stored in cells.
 const snap = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
-function flowAt(e: MouseEvent): Pt {
-  return screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
-}
+const flowAt = useFlowPoint()
 const toCells = (q: Pt[]): [number, number][] => q.map(p => [p.x / CELL, p.y / CELL])
 
 /** The shown route with its two pin stubs kept, so even a straight wire has a run between them that can be grabbed. */

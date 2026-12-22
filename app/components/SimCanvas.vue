@@ -15,6 +15,7 @@ import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { pinSizes } from '../utils/pins'
 import { useWireRouter, wireEnd } from '../utils/wireRouter'
+import { useFlowPoint } from '../utils/flowPoint'
 import type { BoxOf } from '../utils/wireRouter'
 import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
@@ -199,7 +200,7 @@ provide('sim-hover', hoverPin)
 let pressedPin: PortRef | undefined
 let down: { x: number; y: number } | undefined
 const snapHalf = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
-const flowAt = (e: { clientX: number; clientY: number }) => screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
+const flowAt = useFlowPoint('sim')
 function handleAt(target: EventTarget | null): PortRef | undefined {
   const h = (target as Element | null)?.closest?.('.vue-flow__handle')
   const nodeId = h?.closest('.vue-flow__node')?.getAttribute('data-id')
