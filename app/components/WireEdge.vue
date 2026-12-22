@@ -165,7 +165,7 @@ function removeCorner(i: number) {
     <!-- A canvas-coloured band under the wire: where it crosses a wire drawn before it, that wire shows a gap. -->
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
     <!-- Casing keeps a wire visible when its colour is close to the canvas (black on dark, white on light). -->
-    <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--color-wire-casing, var(--elf-input))" :stroke-width="width + 2" stroke-linejoin="round" stroke-linecap="round" />
+    <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--color-wire-casing, var(--elf-input))" :stroke-width="width + 3" stroke-linejoin="round" stroke-linecap="round" />
     <path :d="pieces.main" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
     <template v-if="ethernet">
       <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--color-wire-ethernet-core)" stroke-width="1" stroke-linejoin="round" />
