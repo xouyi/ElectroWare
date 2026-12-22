@@ -187,12 +187,17 @@ describe('default routes on the built-in robots', () => {
         const pts = autoRoute(s, t, others.map(n => boxOf(n.id)))
         if (!pts) { bad.push(`${w.id}: no route`); continue }
         for (const sg of segs(pts)) for (const n of others) if (cuts(sg, boxOf(n.id))) bad.push(`${w.id} crosses ${n.id}`)
+        const near = (q: Pt, [a, b]: readonly [Pt, Pt]) => Math.hypot(q.x - Math.max(Math.min(a.x, b.x), Math.min(q.x, Math.max(a.x, b.x))), q.y - Math.max(Math.min(a.y, b.y), Math.min(q.y, Math.max(a.y, b.y)))) < 4
+        // A pin hemmed in on all four sides (e.g. the middle pin of a 3-pin header) cannot avoid its neighbours.
+        const hemmed = (e: RouteEnd) => [L, R, U, D].every((d) => {
+          const edge = { x: d.x < 0 ? e.box.x : d.x > 0 ? e.box.x + e.box.w : e.p.x, y: d.y < 0 ? e.box.y : d.y > 0 ? e.box.y + e.box.h : e.p.y }
+          return e.pins.some(q => near(q, [e.p, edge]))
+        })
         const { leads } = splitLeads(pts, s.box, t.box)
         leads.forEach((l, i) => {
-          for (const q of [s, t][i]!.pins) {
-            if (segs(l).some(([a, b]) => Math.hypot(q.x - Math.max(Math.min(a.x, b.x), Math.min(q.x, Math.max(a.x, b.x))), q.y - Math.max(Math.min(a.y, b.y), Math.min(q.y, Math.max(a.y, b.y)))) < 4))
-              bad.push(`${w.id} lead over a pin at ${q.x},${q.y}`)
-          }
+          const e = [s, t][i]!
+          if (hemmed(e)) return
+          for (const q of e.pins) if (segs(l).some(sg => near(q, sg))) bad.push(`${w.id} lead over a pin at ${q.x},${q.y}`)
         })
       }
       expect(bad).toEqual([])
