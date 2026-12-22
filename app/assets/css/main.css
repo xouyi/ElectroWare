@@ -18,6 +18,19 @@
   --color-wire-blue: #2563eb;
   --color-wire-brown: #92400e;
   --color-wire-orange: #ea580c;
+  /* Outline under every wire core, >= 3:1 against the canvas, so black on nova and white on light themes still read. */
+  --color-wire-casing: #8a8a94;
+  --color-grid-dot: #3f3f46;
+  --color-grid-dot-major: #63636e;
+}
+
+/* Light canvas: "white" wire becomes light grey so its core shows inside a dark casing. */
+html[data-theme='elfwood'],
+html[data-theme='seaelf'] {
+  --color-wire-white: #d4d4d4;
+  --color-wire-casing: #404040;
+  --color-grid-dot: #b4bcc8;
+  --color-grid-dot-major: #8792a2;
 }
 
 /* Sharp geometry in every theme: elfwood ships rounded tokens. */

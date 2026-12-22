@@ -181,7 +181,9 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       @edge-click="({ edge }) => select({ wireId: edge.id })"
       @pane-click="select({})"
     >
-      <Background variant="dots" :gap="CELL" :size="1" color="var(--elf-accent)" />
+      <!-- offset = dot radius puts both layers' dot centres on grid points, so every 5th dot lines up with the minor grid. -->
+      <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
+      <Background id="major" variant="dots" :gap="CELL * 5" :size="2.5" :offset="1.25" color="var(--color-grid-dot-major)" />
       <MiniMap
         pannable
         zoomable
