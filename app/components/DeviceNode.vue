@@ -4,7 +4,8 @@ import type { NodeProps } from '@vue-flow/core'
 import { canConnect, rotatePoint } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
-import { pinSizes } from '../utils/pins'
+import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
+import type { Side } from '../utils/pinLabels'
 
 export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean }
 
@@ -36,30 +37,11 @@ function rot(x: number, y: number) {
   return { x: d.x * CELL, y: d.y * CELL }
 }
 
-type Side = 'left' | 'right' | 'above' | 'below'
 const LABEL_TRANSFORM: Record<Side, string> = {
   left: 'translate(-100%, -50%)', right: 'translate(0, -50%)', above: 'translate(-50%, -100%)', below: 'translate(-50%, 0)',
 }
 
-const sizes = computed(() => pinSizes(def.value, CELL))
-const pins = computed(() => def.value.ports.map((port) => {
-  const p = rot(port.x, port.y)
-  let near = Infinity
-  let alongY = true
-  for (const o of def.value.ports) {
-    if (o === port) continue
-    const q = rot(o.x, o.y)
-    const d = Math.hypot(q.x - p.x, q.y - p.y)
-    if (d < near) { near = d; alongY = Math.abs(q.y - p.y) >= Math.abs(q.x - p.x) }
-  }
-  const size = sizes.value.get(port.id)!
-  // Label goes inward, across the line the neighbours form.
-  const side: Side = alongY ? (p.x > center.value.x ? 'left' : 'right') : (p.y > center.value.y ? 'above' : 'below')
-  const gap = size / 2 + 2
-  const lx = side === 'left' ? p.x - gap : side === 'right' ? p.x + gap : p.x
-  const ly = side === 'above' ? p.y - gap : side === 'below' ? p.y + gap : p.y
-  return { port, p, size, side, lx, ly }
-}))
+const pins = computed(() => pinLayout(def.value, rotation.value, CELL))
 
 const startPort = computed(() => {
   const h = connectionStartHandle.value
@@ -75,18 +57,7 @@ function pinState(port: PortDef) {
   return canConnect(s.port, port) ? 'is-ok' : 'is-dim'
 }
 
-const slots = computed(() => (def.value.slots ?? []).flatMap((slot) => {
-  const ports = pins.value.filter(x => x.port.group === slot.group)
-  if (!ports.length) return []
-  const mx = ports.reduce((a, x) => a + x.p.x, 0) / ports.length
-  const my = ports.reduce((a, x) => a + x.p.y, 0) / ports.length
-  const side = ports[0]!.side
-  // Past the port labels, toward the body.
-  const off = 30
-  const x = side === 'left' ? mx - off : side === 'right' ? mx + off : mx
-  const y = side === 'above' ? my - off : side === 'below' ? my + off : my
-  return [{ id: slot.id, x, y, amps: props.data.node.slots?.[slot.id] }]
-}))
+const slots = computed(() => slotCentres(def.value, pins.value).map(s => ({ ...s, amps: props.data.node.slots?.[s.id] })))
 
 const imgFailed = ref(false)
 
@@ -110,7 +81,7 @@ const captions = computed(() => {
     const mx = ps.reduce((a, x) => a + x.p.x, 0) / ps.length
     const my = ps.reduce((a, x) => a + x.p.y, 0) / ps.length
     const side = ps[0]!.side
-    const off = slotted ? 44 : ps[0]!.size / 2 + 3
+    const off = slotted ? SLOT_OFFSET + 14 : ps[0]!.size / 2 + 3
     const x = side === 'left' ? mx - off : side === 'right' ? mx + off : mx
     const y = side === 'above' ? my - off : side === 'below' ? my + off : my
     // Without a slot the caption sits where the pin labels appear; those say the same, so it steps aside for them.
@@ -129,13 +100,18 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
 <template>
   <div
-    class="relative"
+    class="group relative"
     :class="[
       data.focused ? 'outline-2 outline-offset-2 outline-destructive' : data.flagged ? 'outline-1 outline-offset-2 outline-destructive' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
     ]"
     :style="{ width: `${boxW}px`, height: `${boxH}px` }"
     :aria-label="def.name"
   >
+    <!-- Name tag above the top-left corner, clear of top-edge pins (up to 7px out) and the selection outline. -->
+    <span
+      class="pointer-events-none absolute bottom-[calc(100%+9px)] left-0 z-10 border border-border bg-card px-1 py-px font-sans text-[10px] leading-tight whitespace-nowrap text-foreground"
+      :class="selected ? 'block' : 'hidden group-hover:block'"
+    ><template v-if="data.node.label"><span class="font-semibold">{{ data.node.label }}</span> · </template>{{ def.shortName ?? def.name }}</span>
     <img
       v-if="def.image && !imgFailed"
       :src="def.image"
@@ -189,7 +165,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       v-show="showLabels || hovered === pin.port.id"
       :key="`t${pin.port.id}`"
       class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
-      :style="{ left: `${pin.lx}px`, top: `${pin.ly}px`, transform: LABEL_TRANSFORM[pin.side] }"
+      :style="{ left: `${pin.label.cx}px`, top: `${pin.label.cy}px`, transform: `translate(-50%, -50%)${pin.label.vertical ? ' rotate(-90deg)' : ''}` }"
     >{{ pin.port.label }}</span>
 
     <Handle
