@@ -7,6 +7,8 @@ import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
+import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, parseClip, pasteClip, removeGroup } from '../../shared/group'
+import type { Align, Clip } from '../../shared/group'
 import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
 
 const KEY = `${STORAGE_PREFIX}project`
@@ -26,7 +28,12 @@ function load(): Project {
 }
 
 const project = ref<Project>(load())
-const selection = ref<{ nodeId?: string; wireId?: string; zoneId?: string; noteId?: string }>({})
+/** One part, wire, zone or note; or a group of parts and notes (`nodeIds` / `noteIds`, two items or more). */
+export interface Selection { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string; nodeIds?: string[]; noteIds?: string[] }
+const selection = ref<Selection>({})
+// Ctrl+C keeps the copy here too, so pasting works where the system clipboard cannot be read.
+let clipboard: Clip | undefined
+const CLIP_TEXT_MAX = 2_000_000
 const paired = ref(true)
 const findings = ref<Finding[] | null>(null)
 const history = createHistory<Project>()
@@ -99,6 +106,27 @@ function mapNode(p: Project, id: string, f: (n: ProjectNode) => ProjectNode): Pr
   return unchanged(old, next) ? p : { ...p, nodes: p.nodes.map(n => n === old ? next : n) }
 }
 
+/** Parts and notes the selection covers (a single part or note counts too). */
+function picked() {
+  const s = selection.value
+  return { nodes: s.nodeIds ?? (s.nodeId ? [s.nodeId] : []), notes: s.noteIds ?? (s.noteId ? [s.noteId] : []) }
+}
+/** Selects these parts and notes: one item becomes a plain single selection. */
+function pick(nodes: string[], notes: string[]) {
+  const n = [...new Set(nodes)], m = [...new Set(notes)]
+  selection.value = n.length + m.length > 1 ? { nodeIds: n, noteIds: m } : n[0] ? { nodeId: n[0] } : m[0] ? { noteId: m[0] } : {}
+}
+
+function insertClip(c: Clip, at: { x: number; y: number }) {
+  let added: { nodeIds: string[]; noteIds: string[] } | undefined
+  commit((p) => {
+    const r = pasteClip(p, c, at)
+    added = r
+    return r.project
+  })
+  if (added) pick(added.nodeIds, added.noteIds)
+}
+
 export function useProject() {
   return {
     project, selection, paired, findings,
@@ -115,8 +143,9 @@ export function useProject() {
     moveNode: (id: string, x: number, y: number) => commit(p => mapNode(p, id, n => ({ ...n, x, y }))),
     rotateNode: (id: string) => commit(p => mapNode(p, id, n => ({ ...n, rotation: ((n.rotation + 90) % 360) as Rotation }))),
     deleteSelection() {
-      const { nodeId, wireId, zoneId, noteId } = selection.value
-      if (nodeId) commit(p => removeNode(p, nodeId))
+      const { nodeId, wireId, zoneId, noteId, nodeIds, noteIds } = selection.value
+      if (nodeIds || noteIds) commit(p => removeGroup(p, nodeIds ?? [], noteIds ?? []))
+      else if (nodeId) commit(p => removeNode(p, nodeId))
       else if (wireId) commit(p => ({ ...p, wires: p.wires.filter(w => w.id !== wireId) }))
       else if (zoneId) commit(p => removeZone(p, zoneId))
       else if (noteId) commit(p => removeNote(p, noteId))
@@ -191,5 +220,55 @@ export function useProject() {
       }
     },
     exportJson: () => JSON.stringify(project.value, null, 2),
+    picked,
+    pick,
+    /** Adds the items to the selection, or takes them out when every one of them is already in it. */
+    toggle(nodes: string[], notes: string[] = []) {
+      const cur = picked()
+      const all = nodes.every(id => cur.nodes.includes(id)) && notes.every(id => cur.notes.includes(id))
+      if (all) pick(cur.nodes.filter(id => !nodes.includes(id)), cur.notes.filter(id => !notes.includes(id)))
+      else pick([...cur.nodes, ...nodes], [...cur.notes, ...notes])
+    },
+    /** Moves the selected parts and notes by whole cells (one undo step). */
+    nudge(dx: number, dy: number) {
+      const { nodes, notes } = picked()
+      commit(p => moveGroup(p, nodes, notes, dx, dy))
+    },
+    moveGroup: (nodes: string[], notes: string[], dx: number, dy: number) => commit(p => moveGroup(p, nodes, notes, dx, dy)),
+    align: (mode: Align) => commit(p => alignGroup(p, picked().nodes, picked().notes, mode)),
+    distribute: (axis: 'x' | 'y') => commit(p => distributeGroup(p, picked().nodes, picked().notes, axis)),
+    /**
+     * Copies the selected parts, their wires and notes: kept in memory, and written to the system clipboard when the
+     * browser allows it (so another tab can paste it). False when nothing is selected.
+     */
+    copySelection(): boolean {
+      const { nodes, notes } = picked()
+      if (!nodes.length && !notes.length) return false
+      clipboard = copyGroup(project.value, nodes, notes)
+      navigator.clipboard?.writeText(JSON.stringify(clipboard)).catch(() => { /* not allowed: the in-memory copy still pastes here */ })
+      return true
+    },
+    /**
+     * Pastes clipboard text when it is a copied selection (validated like an opened file; anything else is ignored), else
+     * the in-memory copy. `at` is the cell the copy centres on; without it the copy lands next to the original.
+     */
+    paste(text: string | undefined, at?: { x: number; y: number }): boolean {
+      let c = clipboard
+      if (text && text.length < CLIP_TEXT_MAX) {
+        try { c = parseClip(JSON.parse(text)) } catch { /* not a copied selection */ }
+      }
+      if (!c) return false
+      const b = clipBounds(c)
+      insertClip(c, at ? { x: at.x - b.w / 2, y: at.y - b.h / 2 } : { x: b.x + 2, y: b.y + 2 })
+      return true
+    },
+    /** A copy of the selection right next to it, leaving the clipboard alone. */
+    duplicate() {
+      const { nodes, notes } = picked()
+      if (!nodes.length && !notes.length) return
+      const c = copyGroup(project.value, nodes, notes)
+      const b = clipBounds(c)
+      insertClip(c, { x: b.x + 2, y: b.y + 2 })
+    },
   }
 }

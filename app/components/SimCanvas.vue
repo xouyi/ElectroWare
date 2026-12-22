@@ -4,7 +4,7 @@ import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from '@vue
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
-import { canConnect, portFull, portPosition } from '../../shared/project'
+import { canConnect, nodeBox, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
@@ -26,13 +26,15 @@ import ZoneLayer from './ZoneLayer.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
-const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject } = useProject()
+const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, copySelection, paste, duplicate } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
 
 const root = ref<HTMLElement>()
+// The parts of a multiple selection (Shift+click, Shift+drag, Ctrl+A); Vue Flow drags every selected part together.
+const groupIds = computed(() => new Set(selection.value.nodeIds))
 const focused = ref<string>()
 const flagged = computed(() => ({
   nodes: new Set(findings.value?.flatMap(f => f.nodeIds)),
@@ -104,7 +106,7 @@ const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.no
   position: stable(nodePos, n.id, zoneDrag.value?.nodes.has(n.id)
     ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
     : { x: n.x * CELL, y: n.y * CELL }),
-  selected: selection.value.nodeId === n.id,
+  selected: selection.value.nodeId === n.id || groupIds.value.has(n.id),
   data: stable(nodeData, n.id, {
     node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id),
     current: highlight.value.curNodes.has(n.id),
@@ -199,6 +201,12 @@ provide('sim-hover', hoverPin)
 // Set when a press landed within reach of a pin: the click that follows starts a wire and must not select the part.
 let pressedPin: PortRef | undefined
 let down: { x: number; y: number } | undefined
+// Shift, Ctrl or Cmd held: a click adds to the selection (or takes out), Shift+drag on empty canvas draws a selection box.
+const mod = (e: MouseEvent | KeyboardEvent) => e.shiftKey || e.ctrlKey || e.metaKey
+// The press toggled a part in the selection: the drag stop and click that follow must not select it alone.
+let modPress = false
+// The click that ends a selection box is not a click on the canvas.
+let swallowClick = false
 const snapHalf = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
 const flowAt = useFlowPoint('sim')
 function handleAt(target: EventTarget | null): PortRef | undefined {
@@ -242,6 +250,16 @@ const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data
 function onPointerDownCapture(e: PointerEvent) {
   if (onOverlay(e)) { pressedPin = undefined; down = undefined; return }
   down = { x: e.clientX, y: e.clientY }
+  modPress = false
+  const t = e.target as Element | null
+  const nodeId = t?.closest?.('.vue-flow__node')?.getAttribute('data-id') ?? undefined
+  if (!drawing.value && e.button === 0 && mod(e)) {
+    pressedPin = undefined
+    if (nodeId) { modPress = true; toggle([nodeId]); return }
+    if (e.shiftKey && !t?.closest?.('.sim-note, .sim-zone, .sim-zone-head')) { startBox(e); return }
+  }
+  // A plain press on a part outside the group lets the group go first, so only that part is dragged.
+  if (nodeId && e.button === 0 && selection.value.nodeIds && !groupIds.value.has(nodeId)) selection.value = {}
   pressedPin = drawing.value ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
   // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
   // starts a part drag from, so the click that follows starts the wire and the part stays put.
@@ -250,7 +268,13 @@ function onPointerDownCapture(e: PointerEvent) {
   if (drawing.value && handleAt(e.target)) e.stopPropagation()
 }
 function onClickCapture(e: MouseEvent) {
-  if (onOverlay(e)) return
+  if (swallowClick) {
+    swallowClick = false
+    e.stopPropagation()
+    e.preventDefault()
+    return
+  }
+  if (onOverlay(e) || (!drawing.value && mod(e))) return
   // A press near a pin tolerates a slightly longer slip than a plain click.
   if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (pressedPin ? 10 : 4)) return
   const h = handleAt(e.target)
@@ -282,7 +306,10 @@ function onClickCapture(e: MouseEvent) {
   d.corners.push(...(el ? [el] : []), c)
   d.steps.push(el ? 2 : 1)
 }
+// Where Ctrl+V pastes: the pointer, while it is over the canvas (flow px).
+let pointer: Pt | undefined
 function onPointerMove(e: PointerEvent) {
+  pointer = onOverlay(e) ? undefined : flowAt(e)
   if (onOverlay(e)) { hoverPin.value = null; return }
   const d = drawing.value
   if (!d) {
@@ -384,6 +411,15 @@ function pickWire(id: string, at?: Pt) {
 // Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
 // point is the pointerdown position, so the node follows from the first pixel (default 1 grabs at the first move).
 function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
+  zoneDrag.value = null
+  // A part of a group: the whole selection moves as one (one undo step), the wires inside it keep their shape.
+  if (groupIds.value.has(node.id)) {
+    const n = project.value.nodes.find(p => p.id === node.id)
+    const dx = n ? Math.round(node.position.x / CELL - n.x) : 0, dy = n ? Math.round(node.position.y / CELL - n.y) : 0
+    if (dx || dy) moveGroup(picked().nodes, picked().notes, dx, dy)
+    else if (!modPress) setTimeout(() => select({ nodeId: node.id }))
+    return
+  }
   let moved = false
   for (const d of dragged) {
     const x = Math.round(d.position.x / CELL), y = Math.round(d.position.y / CELL)
@@ -392,7 +428,14 @@ function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
   }
   // A press on a pin that did not move the part is the start of a wire, not a selection. Selecting mounts the inspector
   // (dozens of dropdowns for a PDH): done in the next task, so the dropped part and its wires paint first.
-  if ((moved || !pressedPin) && selection.value.nodeId !== node.id) setTimeout(() => select({ nodeId: node.id }))
+  if (!modPress && (moved || !pressedPin) && selection.value.nodeId !== node.id) setTimeout(() => select({ nodeId: node.id }))
+}
+
+/** Notes in a dragged group follow the part under the pointer. */
+function onDrag({ node }: NodeDragEvent) {
+  const notes = selection.value.noteIds
+  const n = notes?.length && groupIds.value.has(node.id) ? project.value.nodes.find(p => p.id === node.id) : undefined
+  if (n) zoneDrag.value = { id: '', dx: Math.round(node.position.x / CELL - n.x), dy: Math.round(node.position.y / CELL - n.y), nodes: new Set(), notes: new Set(notes) }
 }
 
 function select(next: { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string }) {
@@ -435,6 +478,18 @@ function onKey(e: KeyboardEvent) {
     else undo()
   }
   else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
+  else if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); chooser.value = null; pick(project.value.nodes.map(n => n.id), []) }
+  else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate() }
+  // Page text selected: the browser's own copy.
+  else if (mod && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x') && window.getSelection()?.isCollapsed !== false) {
+    if (copySelection() && e.key.toLowerCase() === 'x') deleteSelection()
+  }
+  else if (mod && e.key.toLowerCase() === 'v') {
+    // The paste event that follows brings the system clipboard (a copy from another tab); where none comes, the
+    // in-memory copy is pasted.
+    pastePending = true
+    setTimeout(() => { if (pastePending) onPaste() })
+  }
   else if (mod || e.altKey) return
   else if (e.key === 'Escape') select({})
   else if (e.key === 'r' || e.key === 'R') { if (selection.value.nodeId) rotateNode(selection.value.nodeId) }
@@ -444,13 +499,67 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === '?') keysOpen.value = !keysOpen.value
   else if (e.key === 'Delete' || e.key === 'Backspace') {
     // Only when the canvas (or nothing) has focus: a focused button or switch must not delete the part.
-    const a = document.activeElement
-    if (a && a !== document.body && !root.value?.contains(a)) return
-    if (selection.value.nodeId || selection.value.wireId || selection.value.zoneId || selection.value.noteId) { e.preventDefault(); deleteSelection() }
+    if (!canvasFocus()) return
+    const s = selection.value
+    if (s.nodeId || s.wireId || s.zoneId || s.noteId || s.nodeIds || s.noteIds) { e.preventDefault(); deleteSelection() }
+  }
+  else if (ARROWS[e.key] && canvasFocus() && (picked().nodes.length || picked().notes.length)) {
+    e.preventDefault()
+    const [x, y] = ARROWS[e.key]!, k = e.shiftKey ? 4 : 1
+    nudge(x * k, y * k)
   }
 }
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+const canvasFocus = () => {
+  const a = document.activeElement
+  return !a || a === document.body || !!root.value?.contains(a)
+}
+let pastePending = false
+// The paste event reads the system clipboard without a permission prompt.
+function onPaste(e?: ClipboardEvent) {
+  pastePending = false
+  if ((e?.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+  if (paste(e?.clipboardData?.getData('text/plain'), pointer && { x: pointer.x / CELL, y: pointer.y / CELL })) e?.preventDefault()
+}
+// Shift held over the canvas: the cursor says a drag now draws a selection box.
+const shiftHeld = ref(false)
+const onShift = (e: KeyboardEvent) => { shiftHeld.value = e.shiftKey }
+const offShift = () => { shiftHeld.value = false }
+const LISTENERS = [['keydown', onKey], ['keydown', onShift], ['keyup', onShift], ['blur', offShift], ['paste', onPaste]] as const
+onMounted(() => { for (const [k, f] of LISTENERS) window.addEventListener(k, f as EventListener) })
+onBeforeUnmount(() => { for (const [k, f] of LISTENERS) window.removeEventListener(k, f as EventListener) })
+
+// Shift+drag on empty canvas: a selection box (flow px). Parts and notes it touches join the selection on release.
+const box = ref<{ x: number; y: number; w: number; h: number } | null>(null)
+function startBox(e: PointerEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  const el = root.value!
+  el.setPointerCapture(e.pointerId)
+  const a = flowAt(e)
+  box.value = { x: a.x, y: a.y, w: 0, h: 0 }
+  const move = (ev: PointerEvent) => {
+    const b = flowAt(ev)
+    box.value = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
+  }
+  const end = () => {
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', end)
+    el.removeEventListener('pointercancel', end)
+    const r = box.value
+    box.value = null
+    swallowClick = true
+    setTimeout(() => { swallowClick = false })
+    if (!r || r.w < 4 || r.h < 4) return
+    const hit = (b: { x: number; y: number; w: number; h: number }) =>
+      b.x * CELL < r.x + r.w && (b.x + b.w) * CELL > r.x && b.y * CELL < r.y + r.h && (b.y + b.h) * CELL > r.y
+    const cur = picked()
+    pick([...cur.nodes, ...project.value.nodes.filter(n => hit(nodeBox(n))).map(n => n.id)], [...cur.notes, ...(project.value.notes ?? []).filter(hit).map(n => n.id)])
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', end)
+  el.addEventListener('pointercancel', end)
+}
 
 function focusNode(id: string) {
   const n = findNode(id)
@@ -515,9 +624,9 @@ function fitAll() {
 }
 /** Zooms to the selected part, or to the two parts a selected wire joins. */
 function zoomToSelection() {
-  const { nodeId, wireId } = selection.value
+  const { wireId } = selection.value
   const w = wireId ? project.value.wires.find(x => x.id === wireId) : undefined
-  const ids = nodeId ? [nodeId] : w ? [w.from[0], w.to[0]] : []
+  const ids = picked().nodes.length ? picked().nodes : w ? [w.from[0], w.to[0]] : []
   if (ids.length) fitView({ nodes: ids, padding: 0.3, maxZoom: 2, duration: 300 })
 }
 const keysOpen = ref(false)
@@ -525,8 +634,16 @@ const KEYS: [string, string][] = [
   ['Uca tıkla', 'Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir'],
   ['Esc / sağ tık', 'Çizimi ya da seçimi bırak'],
   ['Backspace', 'Çizerken son köşeyi sil'],
+  ['Shift+tık', 'Parçayı seçime ekle ya da çıkar (Ctrl+tık da olur)'],
+  ['Shift+sürükle', 'Boş yerde kutu çiz: içindeki parçaları seç'],
+  ['Shift+alan adı', 'Alandaki parçaları seçime ekle'],
+  ['Ctrl+A', 'Tüm parçaları seç'],
   ['Delete', 'Seçili parçayı, kabloyu, alanı ya da notu sil'],
   ['R', 'Seçili parçayı döndür'],
+  ['Oklar', 'Seçimi bir kare kaydır (Shift ile 4 kare)'],
+  ['Ctrl+C / Ctrl+X', 'Seçimi kopyala / kes (aradaki kablolarla)'],
+  ['Ctrl+V', 'İmlecin olduğu yere yapıştır'],
+  ['Ctrl+D', 'Seçimi yanına çoğalt'],
   ['Ctrl+Z', 'Geri al'],
   ['Ctrl+Y / Ctrl+Shift+Z', 'Yinele'],
   ['Boşlukta sürükle', 'Tuvali kaydır (Space basılıyken her yerde)'],
@@ -551,12 +668,14 @@ defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await
   <div
     ref="root"
     class="relative size-full"
+    :class="shiftHeld && !drawing && '[&_.vue-flow__pane]:cursor-crosshair!'"
     @dragover.prevent
     @drop.prevent="onDrop"
     @pointerdown.capture="onPointerDownCapture"
     @click.capture="onClickCapture"
     @contextmenu.capture="cancelDraw"
     @pointermove="onPointerMove"
+    @pointerleave="pointer = undefined"
   >
     <svg class="absolute size-0" aria-hidden="true">
       <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>
@@ -585,8 +704,10 @@ defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await
       class="bg-card"
       @connect="onConnect"
       @move="onMove"
+      :elements-selectable="false"
+      @node-drag="onDrag"
       @node-drag-stop="onDragStop"
-      @node-click="({ node }) => select({ nodeId: node.id })"
+      @node-click="({ node, event }) => !mod(event as MouseEvent) && select({ nodeId: node.id })"
       @edge-click="onEdgeClick"
       @pane-click="select({})"
     >
@@ -598,6 +719,12 @@ defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await
           data-export-skip
           class="pointer-events-none absolute border-2 border-dashed"
           :style="{ left: `${rubber.x * CELL}px`, top: `${rubber.y * CELL}px`, width: `${rubber.w * CELL}px`, height: `${rubber.h * CELL}px`, zIndex: 3000, borderColor: armed?.kind === 'zone' ? `var(--color-zone-${armed.color})` : 'var(--elf-primary)', background: 'color-mix(in srgb, var(--elf-primary) 10%, transparent)' }"
+        />
+        <div
+          v-if="box"
+          data-export-skip
+          class="pointer-events-none absolute border border-dashed border-primary"
+          :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, zIndex: 3000, background: 'color-mix(in srgb, var(--elf-primary) 8%, transparent)' }"
         />
         <svg v-if="drawing" data-export-skip class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
           <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
@@ -671,7 +798,7 @@ defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await
         type="button"
         class="border-l border-border px-2 py-1 hover:bg-accent disabled:opacity-40"
         title="Seçili öğeye yakınlaş"
-        :disabled="!selection.nodeId && !selection.wireId"
+        :disabled="!selection.nodeId && !selection.wireId && !selection.nodeIds?.length"
         @click="zoomToSelection"
       >Seçime git</button>
       <ElfPopover v-model:open="keysOpen">
@@ -696,6 +823,7 @@ defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await
         <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
           <li>Soldaki listeden bir parçaya <span class="text-foreground">tıkla</span> ya da onu tuvale <span class="text-foreground">sürükle</span>.</li>
           <li>Kablo için bir <span class="text-foreground">uca tıkla</span>, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.</li>
+          <li>Birden çok parça için <span class="text-foreground">Shift</span> ile tıkla ya da boş yerde Shift ile sürükle; Ctrl+C / Ctrl+V ile kopyala.</li>
           <li>Bitince üstteki <span class="text-foreground">Doğrula</span> ile devreyi denetle.</li>
         </ol>
         <div class="mb-1 text-xs text-muted-foreground">Ya da hazır bir örnekle başla:</div>

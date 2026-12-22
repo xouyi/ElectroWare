@@ -138,11 +138,31 @@ function items(p: Project, nodeIds: string[], noteIds: string[]): Item[] {
     ...(p.notes ?? []).filter(n => b.has(n.id)).map(n => ({ kind: 'note' as const, id: n.id, x: n.x, y: n.y, w: n.w, h: n.h })),
   ]
 }
-function apply(p: Project, list: Item[], to: (it: Item) => { x: number; y: number }): Project {
+/**
+ * What align and distribute move as one block: parts wired to each other inside the selection stay together (four
+ * copied swerve modules line up as modules), unless the whole selection is one such block (then every item counts).
+ */
+function blocks(p: Project, list: Item[]) {
+  const root = new Map(list.map(i => [i.id, i.id]))
+  const find = (id: string): string => (root.get(id) === id ? id : find(root.get(id)!))
+  for (const w of internalWires(p, new Set(list.filter(i => i.kind === 'node').map(i => i.id)))) root.set(find(w.from[0]), find(w.to[0]))
+  const groups = new Map<string, Item[]>()
+  for (const i of list) groups.set(find(i.id), [...groups.get(find(i.id)) ?? [], i])
+  const parts = groups.size > 1 ? [...groups.values()] : list.map(i => [i])
+  return parts.map((members) => {
+    const x = Math.min(...members.map(i => i.x)), y = Math.min(...members.map(i => i.y))
+    return { members, x, y, w: Math.max(...members.map(i => i.x + i.w)) - x, h: Math.max(...members.map(i => i.y + i.h)) - y }
+  })
+}
+type Block = ReturnType<typeof blocks>[number]
+
+/** Moves every block to its new top-left corner (rounded to whole cells) as one rigid piece. */
+function apply(p: Project, list: Block[], to: (b: Block) => { x: number; y: number }): Project {
   const nodes: Delta = new Map(), notes: Delta = new Map()
-  for (const it of list) {
-    const t = to(it)
-    ;(it.kind === 'node' ? nodes : notes).set(it.id, [Math.round(t.x) - it.x, Math.round(t.y) - it.y])
+  for (const b of list) {
+    const t = to(b)
+    const d: [number, number] = [Math.round(t.x) - b.x, Math.round(t.y) - b.y]
+    for (const it of b.members) (it.kind === 'node' ? nodes : notes).set(it.id, d)
   }
   return shift(p, nodes, notes)
 }
@@ -151,7 +171,7 @@ export type Align = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
 
 /** Lines the selected parts and notes up on an edge or centre of their common bounds, snapped to whole cells. */
 export function alignGroup(p: Project, nodeIds: string[], noteIds: string[], mode: Align): Project {
-  const list = items(p, nodeIds, noteIds)
+  const list = blocks(p, items(p, nodeIds, noteIds))
   if (list.length < 2) return p
   const x0 = Math.min(...list.map(i => i.x)), x1 = Math.max(...list.map(i => i.x + i.w))
   const y0 = Math.min(...list.map(i => i.y)), y1 = Math.max(...list.map(i => i.y + i.h))
@@ -164,11 +184,11 @@ export function alignGroup(p: Project, nodeIds: string[], noteIds: string[], mod
 /** Equal gaps between the selected items along x or y; the first and last stay where they are. Needs three or more. */
 export function distributeGroup(p: Project, nodeIds: string[], noteIds: string[], axis: 'x' | 'y'): Project {
   const size = axis === 'x' ? 'w' : 'h'
-  const list = items(p, nodeIds, noteIds).sort((a, b) => a[axis] - b[axis])
+  const list = blocks(p, items(p, nodeIds, noteIds)).sort((a, b) => a[axis] - b[axis])
   if (list.length < 3) return p
   const first = list[0]!, last = list.at(-1)!
   const gap = (last[axis] + last[size] - first[axis] - list.reduce((s, i) => s + i[size], 0)) / (list.length - 1)
-  const pos = new Map<Item, number>()
+  const pos = new Map<Block, number>()
   let at = first[axis]
   for (const it of list) { pos.set(it, at); at += it[size] + gap }
   return apply(p, list, it => (axis === 'x' ? { x: pos.get(it)!, y: it.y } : { x: it.x, y: pos.get(it)! }))

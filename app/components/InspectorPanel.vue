@@ -8,7 +8,11 @@ import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 import { FUSE_OPTIONS } from '../../shared/engine/fuses'
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText } = useProject()
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, align, distribute, copySelection, duplicate } = useProject()
+const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
+const ALIGN = [
+  ['left', 'Sol'], ['hcenter', 'Yatay orta'], ['right', 'Sağ'], ['top', 'Üst'], ['vcenter', 'Dikey orta'], ['bottom', 'Alt'],
+] as const
 const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
 const note = computed(() => project.value.notes?.find(n => n.id === selection.value.noteId))
 const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.value.id) : []).map((id) => {
@@ -250,12 +254,35 @@ const onSlot = (slotId: string, v: unknown) => {
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Notu sil</ElfButton>
     </template>
 
+    <template v-else-if="group">
+      <div class="font-semibold">{{ [group.nodes && `${group.nodes} parça`, group.notes && `${group.notes} not`].filter(Boolean).join(', ') }} seçili</div>
+      <p class="text-xs text-muted-foreground">Seçili bir parçayı sürükleyince hepsi birlikte taşınır; aralarındaki kablolar da gelir. Oklarla bir kare kaydır.</p>
+      <div class="flex flex-col gap-1">
+        <div class="text-xs font-semibold uppercase text-muted-foreground">Hizala</div>
+        <div class="grid grid-cols-3 gap-1">
+          <ElfButton v-for="[m, t] in ALIGN" :key="m" variant="outline" size="sm" @click="align(m)">{{ t }}</ElfButton>
+        </div>
+      </div>
+      <div class="flex flex-col gap-1">
+        <div class="text-xs font-semibold uppercase text-muted-foreground">Dağıt</div>
+        <div class="grid grid-cols-2 gap-1">
+          <ElfButton variant="outline" size="sm" :disabled="group.nodes + group.notes < 3" title="Aralıkları eşitle (en az 3 öğe)" @click="distribute('x')">Yatay</ElfButton>
+          <ElfButton variant="outline" size="sm" :disabled="group.nodes + group.notes < 3" title="Aralıkları eşitle (en az 3 öğe)" @click="distribute('y')">Dikey</ElfButton>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <ElfButton variant="outline" size="sm" title="Ctrl+C" @click="copySelection()">Kopyala</ElfButton>
+        <ElfButton variant="outline" size="sm" title="Ctrl+D" @click="duplicate">Çoğalt</ElfButton>
+        <ElfButton variant="destructive" size="sm" title="Delete" @click="deleteSelection">Sil</ElfButton>
+      </div>
+    </template>
+
     <template v-else>
       <div>
         <div class="text-xs text-muted-foreground">Proje</div>
         <div class="font-semibold">{{ project.name }}</div>
       </div>
-      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç.</p>
+      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç. Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle.</p>
     </template>
   </div>
 </template>

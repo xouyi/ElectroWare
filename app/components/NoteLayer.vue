@@ -7,7 +7,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const props = defineProps<{ zoneDrag: ZoneDrag | null }>()
 const CELL = 16
-const { project, selection, moveNote, resizeNote, setNoteText } = useProject()
+const { project, selection, moveNote, resizeNote, setNoteText, toggle } = useProject()
 const { editing } = useDraw()
 const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
 
@@ -75,10 +75,10 @@ function finish(n: Note, e: Event, keep: boolean) {
         overflow: 'visible',
       }"
       :title="n.text || undefined"
-      @pointerdown.stop="!open(n.id) && startMove(n, $event)"
+      @pointerdown.stop="!open(n.id) && ($event.shiftKey || $event.ctrlKey || $event.metaKey ? toggle([], [n.id]) : startMove(n, $event))"
       @dblclick.stop="editing = { kind: 'note', id: n.id }"
     >
-      <div v-if="selection.noteId === n.id" data-export-skip class="pointer-events-none absolute -inset-[3px] border-2" style="border-color: var(--zone)" />
+      <div v-if="selection.noteId === n.id || selection.noteIds?.includes(n.id)" data-export-skip class="pointer-events-none absolute -inset-[3px] border-2" style="border-color: var(--zone)" />
       <div
         v-if="selection.noteId === n.id && !open(n.id)"
         data-export-skip

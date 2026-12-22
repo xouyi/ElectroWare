@@ -9,7 +9,7 @@ export interface ZoneDrag { id: string; dx: number; dy: number; nodes: Set<strin
 
 const emit = defineEmits<{ drag: [ZoneDrag | null] }>()
 const CELL = 16
-const { project, selection, moveZone, resizeZone, renameZone } = useProject()
+const { project, selection, moveZone, resizeZone, renameZone, picked, pick } = useProject()
 const { editing } = useDraw()
 const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
 
@@ -33,6 +33,11 @@ const shown = computed(() => (project.value.zones ?? []).map((z) => {
 const cellAt = (e: PointerEvent) => {
   const p = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
   return { x: p.x / CELL, y: p.y / CELL }
+}
+
+/** Shift+press on the name: every part inside the zone joins the selection. */
+function addParts(z: Zone) {
+  pick([...picked().nodes, ...nodesInZone(project.value, z.id)], picked().notes)
 }
 
 function startMove(z: Zone, e: PointerEvent) {
@@ -141,8 +146,8 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
         <div
           class="nodrag nopan pointer-events-auto -ml-px flex max-w-[60%] shrink-0 cursor-move items-center px-1.5 text-xs leading-none font-semibold whitespace-nowrap text-[#050505]"
           style="background: var(--zone)"
-          :title="`${z.name}${z.description ? ` — ${z.description}` : ''} · sürükle: taşı, çift tıkla: yeniden adlandır`"
-          @pointerdown.stop="!nameOpen(z.id) && startMove(z, $event)"
+          :title="`${z.name}${z.description ? ` — ${z.description}` : ''} · sürükle: taşı, çift tıkla: yeniden adlandır, Shift+tıkla: parçalarını seç`"
+          @pointerdown.stop="!nameOpen(z.id) && ($event.shiftKey ? addParts(z) : startMove(z, $event))"
           @dblclick.stop="editing = { kind: 'zone', id: z.id }"
         >
           <input

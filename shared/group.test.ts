@@ -118,6 +118,21 @@ describe('align and distribute', () => {
     expect(distributeGroup(three(), ['a', 'b', 'c'], [], 'x').nodes.map(n => n.x)).toEqual([0, 15, 30])
     expect(distributeGroup(three(), ['a', 'b', 'c'], [], 'y').nodes.map(n => n.y)).toEqual([0, 5, 9])
   })
+  test('parts wired to each other move as one block, unless the whole selection is one block', () => {
+    let p = module()
+    const c = copyGroup(p, ['k1', 'k2', 'cc'], [])
+    const r = pasteClip(p, c, { x: 0, y: 30 })
+    p = r.project
+    const all = ['k1', 'k2', 'cc', ...r.nodeIds]
+    const top = alignGroup(p, all, [], 'left')
+    const at = (q: Project, id: string) => q.nodes.find(n => n.id === id)!
+    // Both modules keep their own layout and share a left edge.
+    expect(at(top, r.nodeIds[0]!).x).toBe(0)
+    expect(at(top, r.nodeIds[1]!).x - at(top, r.nodeIds[0]!).x).toBe(12)
+    expect(at(top, 'k2').x).toBe(12)
+    // One wired block alone: its parts align with each other.
+    expect(at(alignGroup(module(), ['k1', 'k2', 'cc'], [], 'top'), 'cc').y).toBe(0)
+  })
   test('already aligned is the same project', () => {
     const p = alignGroup(three(), ['a', 'b', 'c'], [], 'top')
     expect(alignGroup(p, ['a', 'b', 'c'], [], 'top')).toBe(p)
