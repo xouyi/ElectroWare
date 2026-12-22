@@ -285,7 +285,7 @@ test('the swerve wiring keeps every wire on its own lane and no corner inside a 
       if (hi <= lo) continue
       // Stacked roboRIO pins (power, RSL) force a shared approach, allowed only within that part's own body.
       const mid = (lo + hi) / 2, at = vert ? [a[k2], lo, a[k2], hi] : [lo, a[k2], hi, a[k2]]
-      if (shared.some(id => inside(id, at[0]!, at[1]!, true) && inside(id, at[2]!, at[3]!, true))) continue
+      if (shared.includes('rio') && inside('rio', at[0]!, at[1]!, true) && inside('rio', at[2]!, at[3]!, true)) continue
       overlaps.push(`${w.id}/${v.id} at ${k2}=${a[k2] / CELL} around ${mid / CELL}`)
     }
   }))
