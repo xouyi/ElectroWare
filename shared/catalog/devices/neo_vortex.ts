@@ -1,8 +1,13 @@
 // Sources:
 // https://docs.revrobotics.com/brushless/neo/vortex (REV-21-1652; 79.7 mm docked body, 60 mm footprint;
 //   no motor wires, docking connections for motor phases and sensor, docks to a SPARK Flex or Solo Adapter)
-// Side view, shaft on the left, docking face on the right edge. REV does not letter the docking
-// contacts (no A/B/C or U/V/W on the page); A/B/C are this catalog's names, matched to the SPARK Flex.
+// https://revrobotics.com/content/cad/NEO-Vortex-Moter-and-SPARK-Flex-Motor-Controller-with-8mm-Shaft.STEP (REV's CAD
+//   model of the docked pair, linked from https://www.revrobotics.com/rev-21-1652/)
+// Docking-face view (the face the SPARK Flex covers), rendered orthographically from the STEP model with the SPARK Flex
+// parts left out; colours from the model except the white cover part drawn dark grey and the contacts drawn gold.
+// The three phase contacts sit on the left, the sensor connector at the bottom. REV does not letter the docking
+// contacts (no A/B/C or U/V/W on the page); A/B/C are this catalog's names, top to bottom, matched to the SPARK Flex
+// contact each one mates with in the model.
 import type { DeviceDef } from '../types'
 
 export const neoVortex: DeviceDef = {
@@ -11,12 +16,14 @@ export const neoVortex: DeviceDef = {
   description: "REV NEO Vortex: SPARK Flex'in doğrudan arkasına takılabilen fırçasız motor.",
   hint: "A, B ve C fazlarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
   category: 'motor',
-  width: 10, // 79.7 mm
-  height: 8, // 60 mm
+  width: 8, // 60 mm footprint, docking face
+  height: 7, // 50.8 mm narrow side
+  image: '/devices/neo_vortex.png',
   role: 'motor',
+  // Port x/y measured from public/devices/neo_vortex.png.
   ports: [
-    { id: 'a', label: 'A', kind: 'motor_phase', x: 10, y: 3 },
-    { id: 'b', label: 'B', kind: 'motor_phase', x: 10, y: 4 },
-    { id: 'c', label: 'C', kind: 'motor_phase', x: 10, y: 5 },
+    { id: 'a', label: 'A', kind: 'motor_phase', x: 1.56, y: 2.04 },
+    { id: 'b', label: 'B', kind: 'motor_phase', x: 1.09, y: 3.44 },
+    { id: 'c', label: 'C', kind: 'motor_phase', x: 1.56, y: 4.85 },
   ],
 }
