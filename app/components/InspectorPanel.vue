@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { catalog } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
-import { ZONE_COLORS } from '../../shared/project'
+import { ZONE_COLORS, nodesInZone } from '../../shared/project'
 import type { ZoneColor } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection, renameZone, recolorZone } = useProject()
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection, renameZone, recolorZone, describeZone, recolorNote, setNoteText } = useProject()
 const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
+const note = computed(() => project.value.notes?.find(n => n.id === selection.value.noteId))
+const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.value.id) : []).map((id) => {
+  const n = project.value.nodes.find(x => x.id === id)!
+  return { id, text: n.label ?? catalog[n.device]?.shortName ?? catalog[n.device]?.name ?? n.device }
+}))
 const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor' }
 
 const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
@@ -156,8 +161,54 @@ const onSlot = (slotId: string, v: unknown) => {
           />
         </div>
       </div>
-      <p class="text-xs text-muted-foreground">Alanı adından ya da kenarından sürükleyerek taşıyın; içindeki parçalar da taşınır. Köşelerden boyutlandırın. Silmek yalnızca alanı kaldırır.</p>
+      <ElfField label="Açıklama">
+        <ElfFieldControl>
+          <ElfInput :model-value="zone.description ?? ''" maxlength="120" placeholder="Örn. İki flywheel, bir hood" @change="describeZone(zone.id, ($event.target as HTMLInputElement).value)" />
+        </ElfFieldControl>
+      </ElfField>
+      <div class="flex flex-col gap-1">
+        <div class="text-xs font-semibold uppercase text-muted-foreground">İçindeki parçalar ({{ inZone.length }})</div>
+        <ul v-if="inZone.length" class="flex flex-col gap-0.5 text-xs">
+          <li v-for="x in inZone" :key="x.id" class="truncate border border-border px-1.5 py-0.5">{{ x.text }}</li>
+        </ul>
+        <p v-else class="text-xs text-muted-foreground">Bu alanda henüz parça yok.</p>
+      </div>
+      <p class="text-xs text-muted-foreground">Alanı adından ya da kenarından sürükleyerek taşıyın; içindeki parçalar ve notlar da taşınır. Kenar ve köşelerden boyutlandırın. Silmek yalnızca alanı kaldırır.</p>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Alanı sil</ElfButton>
+    </template>
+
+    <template v-else-if="note">
+      <div class="font-semibold">Not</div>
+      <ElfField label="Metin">
+        <ElfFieldControl>
+          <textarea
+            :value="note.text"
+            maxlength="500"
+            rows="5"
+            class="w-full resize-y border border-input bg-transparent px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Not metni"
+            @change="setNoteText(note.id, ($event.target as HTMLTextAreaElement).value)"
+          />
+        </ElfFieldControl>
+      </ElfField>
+      <div class="flex flex-col gap-1">
+        <span class="text-sm">Renk</span>
+        <div class="flex gap-1">
+          <button
+            v-for="c in ZONE_COLORS"
+            :key="c"
+            type="button"
+            class="size-6 border-2"
+            :class="(note.color ?? 'amber') === c ? 'border-foreground' : 'border-transparent'"
+            :style="{ background: `var(--color-zone-${c})` }"
+            :aria-label="ZONE_NAMES[c]"
+            :title="ZONE_NAMES[c]"
+            @click="recolorNote(note.id, c)"
+          />
+        </div>
+      </div>
+      <p class="text-xs text-muted-foreground">Çift tıklayarak tuvalde yazın, sürükleyerek taşıyın, sağ alt köşeden boyutlandırın.</p>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Notu sil</ElfButton>
     </template>
 
     <template v-else>
@@ -165,7 +216,7 @@ const onSlot = (slotId: string, v: unknown) => {
         <div class="text-xs text-muted-foreground">Proje</div>
         <div class="font-semibold">{{ project.name }}</div>
       </div>
-      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça ya da kablo seçin.</p>
+      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seçin.</p>
     </template>
   </div>
 </template>

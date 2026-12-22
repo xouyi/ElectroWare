@@ -3,8 +3,8 @@ import { catalog } from '../../shared/catalog'
 import { validate } from '../../shared/engine/validate'
 import type { Finding } from '../../shared/engine/validate'
 import { createHistory } from '../../shared/history'
-import { addWire, addZone, emptyProject, moveZone, parseProject, recolorZone, removeNode, removeZone, renameZone, resizeZone } from '../../shared/project'
-import type { PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
+import { addNote, addWire, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
+import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
 const KEY = 'novatron-sim:project'
 
@@ -22,7 +22,7 @@ function load(): Project {
 }
 
 const project = ref<Project>(load())
-const selection = ref<{ nodeId?: string; wireId?: string; zoneId?: string }>({})
+const selection = ref<{ nodeId?: string; wireId?: string; zoneId?: string; noteId?: string }>({})
 const paired = ref(true)
 const findings = ref<Finding[] | null>(null)
 const history = createHistory<Project>()
@@ -118,10 +118,11 @@ export function useProject() {
     moveNode: (id: string, x: number, y: number) => commit(p => mapNode(p, id, n => ({ ...n, x, y }))),
     rotateNode: (id: string) => commit(p => mapNode(p, id, n => ({ ...n, rotation: ((n.rotation + 90) % 360) as Rotation }))),
     deleteSelection() {
-      const { nodeId, wireId, zoneId } = selection.value
+      const { nodeId, wireId, zoneId, noteId } = selection.value
       if (nodeId) commit(p => removeNode(p, nodeId))
       else if (wireId) commit(p => ({ ...p, wires: p.wires.filter(w => w.id !== wireId) }))
       else if (zoneId) commit(p => removeZone(p, zoneId))
+      else if (noteId) commit(p => removeNote(p, noteId))
       selection.value = {}
     },
     connect: (from: PortRef, to: PortRef, waypoints: [number, number][] = []) => commit(p => addWire(p, from, to, paired.value, waypoints)),
@@ -142,6 +143,18 @@ export function useProject() {
     resizeZone: (id: string, r: { x: number; y: number; w: number; h: number }) => commit(p => resizeZone(p, id, r)),
     renameZone: (id: string, name: string) => commit(p => renameZone(p, id, name)),
     recolorZone: (id: string, color: ZoneColor) => commit(p => recolorZone(p, id, color)),
+    describeZone: (id: string, text: string) => commit(p => setZoneDescription(p, id, text)),
+    addNote(n: Omit<Note, 'id'>) {
+      commit((p) => {
+        const next = addNote(p, n)
+        if (next !== p) selection.value = { noteId: next.notes!.at(-1)!.id }
+        return next
+      })
+    },
+    moveNote: (id: string, x: number, y: number) => commit(p => moveNote(p, id, x, y)),
+    resizeNote: (id: string, r: { x: number; y: number; w: number; h: number }) => commit(p => resizeNote(p, id, r)),
+    setNoteText: (id: string, text: string) => commit(p => setNoteText(p, id, text)),
+    recolorNote: (id: string, color: ZoneColor) => commit(p => recolorNote(p, id, color)),
     setSlot: (nodeId: string, slotId: string, amps: number | undefined) => commit(p => mapNode(p, nodeId, (n) => {
       if (n.slots?.[slotId] === amps) return n
       const { [slotId]: _drop, ...rest } = n.slots ?? {}

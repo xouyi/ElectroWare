@@ -9,12 +9,14 @@ import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
 import type { PortRef } from '../../shared/project'
 
-export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean }
+export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean; highlighted: boolean }
 
 const props = defineProps<NodeProps<DeviceData>>()
 const { connectionStartHandle, updateNodeInternals, findNode } = useVueFlow()
 // Wire being drawn by clicks (SimCanvas): its start pin and the pin a click would take.
 const draw = inject<Ref<{ from: PortRef; target?: PortRef } | null>>('sim-draw', ref(null))
+// The pin a click would start a wire from (nearest within reach of the pointer).
+const hover = inject<Ref<PortRef | null>>('sim-hover', ref(null))
 
 const CELL = 16
 const PIN_COLOR: Record<PortKind, string> = {
@@ -57,7 +59,7 @@ const startPort = computed(() => {
 
 function pinState(port: PortDef) {
   const s = startPort.value
-  if (!s?.port) return ''
+  if (!s?.port) return hover.value?.[0] === props.id && hover.value[1] === port.id ? 'is-target' : ''
   if (s.nodeId === props.id && s.port.id === port.id) return 'is-from'
   const t = draw.value?.target
   if (t && t[0] === props.id && t[1] === port.id) return 'is-target'
@@ -109,7 +111,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
   <div
     class="group relative"
     :class="[
-      data.focused ? 'outline-2 outline-offset-2 outline-destructive' : data.flagged ? 'outline-1 outline-offset-2 outline-destructive' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
+      data.focused ? 'outline-2 outline-offset-2 outline-destructive' : data.flagged ? 'outline-1 outline-offset-2 outline-destructive' : data.highlighted ? 'outline-2 outline-offset-2 outline-primary' : selected ? 'outline-1 outline-offset-2 outline-primary' : '',
     ]"
     :style="{ width: `${boxW}px`, height: `${boxH}px` }"
     :aria-label="def.name"

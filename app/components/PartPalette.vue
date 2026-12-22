@@ -4,6 +4,7 @@ import { catalog } from '../../shared/catalog'
 import type { DeviceDef } from '../../shared/catalog'
 
 const { addNode } = useProject()
+const { armed, armZone, armNote } = useDraw()
 const { vueFlowRef, screenToFlowCoordinate } = useVueFlow('sim')
 const query = ref('')
 
@@ -42,6 +43,33 @@ function addAtCenter(d: DeviceDef) {
     <h2 class="text-xs font-semibold uppercase text-muted-foreground">Parçalar</h2>
     <ElfInput v-model="query" type="search" placeholder="Ara..." aria-label="Parça ara" />
     <div class="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
+      <section v-if="!query.trim()" class="flex flex-col gap-1">
+        <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Alanlar ve notlar</h3>
+        <div class="grid grid-cols-2 gap-1">
+          <button
+            v-for="z in ZONE_PRESETS"
+            :key="z.name"
+            type="button"
+            class="flex items-center gap-1.5 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent"
+            :class="armed?.kind === 'zone' && armed.name === (z.name === 'Boş alan' ? '' : z.name) ? 'border-primary' : ''"
+            :title="`${z.name}: tuvalde sürükleyerek çiz`"
+            @click="armZone(z.name, z.color)"
+          >
+            <span class="size-2.5 shrink-0" :style="{ background: `var(--color-zone-${z.color})` }" />
+            <span class="min-w-0 flex-1 truncate">{{ z.name }}</span>
+          </button>
+          <button
+            type="button"
+            class="col-span-2 flex items-center gap-1.5 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent"
+            :class="armed?.kind === 'note' ? 'border-primary' : ''"
+            title="Not: tuvalde sürükleyerek çiz"
+            @click="armNote()"
+          >
+            <span class="size-2.5 shrink-0 bg-primary" />
+            <span class="min-w-0 flex-1 truncate">Not ekle</span>
+          </button>
+        </div>
+      </section>
       <section v-for="g in groups" :key="g.id" class="flex flex-col gap-1">
         <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{{ g.title }}</h3>
         <button

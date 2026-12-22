@@ -17,12 +17,15 @@ import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
 import WireEdge from './WireEdge.vue'
 import type { WireData } from './WireEdge.vue'
+import NoteLayer from './NoteLayer.vue'
 import ZoneLayer from './ZoneLayer.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
-const { project, selection, findings, addNode, addZone, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
+const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, viewport } = useVueFlow('sim')
+const { armed, editing } = useDraw()
+const { open: guideOpen, steps: guideSteps, index: guideIndex } = useGuide()
 
 const root = ref<HTMLElement>()
 const focused = ref<string>()
@@ -30,6 +33,12 @@ const flagged = computed(() => ({
   nodes: new Set(findings.value?.flatMap(f => f.nodeIds)),
   wires: new Set(findings.value?.flatMap(f => f.wireIds)),
 }))
+
+// The current guide step's parts and wires get the primary outline (the red one is for validation findings).
+const highlight = computed(() => {
+  const s = guideOpen.value && guideSteps.value[0]?.id !== 'empty' ? guideSteps.value[Math.min(guideIndex.value, guideSteps.value.length - 1)] : undefined
+  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds) }
+})
 
 // Parts inside a zone being moved ride along until the drop commits the move.
 const zoneDrag = ref<ZoneDrag | null>(null)
@@ -40,7 +49,7 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
     ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
     : { x: n.x * CELL, y: n.y * CELL },
   selected: selection.value.nodeId === n.id,
-  data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id) },
+  data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id) },
 })))
 
 // Part bodies for wire routing, kept as the same array until a part moves, turns, appears or goes.
@@ -76,7 +85,7 @@ const edges = computed<Edge<WireData>[]>(() => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: 2000,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id) },
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id) },
     }
   })
 })
@@ -119,6 +128,11 @@ interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; c
 const drawing = ref<Drawing | null>(null)
 // DeviceNode dims incompatible pins and lights the one a click would take.
 provide('sim-draw', drawing)
+// The pin a click would start a wire from while none is being drawn (DeviceNode lights it).
+const hoverPin = ref<PortRef | null>(null)
+provide('sim-hover', hoverPin)
+// Set when a press landed within reach of a pin: the click that follows starts a wire and must not select the part.
+let pressedPin = false
 let down: { x: number; y: number } | undefined
 const snapHalf = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
 const flowAt = (e: { clientX: number; clientY: number }) => screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
@@ -140,8 +154,19 @@ function pinNear(from: PortRef, at: Pt, under?: PortRef): { target?: PortRef; ne
   const ok = under && fits(from, under) ? under : ranked.find(q => fits(from, q.ref))?.ref
   return { target: ok, near: ranked[0]?.ref }
 }
+/** Nearest pin within SNAP screen px of a flow point. */
+function pinAt(at: Pt): PortRef | undefined {
+  const r = SNAP / viewport.value.zoom
+  let best: { ref: PortRef; d: number } | undefined
+  for (const q of allPins.value) {
+    const d = Math.hypot(q.x - at.x, q.y - at.y)
+    if (d <= r && (!best || d < best.d)) best = { ref: q.ref, d }
+  }
+  return best?.ref
+}
 function onPointerDownCapture(e: PointerEvent) {
   down = { x: e.clientX, y: e.clientY }
+  pressedPin = !drawing.value && !!(handleAt(e.target) ?? pinAt(flowAt(e)))
   // While drawing, a pin press must not start Vue Flow's own drag connection.
   if (drawing.value && handleAt(e.target)) e.stopPropagation()
 }
@@ -150,7 +175,12 @@ function onClickCapture(e: MouseEvent) {
   const h = handleAt(e.target)
   const d = drawing.value
   if (!d) {
-    if (h) drawing.value = { from: h, corners: [], steps: [], cursor: flowAt(e), client: { x: e.clientX, y: e.clientY } }
+    const from = h ?? pinAt(flowAt(e))
+    if (!from) return
+    e.stopPropagation()
+    e.preventDefault()
+    hoverPin.value = null
+    drawing.value = { from, corners: [], steps: [], cursor: flowAt(e), client: { x: e.clientX, y: e.clientY } }
     return
   }
   e.stopPropagation()
@@ -172,7 +202,11 @@ function onClickCapture(e: MouseEvent) {
 }
 function onPointerMove(e: PointerEvent) {
   const d = drawing.value
-  if (!d) return
+  if (!d) {
+    const q = e.buttons ? undefined : pinAt(flowAt(e))
+    if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
+    return
+  }
   d.cursor = flowAt(e)
   d.client = { x: e.clientX, y: e.clientY }
   const { target, near } = pinNear(d.from, d.cursor, handleAt(e.target))
@@ -227,15 +261,17 @@ function onEdgeClick({ edge, event }: EdgeMouseEvent) {
 // Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
 // point is the pointerdown position, so the node follows from the first pixel (default 1 grabs at the first move).
 function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
-  select({ nodeId: node.id })
+  let moved = false
   for (const d of dragged) {
     const x = Math.round(d.position.x / CELL), y = Math.round(d.position.y / CELL)
     const n = project.value.nodes.find(p => p.id === d.id)
-    if (n && (n.x !== x || n.y !== y)) moveNode(d.id, x, y)
+    if (n && (n.x !== x || n.y !== y)) { moveNode(d.id, x, y); moved = true }
   }
+  // A press on a pin that did not move the part is the start of a wire, not a selection.
+  if (moved || !pressedPin) select({ nodeId: node.id })
 }
 
-function select(next: { nodeId?: string; wireId?: string; zoneId?: string }) {
+function select(next: { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string }) {
   selection.value = next
   if (next.nodeId !== focused.value) focused.value = undefined
 }
@@ -251,6 +287,11 @@ function onDrop(e: DragEvent) {
 function onKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  if (armed.value && e.key === 'Escape') {
+    e.preventDefault()
+    armed.value = null
+    return
+  }
   if (drawing.value && (e.key === 'Escape' || e.key === 'Backspace')) {
     e.preventDefault()
     if (e.key === 'Escape' || !drawing.value.corners.length) drawing.value = null
@@ -268,7 +309,7 @@ function onKey(e: KeyboardEvent) {
     // Only when the canvas (or nothing) has focus: a focused button or switch must not delete the part.
     const a = document.activeElement
     if (a && a !== document.body && !root.value?.contains(a)) return
-    if (selection.value.nodeId || selection.value.wireId || selection.value.zoneId) { e.preventDefault(); deleteSelection() }
+    if (selection.value.nodeId || selection.value.wireId || selection.value.zoneId || selection.value.noteId) { e.preventDefault(); deleteSelection() }
   }
 }
 onMounted(() => window.addEventListener('keydown', onKey))
@@ -282,14 +323,53 @@ function focusNode(id: string) {
   setCenter(n.position.x + n.dimensions.width / 2, n.position.y + n.dimensions.height / 2, { zoom: 1, duration: 300 })
 }
 
-/** A 16x10 zone in the middle of the view, selected, ready to be moved, resized and renamed. */
-function addZoneAtCenter() {
-  const r = root.value?.getBoundingClientRect()
-  const p = r ? screenToFlowCoordinate({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
-  addZone({ name: '', x: Math.round(p.x / CELL) - 8, y: Math.round(p.y / CELL) - 5, w: 16, h: 10 })
+// Armed (menu or palette): the next drag on the canvas draws a zone or a note, snapped to the grid, minimum 2x2.
+// A plain click drops the default size around the click. Esc or right-click cancels.
+const SIZES = { zone: { w: 16, h: 10 }, note: { w: 10, h: 5 } }
+const rubber = ref<{ x: number; y: number; w: number; h: number } | null>(null)
+let anchor: { x: number; y: number } | undefined
+const cellOf = (e: PointerEvent) => { const p = flowAt(e); return { x: Math.round(p.x / CELL), y: Math.round(p.y / CELL) } }
+function armDown(e: PointerEvent) {
+  if (e.button !== 0) return
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  anchor = cellOf(e)
+}
+function armMove(e: PointerEvent) {
+  if (!anchor) return
+  const c = cellOf(e)
+  rubber.value = Math.abs(c.x - anchor.x) + Math.abs(c.y - anchor.y) < 1 ? null
+    : { x: Math.min(c.x, anchor.x), y: Math.min(c.y, anchor.y), w: Math.max(2, Math.abs(c.x - anchor.x)), h: Math.max(2, Math.abs(c.y - anchor.y)) }
+}
+function armUp() {
+  const a = armed.value, at = anchor
+  anchor = undefined
+  if (!a || !at) return
+  const size = SIZES[a.kind]
+  const r = rubber.value ?? { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h }
+  rubber.value = null
+  armed.value = null
+  if (a.kind === 'zone') {
+    addZone({ name: a.name, x: r.x, y: r.y, w: r.w, h: r.h, color: a.color })
+    if (selection.value.zoneId) editing.value = { kind: 'zone', id: selection.value.zoneId }
+  }
+  else {
+    addNote({ text: '', x: Math.round(r.x), y: Math.round(r.y), w: r.w, h: r.h })
+    if (selection.value.noteId) editing.value = { kind: 'note', id: selection.value.noteId }
+  }
+}
+function armCancel() {
+  anchor = undefined
+  rubber.value = null
+  armed.value = null
+}
+watch(armed, (a) => { if (a) drawing.value = null; else rubber.value = null })
+// The overlay covers the canvas, so the wheel is handed on to the canvas underneath to keep zooming possible.
+function armWheel(e: WheelEvent) {
+  e.preventDefault()
+  root.value?.querySelector('.vue-flow__pane')?.dispatchEvent(new WheelEvent('wheel', e))
 }
 
-defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
+defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
 </script>
 
 <template>
@@ -336,6 +416,12 @@ defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.0
     >
       <template #zoom-pane>
         <ZoneLayer @drag="zoneDrag = $event" />
+        <NoteLayer :zone-drag="zoneDrag" />
+        <div
+          v-if="rubber"
+          class="pointer-events-none absolute border-2 border-dashed"
+          :style="{ left: `${rubber.x * CELL}px`, top: `${rubber.y * CELL}px`, width: `${rubber.w * CELL}px`, height: `${rubber.h * CELL}px`, zIndex: 3000, borderColor: armed?.kind === 'zone' ? `var(--color-zone-${armed.color})` : 'var(--elf-primary)', background: 'color-mix(in srgb, var(--elf-primary) 10%, transparent)' }"
+        />
         <svg v-if="drawing" class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
           <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
           <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2.5" stroke-dasharray="6 3" stroke-linejoin="round" />
@@ -375,6 +461,20 @@ defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.0
       :class="drawTag.ok ? 'border-primary text-foreground' : 'border-border text-muted-foreground'"
       :style="{ left: `${drawTag.x}px`, top: `${drawTag.y}px` }"
     >{{ drawTag.text }}</div>
+    <div
+      v-if="armed"
+      class="absolute inset-0 z-10 cursor-crosshair"
+      aria-hidden="true"
+      @pointerdown.prevent="armDown"
+      @pointermove="armMove"
+      @pointerup="armUp"
+      @pointercancel="armCancel"
+      @contextmenu.prevent="armCancel"
+      @wheel="armWheel"
+    />
+    <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
+      {{ armed.kind === 'zone' ? 'Alanı çizmek için tuvalde sürükle' : 'Notu çizmek için tuvalde sürükle' }} · Esc: vazgeç
+    </div>
     <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
       Köşe için boş alana, bitirmek için bir uca tıkla · Esc ya da sağ tık iptal · ⌫ son köşeyi sil
     </div>

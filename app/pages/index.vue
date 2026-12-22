@@ -8,11 +8,12 @@ import { emptyProject } from '../../shared/project'
 import type { Project } from '../../shared/project'
 
 const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
-const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; addZoneAtCenter: () => void }>()
+const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
 const { open: guideOpen } = useGuide()
+const { armed, armZone, armNote } = useDraw()
 
 const onRename = (e: Event) => {
   const el = e.target as HTMLInputElement
@@ -84,7 +85,19 @@ function askNew(next: () => Project) {
           <ElfSwitch v-model="paired" size="sm" />
           Çift kablo
         </label>
-        <ElfButton variant="outline" size="sm" title="Görünümün ortasına bir alan (ör. alt sistem) ekler" @click="canvas?.addZoneAtCenter()">Alan ekle</ElfButton>
+        <ElfDropdownMenu>
+          <ElfDropdownMenuTrigger as-child>
+            <ElfButton :variant="armed ? 'default' : 'outline'" size="sm" title="Alt sistem alanı ya da not çiz">Alan / Not</ElfButton>
+          </ElfDropdownMenuTrigger>
+          <ElfDropdownMenuContent align="end" class="w-48">
+            <ElfDropdownMenuLabel>Alan çiz</ElfDropdownMenuLabel>
+            <ElfDropdownMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="armZone(z.name, z.color)">
+              <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ z.name }}
+            </ElfDropdownMenuItem>
+            <ElfDropdownMenuSeparator />
+            <ElfDropdownMenuItem @select="armNote()">Not ekle</ElfDropdownMenuItem>
+          </ElfDropdownMenuContent>
+        </ElfDropdownMenu>
         <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" @click="guideOpen = !guideOpen">Rehber</ElfButton>
         <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
         <ElfDropdownMenu>

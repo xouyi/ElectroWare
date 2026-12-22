@@ -11,7 +11,7 @@ import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
 import type { DeviceData } from './DeviceNode.vue'
 
-export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean }
+export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean }
 
 const props = defineProps<EdgeProps<WireData>>()
 const { screenToFlowCoordinate } = useVueFlow()
@@ -67,7 +67,7 @@ const segments = computed(() => f.value.slice(1).map((b, i) => {
 }))
 const handles = computed(() => ({
   corners: turns(f.value).map(i => ({ i, p: f.value[i]! })),
-  mids: segments.value.filter(sg => sg.movable && Math.hypot(sg.b.x - sg.a.x, sg.b.y - sg.a.y) >= 10)
+  mids: segments.value.filter(sg => sg.movable && sg.i > 0 && sg.i < f.value.length - 2 && Math.hypot(sg.b.x - sg.a.x, sg.b.y - sg.a.y) >= 10)
     .map(sg => ({ i: sg.i, horiz: sg.horiz, p: { x: (sg.a.x + sg.b.x) / 2, y: (sg.a.y + sg.b.y) / 2 } })),
 }))
 const hovered = ref<number>()
@@ -125,6 +125,7 @@ function removeCorner(i: number) {
 <template>
   <g>
     <path v-if="data.selected" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
+    <path v-if="data.highlighted" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 8" stroke-opacity="0.7" stroke-linejoin="round" />
     <path v-if="data.flagged" :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- A canvas-coloured band under the wire: where it crosses a wire drawn before it, that wire shows a gap. -->
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
