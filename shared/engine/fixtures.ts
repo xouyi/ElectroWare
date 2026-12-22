@@ -161,15 +161,18 @@ export function swerveRobot(): Project {
   link(['pdh', 'ch09_pos'], ['vrm', 'pos'], [[60, pin('pdh', 'ch09_pos')[1]]], 18)
   const out = (port: string, to: string, side: 'pos' | 'neg', pts: Pt[]) => link(['vrm', port], [to, side], pts, 22)
   const [a, b, c, d] = ['out_12v_2a_pos', 'out_12v_2a_neg', 'out_12v_500ma_pos', 'out_12v_500ma_neg'].map(x => pin('vrm', x)[0]) as [number, number, number, number]
-  // Each lane drops (or climbs) to the row that enters its CANcoder from outside the module's CAN columns.
-  out('out_12v_2a_pos', 'bl_cc', 'pos', [[a, 71], [24, 71], [24, 83]])
-  out('out_12v_2a_pos', 'fl_cc', 'pos', [[a, 72], [26, 72], [26, 37]])
-  out('out_12v_2a_neg', 'fl_cc', 'neg', [[b, 73], [25, 73], [25, 38]])
-  out('out_12v_2a_neg', 'bl_cc', 'neg', [[b + 0.5, 71], [b + 0.5, 74], [27, 74], [27, 84]])
-  out('out_12v_500ma_neg', 'fr_cc', 'neg', [[d, 71], [110, 71], [110, 2]])
-  out('out_12v_500ma_neg', 'br_cc', 'neg', [[d, 72], [111, 72], [111, 48]])
-  out('out_12v_500ma_pos', 'fr_cc', 'pos', [[c, 73], [112, 73], [112, 3]])
-  out('out_12v_500ma_pos', 'br_cc', 'pos', [[c - 0.5, 71], [c - 0.5, 74], [113, 74], [113, 49]])
+  // Lanes leave the output pins on rows counted from the end of the pin stub, so the two wires on one terminal part
+  // there; the second wire on each negative (positive) terminal jogs into the gap between the groups first.
+  const r = pin('vrm', 'out_12v_2a_pos')[1] + 1
+  const jog = (c - b) / 3
+  out('out_12v_2a_pos', 'bl_cc', 'pos', [[a, r], [24, r], [24, 83]])
+  out('out_12v_2a_pos', 'fl_cc', 'pos', [[a, r + 1], [26, r + 1], [26, 37]])
+  out('out_12v_2a_neg', 'fl_cc', 'neg', [[b, r + 2], [25, r + 2], [25, 38]])
+  out('out_12v_2a_neg', 'bl_cc', 'neg', [[b + jog, r], [b + jog, r + 3], [27, r + 3], [27, 84]])
+  out('out_12v_500ma_neg', 'fr_cc', 'neg', [[d, r], [110, r], [110, 2]])
+  out('out_12v_500ma_neg', 'br_cc', 'neg', [[d, r + 1], [111, r + 1], [111, 48]])
+  out('out_12v_500ma_pos', 'fr_cc', 'pos', [[c, r + 2], [112, r + 2], [112, 3]])
+  out('out_12v_500ma_pos', 'br_cc', 'pos', [[c - jog, r], [c - jog, r + 3], [113, r + 3], [113, 49]])
 
   // CAN chain: roboRIO -> FL -> BL -> BR -> FR -> Pigeon -> PDH (terminated).
   link(['rio', 'can_h'], [krakens(modules[0])[0], 'can_h_1'], [[15, 0]])
