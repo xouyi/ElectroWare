@@ -1,9 +1,9 @@
 # ElectroWare
 
 ElectroWare is a browser-based FRC robot electrical wiring simulator. Place parts on a 16px grid, wire them, run a rule
-check against the electrical rules of the FRC 2026 game manual, and export the diagram (PNG, SVG, print/PDF) or the
-project (JSON). No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps the current project and settings
-in `localStorage`. The interface is in Turkish.
+check against the electrical rules of the FRC 2026 game manual, and export the diagram (PNG, SVG, print/PDF), the
+project (JSON) or a bill of materials (CSV). No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps
+the current project and settings in `localStorage`. The interface is in Turkish.
 
 Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow.
 
@@ -15,6 +15,16 @@ Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow
   with tick boxes, print and Markdown download. Strip lengths appear only where a vendor page gives them.
 - **Canvas**: click-to-wire with corners, paired +/- and CAN H/L wires, wire reshaping, a list to pick from where wires
   overlap, subsystem zones and free notes, undo/redo, keyboard shortcuts ("Kısayollar").
+- **Multi-select**: Shift/Ctrl+click, Shift+drag a box on empty canvas, Shift+click a zone name, Ctrl+A. A selected
+  group drags as one (wires inside it keep their shape), arrow keys nudge it (Shift: 4 cells), Delete removes it.
+  Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D copy, cut, paste at the pointer and duplicate parts with their wires and settings;
+  copies get no CAN id (the rule check asks for one) and a numbered label counts on ("Kraken 1" -> "Kraken 2"). The
+  copy also goes to the system clipboard, so another tab can paste it. The inspector aligns and distributes a group;
+  parts wired to each other inside the selection move as one block, so pasted modules line up as modules.
+- **Bill of materials** ("Dışa Aktar → Malzeme listesi (CSV)"): parts with maker, fuses and breakers, wires per colour
+  and gauge with estimated length, and totals per gauge. Semicolon-separated UTF-8 with BOM for Turkish Excel. Lengths
+  follow the routed paths (a 16 px grid cell is about 8 mm) plus 10 cm per wire for stripping and slack; the print
+  sheet shows the totals per gauge. The build guide shows no wire lengths.
 - **Settings** ("Ayarlar"): length unit (mm or inch). Themes: ElfUI `nova` (dark, default) and `seaelf` (light).
 - **Examples**: "Yeni → Örnek: Swerve şasi" and "Örnek: Shooter ve intake" (`shared/engine/fixtures.ts`); more
   projects to open with "Aç" are in `examples/*.json`.
@@ -40,8 +50,8 @@ Dependencies point one way: app -> engine -> catalog.
   connections, `power.ts` traces each power distribution channel to its loads, `rules/` holds the power and CAN
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
 - `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
-  `wireEdit.ts`), undo history, parts list, build guide (`guide.ts`, `guideFocus.ts`), storage migration and length
-  units; also pure and tested with `bun test`.
+  `wireEdit.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
+  (`guide.ts`, `guideFocus.ts`), storage migration and length units; also pure and tested with `bun test`.
 - `app/` — the Nuxt app: the canvas (`SimCanvas`, `DeviceNode`, `WireEdge`), part palette, inspector,
   findings panel, guide panel, zones and notes, export and print sheet. Project state lives in `app/composables/useProject.ts`.
 
