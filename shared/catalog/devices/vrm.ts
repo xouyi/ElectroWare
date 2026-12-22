@@ -8,14 +8,14 @@
 // The guide does not say whether input and output grounds are common, so no internal group is declared.
 // Pair order from the section 1 photo's red/black markings: red above black on the 12V (left) side, black above red on
 // the 5V (right) side. The VRM in the REV PDH wiring diagram (https://docs.revrobotics.com/ion-control/pdh/gs/wiring)
-// shows the same order.
+// shows the same order. The image is an edit of the guide's section 1 photo with the printed text removed.
 import type { DeviceDef, PortDef } from '../types'
 
 const AWG: [number, number] = [16, 24]
 
 const out = (group: string, label: string, x: number, y: number, negFirst = false): PortDef[] => [
-  { id: `${group}_pos`, label: `${label} +`, kind: 'power_pos', x, y: negFirst ? y + 0.5 : y, group, awg: AWG, maxWires: 2 },
-  { id: `${group}_neg`, label: `${label} -`, kind: 'power_neg', x, y: negFirst ? y : y + 0.5, group, awg: AWG, maxWires: 2 },
+  { id: `${group}_pos`, label: `${label} +`, kind: 'power_pos', x, y: negFirst ? y + 0.39 : y, group, awg: AWG, maxWires: 2 },
+  { id: `${group}_neg`, label: `${label} -`, kind: 'power_neg', x, y: negFirst ? y : y + 0.39, group, awg: AWG, maxWires: 2 },
 ]
 
 export const vrm: DeviceDef = {
@@ -25,13 +25,24 @@ export const vrm: DeviceDef = {
   category: 'power',
   width: 7, // 56.4 mm
   height: 6, // 51.6 mm
+  image: '/devices/vrm.png',
   role: 'regulator',
+  // Port x/y measured from public/devices/vrm.png: each group's pins sit on its first pair of terminals.
   ports: [
-    { id: 'pos', label: '12Vin +', kind: 'power_pos', x: 3, y: 0, awg: AWG },
-    { id: 'neg', label: '12Vin -', kind: 'power_neg', x: 4, y: 0, awg: AWG },
-    ...out('out_12v_2a', '12V/2A', 0, 1.5),
-    ...out('out_12v_500ma', '12V/500mA', 0, 3.5),
-    ...out('out_5v_2a', '5V/2A', 7, 1.5, true),
-    ...out('out_5v_500ma', '5V/500mA', 7, 3.5, true),
+    { id: 'pos', label: '12Vin +', kind: 'power_pos', x: 3.32, y: 0.71, awg: AWG },
+    { id: 'neg', label: '12Vin -', kind: 'power_neg', x: 3.68, y: 0.71, awg: AWG },
+    ...out('out_12v_2a', '12V/2A', 0.93, 1.68),
+    ...out('out_12v_500ma', '12V/500mA', 0.93, 3.21),
+    ...out('out_5v_2a', '5V/2A', 6.04, 1.68, true),
+    ...out('out_5v_500ma', '5V/500mA', 6.04, 3.21, true),
+  ],
+  labels: [
+    { text: '12V', x: 1.3, y: 1.2 },
+    { text: '5V', x: 5.7, y: 1.2 },
+    { text: '2A', x: 2.6, y: 2.3 },
+    { text: '0.5A', x: 2.75, y: 3.6 },
+    { text: '2A', x: 4.4, y: 2.3 },
+    { text: '0.5A', x: 4.25, y: 3.6 },
+    { text: 'IN', x: 3.5, y: 2.2 },
   ],
 }
