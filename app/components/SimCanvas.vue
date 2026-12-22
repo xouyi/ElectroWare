@@ -26,7 +26,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
 const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject } = useProject()
-const { screenToFlowCoordinate, setCenter, findNode, fitView, zoomIn, zoomOut, viewport } = useVueFlow('sim')
+const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
@@ -329,6 +329,8 @@ const drawTag = computed(() => {
 
 // The tag next to the wire that was clicked, in flow coordinates so it follows pan and zoom.
 const wireTag = ref<{ id: string; x: number; y: number }>()
+// A reshaped wire no longer runs where it was clicked: the tag goes rather than float off the wire.
+watch(() => project.value.wires.find(w => w.id === wireTag.value?.id)?.waypoints, () => { wireTag.value = undefined })
 const tagInfo = computed(() => (wireTag.value && selection.value.wireId === wireTag.value.id ? wireInfo(project.value, wireTag.value.id) : undefined))
 function onEdgeClick({ edge, event }: EdgeMouseEvent) {
   select({ wireId: edge.id })
@@ -453,7 +455,13 @@ function armWheel(e: WheelEvent) {
   root.value?.querySelector('.vue-flow__pane')?.dispatchEvent(new WheelEvent('wheel', e))
 }
 
-const fitAll = () => fitView({ padding: 0.05, duration: 300 })
+/** Fits parts, zones and notes (a zone or note reaching past the parts would otherwise be cut). */
+function fitAll() {
+  const r = [...boxes.value, ...[...(project.value.zones ?? []), ...(project.value.notes ?? [])].map(z => ({ x: z.x * CELL, y: z.y * CELL, w: z.w * CELL, h: z.h * CELL }))]
+  if (!r.length) return fitView({ padding: 0.05, duration: 300 })
+  const x = Math.min(...r.map(b => b.x)), y = Math.min(...r.map(b => b.y))
+  fitBounds({ x, y, width: Math.max(...r.map(b => b.x + b.w)) - x, height: Math.max(...r.map(b => b.y + b.h)) - y }, { padding: 0.05, duration: 300 })
+}
 /** Zooms to the selected part, or to the two parts a selected wire joins. */
 function zoomToSelection() {
   const { nodeId, wireId } = selection.value
