@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ConnectionMode, VueFlow, useVueFlow } from '@vue-flow/core'
-import type { Connection, Edge, Node, NodeDragEvent } from '@vue-flow/core'
+import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
 import { canConnect, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
-import { route, toPath } from '../../shared/route'
+import { autoRoute, route, toPath } from '../../shared/route'
+import { elbow } from '../../shared/wireEdit'
+import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { pinSizes } from '../utils/pins'
 import { useWireRouter, wireEnd } from '../utils/wireRouter'
@@ -20,7 +22,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
 const { project, selection, findings, addNode, addZone, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
-const { screenToFlowCoordinate, setCenter, findNode, fitView } = useVueFlow('sim')
+const { screenToFlowCoordinate, setCenter, findNode, fitView, viewport } = useVueFlow('sim')
 
 const root = ref<HTMLElement>()
 const focused = ref<string>()
@@ -52,7 +54,8 @@ const boxes = computed((old?: BoxOf[]) => {
   return old && JSON.stringify(old) === JSON.stringify(v) ? old : v
 })
 
-provide('sim-routes', useWireRouter(project, boxes, findNode))
+const routes = useWireRouter(project, boxes, findNode)
+provide('sim-routes', routes)
 
 const edges = computed<Edge<WireData>[]>(() => {
   const pairCount = new Map<string, number>()
@@ -108,15 +111,33 @@ function onConnect(c: Connection) {
 }
 
 // Drawing a wire by clicks: click a pin, click the canvas for each corner (half-cell grid), click a pin to finish.
-// Esc cancels, Backspace drops the last corner. Dragging from pin to pin still makes an automatically routed wire.
-const drawing = ref<{ from: PortRef; corners: Pt[]; cursor: Pt } | null>(null)
+// The pin nearest the cursor (within SNAP px on screen) is taken when it is compatible. Esc or right-click cancels,
+// Backspace drops the last corner. Dragging from pin to pin still makes an automatically routed wire.
+const SNAP = 12
+interface Drawing { from: PortRef; corners: Pt[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef }
+const drawing = ref<Drawing | null>(null)
+// DeviceNode dims incompatible pins and lights the one a click would take.
+provide('sim-draw', drawing)
 let down: { x: number; y: number } | undefined
 const snapHalf = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
+const flowAt = (e: { clientX: number; clientY: number }) => screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
 function handleAt(target: EventTarget | null): PortRef | undefined {
   const h = (target as Element | null)?.closest?.('.vue-flow__handle')
   const nodeId = h?.closest('.vue-flow__node')?.getAttribute('data-id')
   const port = h?.getAttribute('data-handleid')
   return nodeId && port ? [nodeId, port] : undefined
+}
+const allPins = computed(() => project.value.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  return def ? def.ports.map(port => ({ ref: [n.id, port.id] as PortRef, ...(({ x, y }) => ({ x: x * CELL, y: y * CELL }))(portPosition(n, def, port.id)) })) : []
+}))
+const fits = (from: PortRef, to: PortRef) => isValidConnection({ source: from[0], sourceHandle: from[1], target: to[0], targetHandle: to[1] } as Connection)
+/** Nearest pin within SNAP screen px of the flow point (compatible one as `target`, else just `near`), the pin under the pointer first. */
+function pinNear(from: PortRef, at: Pt, under?: PortRef): { target?: PortRef; near?: PortRef } {
+  const r = SNAP / viewport.value.zoom
+  const ranked = allPins.value.map(q => ({ ...q, d: Math.hypot(q.x - at.x, q.y - at.y) })).filter(q => q.d <= r).sort((a, b) => a.d - b.d)
+  const ok = under && fits(from, under) ? under : ranked.find(q => fits(from, q.ref))?.ref
+  return { target: ok, near: ranked[0]?.ref }
 }
 function onPointerDownCapture(e: PointerEvent) {
   down = { x: e.clientX, y: e.clientY }
@@ -128,31 +149,78 @@ function onClickCapture(e: MouseEvent) {
   const h = handleAt(e.target)
   const d = drawing.value
   if (!d) {
-    if (h) drawing.value = { from: h, corners: [], cursor: screenToFlowCoordinate({ x: e.clientX, y: e.clientY }) }
+    if (h) drawing.value = { from: h, corners: [], cursor: flowAt(e), client: { x: e.clientX, y: e.clientY } }
     return
   }
   e.stopPropagation()
   e.preventDefault()
-  if (h) {
-    const c = { source: d.from[0], sourceHandle: d.from[1], target: h[0], targetHandle: h[1] } as Connection
-    if (!isValidConnection(c)) return
-    connect(d.from, h, d.corners.map(p => [p.x / CELL, p.y / CELL]))
+  const at = flowAt(e)
+  const { target } = pinNear(d.from, at, h)
+  if (target) {
+    connect(d.from, target, d.corners.map(p => [p.x / CELL, p.y / CELL]))
     drawing.value = null
     return
   }
-  const p = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
-  d.corners.push({ x: snapHalf(p.x), y: snapHalf(p.y) })
+  if (h) return
+  const c = { x: snapHalf(at.x), y: snapHalf(at.y) }
+  const l = draw.value?.last
+  if (!l || (l.x === c.x && l.y === c.y)) return
+  const el = elbow(l, c)
+  d.corners.push(...(el ? [el] : []), c)
 }
 function onPointerMove(e: PointerEvent) {
-  if (drawing.value) drawing.value.cursor = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
+  const d = drawing.value
+  if (!d) return
+  d.cursor = flowAt(e)
+  d.client = { x: e.clientX, y: e.clientY }
+  const { target, near } = pinNear(d.from, d.cursor, handleAt(e.target))
+  if (d.target?.[0] !== target?.[0] || d.target?.[1] !== target?.[1]) d.target = target
+  d.near = near
 }
-const drawPath = computed(() => {
+function cancelDraw(e: Event) {
+  if (!drawing.value) return
+  e.preventDefault()
+  drawing.value = null
+}
+
+/**
+ * The wire exactly as a click would commit it. On a pin: the route the wire will get (hand corners, or the automatic
+ * route). In free space: through the dropped corners to the snapped cursor, with the elbow a click would add.
+ * `last` is where the next leg starts.
+ */
+const draw = computed(() => {
   const d = drawing.value
   const n = d && findNode(d.from[0])
-  if (!d || !n) return ''
+  if (!d || !n) return null
   const s = wireEnd(n, d.from[1])
-  return toPath(route(s.p, s.dir, d.cursor, { x: 0, y: 0 }, d.corners, 0, 8))
+  const tn = d.target && findNode(d.target[0])
+  const stub = { x: s.p.x + s.dir.x * 16, y: s.p.y + s.dir.y * 16 }
+  const last = d.corners.at(-1) ?? stub
+  if (d.target && tn) {
+    const t = wireEnd(tn, d.target[1])
+    const auto = d.corners.length ? null : autoRoute(s, t, boxes.value.filter(b => b.id !== d.from[0] && b.id !== d.target![0]), [...routes.value.values()])
+    return { pts: auto ?? route(s.p, s.dir, t.p, t.dir, d.corners), last, pending: undefined }
+  }
+  const c = { x: snapHalf(d.cursor.x), y: snapHalf(d.cursor.y) }
+  const el = elbow(last, c)
+  return { pts: route(s.p, s.dir, c, { x: 0, y: 0 }, [...d.corners, ...(el ? [el] : []), c], 0), last, pending: c }
 })
+const drawPath = computed(() => (draw.value ? toPath(draw.value.pts) : ''))
+const drawTag = computed(() => {
+  const d = drawing.value
+  const q = d?.target ?? d?.near
+  const name = d && q && portName(project.value, q)
+  const r = root.value?.getBoundingClientRect()
+  return d && name && r ? { text: d.target ? name : `${name} · uyumsuz`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
+})
+
+// The tag next to the wire that was clicked, in flow coordinates so it follows pan and zoom.
+const wireTag = ref<{ id: string; x: number; y: number }>()
+const tagInfo = computed(() => (wireTag.value && selection.value.wireId === wireTag.value.id ? wireInfo(project.value, wireTag.value.id) : undefined))
+function onEdgeClick({ edge, event }: EdgeMouseEvent) {
+  select({ wireId: edge.id })
+  if ('clientX' in event) wireTag.value = { id: edge.id, ...flowAt(event) }
+}
 
 // Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
 // point is the pointerdown position, so the node follows from the first pixel (default 1 grabs at the first move).
@@ -230,6 +298,7 @@ defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.0
     @drop.prevent="onDrop"
     @pointerdown.capture="onPointerDownCapture"
     @click.capture="onClickCapture"
+    @contextmenu.capture="cancelDraw"
     @pointermove="onPointerMove"
   >
     <svg class="absolute size-0" aria-hidden="true">
@@ -260,15 +329,29 @@ defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.0
       @connect="onConnect"
       @node-drag-stop="onDragStop"
       @node-click="({ node }) => select({ nodeId: node.id })"
-      @edge-click="({ edge }) => select({ wireId: edge.id })"
+      @edge-click="onEdgeClick"
       @pane-click="select({})"
     >
       <template #zoom-pane>
         <ZoneLayer @drag="zoneDrag = $event" />
         <svg v-if="drawing" class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
-          <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2" stroke-dasharray="5 3" />
+          <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
+          <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2.5" stroke-dasharray="6 3" stroke-linejoin="round" />
           <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
+          <rect v-if="draw?.pending" :x="draw.pending.x - 4" :y="draw.pending.y - 4" width="8" height="8" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" />
         </svg>
+        <div
+          v-if="tagInfo && wireTag"
+          class="pointer-events-none absolute w-max max-w-72 border border-border bg-card p-1.5 text-xs text-foreground"
+          :style="{ left: `${wireTag.x + 12 / viewport.zoom}px`, top: `${wireTag.y + 12 / viewport.zoom}px`, transform: `scale(${1 / viewport.zoom})`, transformOrigin: '0 0', zIndex: 3000 }"
+        >
+          <div class="font-semibold">{{ tagInfo.title }}</div>
+          <div class="flex items-center gap-1.5">
+            <span class="inline-block size-3 border border-border" :style="{ background: `var(--color-wire-${tagInfo.colorId})` }" />{{ tagInfo.awg }} AWG · {{ tagInfo.colorName }}
+          </div>
+          <div class="text-muted-foreground">{{ tagInfo.from }} → {{ tagInfo.to }}</div>
+          <div v-if="tagInfo.fuse" class="text-muted-foreground">{{ tagInfo.fuse }}</div>
+        </div>
       </template>
       <!-- offset = dot radius puts both layers' dot centres on grid points, so every 5th dot lines up with the minor grid. -->
       <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
@@ -284,8 +367,14 @@ defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.0
         :node-border-radius="0"
       />
     </VueFlow>
+    <div
+      v-if="drawTag"
+      class="pointer-events-none absolute z-20 border bg-background px-1.5 py-0.5 text-xs whitespace-nowrap"
+      :class="drawTag.ok ? 'border-primary text-foreground' : 'border-border text-muted-foreground'"
+      :style="{ left: `${drawTag.x}px`, top: `${drawTag.y}px` }"
+    >{{ drawTag.text }}</div>
     <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-      Köşe için boş alana, bitirmek için bir uca tıkla · Esc iptal · ⌫ son köşeyi sil
+      Köşe için boş alana, bitirmek için bir uca tıkla · Esc ya da sağ tık iptal · ⌫ son köşeyi sil
     </div>
   </div>
 </template>

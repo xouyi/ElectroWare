@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import { Handle, Position, useVueFlow } from '@vue-flow/core'
 import type { NodeProps } from '@vue-flow/core'
 import { canConnect, rotatePoint } from '../../shared/project'
@@ -6,11 +7,14 @@ import type { ProjectNode } from '../../shared/project'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
 import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
+import type { PortRef } from '../../shared/project'
 
 export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean }
 
 const props = defineProps<NodeProps<DeviceData>>()
 const { connectionStartHandle, updateNodeInternals, findNode } = useVueFlow()
+// Wire being drawn by clicks (SimCanvas): its start pin and the pin a click would take.
+const draw = inject<Ref<{ from: PortRef; target?: PortRef } | null>>('sim-draw', ref(null))
 
 const CELL = 16
 const PIN_COLOR: Record<PortKind, string> = {
@@ -45,15 +49,18 @@ const pins = computed(() => pinLayout(def.value, rotation.value, CELL))
 
 const startPort = computed(() => {
   const h = connectionStartHandle.value
-  if (!h?.id) return undefined
-  const n = findNode<DeviceData>(h.nodeId)
-  return n ? { nodeId: h.nodeId, port: n.data.def.ports.find(x => x.id === h.id) } : undefined
+  const [nodeId, id] = h?.id ? [h.nodeId, h.id] : draw.value?.from ?? []
+  if (!nodeId || !id) return undefined
+  const n = findNode<DeviceData>(nodeId)
+  return n ? { nodeId, port: n.data.def.ports.find(x => x.id === id) } : undefined
 })
 
 function pinState(port: PortDef) {
   const s = startPort.value
   if (!s?.port) return ''
   if (s.nodeId === props.id && s.port.id === port.id) return 'is-from'
+  const t = draw.value?.target
+  if (t && t[0] === props.id && t[1] === port.id) return 'is-target'
   return canConnect(s.port, port) ? 'is-ok' : 'is-dim'
 }
 
@@ -93,7 +100,7 @@ watch(rotation, () => nextTick(() => updateNodeInternals([props.id])))
 
 // Port labels on 16px rows collide, so they show only when they help: hover, a connection drag, or a selected device.
 const hovered = ref<string>()
-const showLabels = computed(() => props.selected || !!connectionStartHandle.value)
+const showLabels = computed(() => props.selected || !!connectionStartHandle.value || !!draw.value)
 
 const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x ? Position.Right : Position.Left)))
 </script>
@@ -204,6 +211,21 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
   z-index: 10;
   scale: 1.6;
   border-color: var(--elf-foreground);
+}
+
+/* A pin is hit from a few px around it. */
+.sim-pin::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+
+.sim-pin.is-target {
+  z-index: 12;
+  scale: 2;
+  border-color: var(--elf-foreground);
+  outline: 2px solid var(--elf-primary);
+  outline-offset: 1px;
 }
 
 .sim-pin.is-ok {

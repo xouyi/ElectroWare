@@ -5,6 +5,8 @@ import type { ShallowRef } from 'vue'
 import type { Wire } from '../../shared/project'
 import { route, splitLeads, toPath, toRoundedPath } from '../../shared/route'
 import { WIRE_STROKE } from '../../shared/wire'
+import { chain, movable, moveCorner, moveSegment, simplify, turns } from '../../shared/wireEdit'
+import { wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
 import type { DeviceData } from './DeviceNode.vue'
@@ -13,7 +15,7 @@ export interface WireData { wire: Wire; lane: number; selected: boolean; flagged
 
 const props = defineProps<EdgeProps<WireData>>()
 const { screenToFlowCoordinate } = useVueFlow()
-const { patchWire } = useProject()
+const { project, selection, patchWire } = useProject()
 // Routes of wires without corners, made for all wires at once by SimCanvas (see utils/wireRouter).
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
 
@@ -56,69 +58,34 @@ function flowAt(e: MouseEvent): Pt {
 }
 const toCells = (q: Pt[]): [number, number][] => q.map(p => [p.x / CELL, p.y / CELL])
 
-/**
- * The polyline without repeated or collinear points, so each straight run is one segment; a run that doubles back
- * on itself (a corner placed past a pin) is cut at its turning point instead of drawing a spur.
- */
-function simplify(points: Pt[]): Pt[] {
-  const out: Pt[] = []
-  const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y
-  for (const p of points) {
-    // Drop the last point while it lies on the straight line through its neighbour and p (collinear or doubling back).
-    while (out.length >= 2) {
-      const a = out.at(-2)!, q = out.at(-1)!
-      if (!((a.x === q.x && q.x === p.x) || (a.y === q.y && q.y === p.y))) break
-      out.pop()
-    }
-    if (!out.length || !same(out.at(-1)!, p)) out.push(p)
-  }
-  return out
-}
-
-/** The shown route's corners as editable waypoints (never none, or the wire would turn automatic again). */
-function corners(points: Pt[]): Pt[] {
-  const all = simplify(points)
-  return all.length > 2 ? all.slice(1, -1) : [{ x: (all[0]!.x + all[1]!.x) / 2, y: all[0]!.y }]
-}
-
-/** Straight runs of the shown route; all but the two that leave the pins can be dragged sideways. */
+/** The shown route with its two pin stubs kept, so even a straight wire has a run between them that can be grabbed. */
 const line = computed(() => simplify(pts.value))
-const segments = computed(() => line.value.slice(1).map((b, i) => {
-  const a = line.value[i]!
-  return { i, a, b, horiz: a.y === b.y, movable: i > 0 && i < line.value.length - 2 }
+const f = computed(() => chain(pts.value))
+const segments = computed(() => f.value.slice(1).map((b, i) => {
+  const a = f.value[i]!
+  return { i, a, b, horiz: a.y === b.y, movable: movable(f.value, i) }
+}))
+const handles = computed(() => ({
+  corners: turns(f.value).map(i => ({ i, p: f.value[i]! })),
+  mids: segments.value.filter(sg => sg.movable && Math.hypot(sg.b.x - sg.a.x, sg.b.y - sg.a.y) >= 10)
+    .map(sg => ({ i: sg.i, horiz: sg.horiz, p: { x: (sg.a.x + sg.b.x) / 2, y: (sg.a.y + sg.b.y) / 2 } })),
 }))
 const hovered = ref<number>()
+const tip = computed(() => wireInfo(project.value, props.id, false)?.summary)
 
-function dragSegment(k: number, e: PointerEvent) {
-  const seg = segments.value.find(x => x.i === k)
-  if (!seg?.movable) return
+/** A drag starts by selecting the wire, so its handles show; the shape is committed on release. */
+function startDrag(e: PointerEvent, shape: (base: Pt[], to: Pt) => Pt[]) {
+  selection.value = { wireId: props.id }
   const el = e.currentTarget as SVGElement
   el.setPointerCapture(e.pointerId)
-  const base = line.value.map(p => ({ ...p }))
-  const move = (ev: PointerEvent) => {
-    const p = flowAt(ev)
-    const next = base.map(q => ({ ...q }))
-    for (const j of [k, k + 1]) {
-      if (seg.horiz) next[j]!.y = snap(p.y)
-      else next[j]!.x = snap(p.x)
-    }
-    draft.value = toCells(corners(next))
-  }
-  finishWith(el, move)
-}
-
-function dragCorner(i: number, e: PointerEvent) {
-  const el = e.currentTarget as SVGElement
-  el.setPointerCapture(e.pointerId)
-  const base = props.data.wire.waypoints.map(([x, y]) => [x, y] as [number, number])
-  draft.value = base
+  const base = f.value.map(p => ({ ...p }))
   finishWith(el, (ev) => {
     const p = flowAt(ev)
-    const next = [...base]
-    next[i] = [snap(p.x) / CELL, snap(p.y) / CELL]
-    draft.value = next
+    draft.value = toCells(shape(base, { x: snap(p.x), y: snap(p.y) }))
   })
 }
+const dragSegment = (k: number, e: PointerEvent) => startDrag(e, (base, to) => moveSegment(base, k, to))
+const dragCorner = (i: number, e: PointerEvent) => startDrag(e, (base, to) => moveCorner(base, i, to))
 
 /** Follows the pointer until it is released (one undo step) or lost (nothing changes). */
 function finishWith(el: SVGElement, move: (ev: PointerEvent) => void) {
@@ -139,21 +106,18 @@ function finishWith(el: SVGElement, move: (ev: PointerEvent) => void) {
   el.addEventListener('lostpointercapture', cancel)
 }
 
-/** Double-click on a segment: a new corner there, on the line, ready to drag (the shape does not change). */
+/** Double-click on a run: a new corner there, on the line, ready to drag (the shape does not change). */
 function addCorner(k: number, e: MouseEvent) {
   const seg = segments.value.find(x => x.i === k)
   if (!seg) return
   const p = flowAt(e)
   const at = seg.horiz ? { x: snap(p.x), y: seg.a.y } : { x: seg.a.x, y: snap(p.y) }
-  const shown = line.value
-  const inner = corners(shown)
-  // Corners up to this segment stay before the new one.
-  const before = inner.filter(q => shown.findIndex(s => s.x === q.x && s.y === q.y) <= k).length
-  patchWire(props.id, { waypoints: toCells([...inner.slice(0, before), at, ...inner.slice(before)]) })
+  const mid = f.value.slice(1, -1)
+  patchWire(props.id, { waypoints: toCells([...mid.slice(0, k), at, ...mid.slice(k)]) })
 }
 
 function removeCorner(i: number) {
-  patchWire(props.id, { waypoints: props.data.wire.waypoints.filter((_, j) => j !== i) })
+  patchWire(props.id, { waypoints: toCells(f.value.slice(1, -1).filter((_, j) => j !== i - 1)) })
 }
 
 </script>
@@ -173,8 +137,8 @@ function removeCorner(i: number) {
     </template>
     <path v-for="(d, i) in pieces.leads" :key="i" :d="d" pointer-events="none" fill="none" :stroke="color" stroke-width="1.5" stroke-linejoin="round" />
     <!-- Wires sit above nodes; the shared clip punches a hole at every pin so a pin always wins the pointer. -->
-    <path :d="path" clip-path="url(#sim-pin-holes)" fill="none" stroke="transparent" stroke-width="9" class="vue-flow__edge-interaction cursor-pointer" />
-    <!-- Each segment between the two pin stubs can be dragged sideways; it lights up under the pointer. -->
+    <path :d="path" clip-path="url(#sim-pin-holes)" fill="none" stroke="transparent" stroke-width="12" class="vue-flow__edge-interaction cursor-pointer"><title v-if="tip">{{ tip }}</title></path>
+    <!-- Each run between the two pin stubs can be dragged sideways; it lights up under the pointer. -->
     <line
       v-for="sg in segments"
       :key="`s${sg.i}`"
@@ -185,29 +149,46 @@ function removeCorner(i: number) {
       clip-path="url(#sim-pin-holes)"
       :stroke="hovered === sg.i && sg.movable ? 'var(--elf-primary)' : 'transparent'"
       stroke-opacity="0.5"
-      :stroke-width="Math.max(9, width + 6)"
+      :stroke-width="Math.max(12, width + 6)"
       :class="sg.movable ? ['nodrag nopan', sg.horiz ? 'cursor-ns-resize' : 'cursor-ew-resize'] : 'cursor-pointer'"
       style="pointer-events: stroke"
       @pointerenter="hovered = sg.i"
       @pointerleave="hovered = undefined"
       @pointerdown="sg.movable && ($event.stopPropagation(), dragSegment(sg.i, $event))"
       @dblclick.stop="addCorner(sg.i, $event)"
-    />
+    ><title v-if="tip">{{ tip }}</title></line>
     <template v-if="data.selected">
+      <!-- Midpoint of every movable run: a small solid square. -->
       <rect
-        v-for="([x, y], i) in waypoints"
-        :key="i"
-        :x="x * CELL - 4"
-        :y="y * CELL - 4"
+        v-for="m in handles.mids"
+        :key="`m${m.i}`"
+        :x="m.p.x - 4"
+        :y="m.p.y - 4"
         width="8"
         height="8"
+        fill="var(--elf-primary)"
+        stroke="var(--elf-background)"
+        stroke-width="1"
+        class="nodrag nopan"
+        :class="m.horiz ? 'cursor-ns-resize' : 'cursor-ew-resize'"
+        style="pointer-events: all"
+        @pointerdown.stop="dragSegment(m.i, $event)"
+      />
+      <!-- Every corner: a hollow square. -->
+      <rect
+        v-for="c in handles.corners"
+        :key="`c${c.i}`"
+        :x="c.p.x - 5"
+        :y="c.p.y - 5"
+        width="10"
+        height="10"
         fill="var(--elf-background)"
         stroke="var(--elf-primary)"
-        stroke-width="1.5"
+        stroke-width="2"
         class="nodrag nopan cursor-move"
         style="pointer-events: all"
-        @pointerdown.stop="dragCorner(i, $event)"
-        @dblclick.stop="removeCorner(i)"
+        @pointerdown.stop="dragCorner(c.i, $event)"
+        @dblclick.stop="removeCorner(c.i)"
       />
     </template>
   </g>
