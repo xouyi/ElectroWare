@@ -30,7 +30,7 @@ const { project, selection, findings, addNode, addZone, addNote, moveNode, rotat
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
-const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
+const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick, step: guideStep } = useGuide()
 
 const root = ref<HTMLElement>()
 // The parts of a multiple selection (Shift+click, Shift+drag, Ctrl+A); Vue Flow drags every selected part together.
@@ -503,8 +503,13 @@ function onKey(e: KeyboardEvent) {
     const s = selection.value
     if (s.nodeId || s.wireId || s.zoneId || s.noteId || s.nodeIds || s.noteIds) { e.preventDefault(); deleteSelection() }
   }
+  // Guide open and nothing selected: left / right walk the guide item by item (with a selection they nudge it).
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && guideOpen.value && !Object.values(selection.value).some(v => v) && (canvasFocus() || plainButtonFocus())) {
+    e.preventDefault()
+    guideStep(e.key === 'ArrowRight' ? 1 : -1)
+  }
   // A plain button keeps focus after a click (e.g. "Sol" in the inspector): arrows still nudge then.
-  else if (ARROWS[e.key] && (canvasFocus() || (document.activeElement?.tagName === 'BUTTON' && !document.activeElement.getAttribute('role'))) && (picked().nodes.length || picked().notes.length)) {
+  else if (ARROWS[e.key] && (canvasFocus() || plainButtonFocus()) && (picked().nodes.length || picked().notes.length)) {
     e.preventDefault()
     const [x, y] = ARROWS[e.key]!, k = e.shiftKey ? 4 : 1
     nudge(x * k, y * k)
@@ -515,6 +520,7 @@ const canvasFocus = () => {
   const a = document.activeElement
   return !a || a === document.body || !!root.value?.contains(a)
 }
+const plainButtonFocus = () => document.activeElement?.tagName === 'BUTTON' && !document.activeElement.getAttribute('role')
 let pastePending = false
 // The paste event reads the system clipboard without a permission prompt.
 function onPaste(e?: ClipboardEvent) {
@@ -642,6 +648,7 @@ const KEYS: [string, string][] = [
   ['Delete', 'Seçili parçayı, kabloyu, alanı ya da notu sil'],
   ['R', 'Seçili parçayı döndür'],
   ['Oklar', 'Seçimi bir kare kaydır (Shift ile 4 kare)'],
+  ['← / →', 'Rehber açık, seçim yokken: önceki / sonraki madde'],
   ['Ctrl+C / Ctrl+X', 'Seçimi kopyala / kes (aradaki kablolarla)'],
   ['Ctrl+V', 'İmlecin olduğu yere yapıştır'],
   ['Ctrl+D', 'Seçimi yanına çoğalt'],

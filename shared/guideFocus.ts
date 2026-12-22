@@ -42,3 +42,19 @@ export function calloutText(item: GuideItem, unit: LengthUnit = 'metric'): strin
   }
   return `Şimdi burayı yap: ${parts.join(' · ')}`
 }
+
+/** Item-by-item walk through the whole guide: `dir` 1 = next, -1 = previous. Steps without items are skipped. */
+export function moveItem(steps: readonly GuideStep[], stepIndex: number, id: string | undefined, dir: 1 | -1): { step: number; id: string } | undefined {
+  const flat = steps.flatMap((s, step) => s.items.map(i => ({ step, id: i.id })))
+  const at = flat.findIndex(f => f.step === stepIndex && f.id === id)
+  // Nothing current (empty step): "next" enters the first item of the following steps, "previous" the last one before.
+  if (at < 0) return dir > 0 ? flat.find(f => f.step > stepIndex) : flat.findLast(f => f.step < stepIndex)
+  return flat[at + dir]
+}
+
+/** "Madde 3 / 28": the 1-based position of the item across the whole guide. */
+export function itemOrdinal(steps: readonly GuideStep[], stepIndex: number, id: string | undefined): { n: number; total: number } {
+  const flat = steps.flatMap((s, step) => s.items.map(i => ({ step, id: i.id })))
+  const at = flat.findIndex(f => f.step === stepIndex && f.id === id)
+  return { n: at + 1, total: flat.length }
+}

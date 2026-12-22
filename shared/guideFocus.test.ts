@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
 import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { buildGuide } from './guide'
-import { calloutText, currentItem, hasFocus, itemFocus, nextAfterTick } from './guideFocus'
+import { calloutText, currentItem, hasFocus, itemFocus, itemOrdinal, moveItem, nextAfterTick } from './guideFocus'
 
 const p = mechanismRobot()
 const g = buildGuide(p)
@@ -59,5 +59,32 @@ describe('every item points at something on the canvas, or says it has nothing t
     const dev = (id: string) => p.nodes.find(n => n.id === id)?.device
     expect(items.find(i => i.id === 'mount:battery-off')!.nodeIds!.map(dev)).toEqual(['battery'])
     expect(items.find(i => i.id === 'mount:breaker-off')!.nodeIds!.map(dev)).toEqual(['main_breaker'])
+  })
+})
+
+describe('next / previous walk item by item across steps', () => {
+  const full = g.filter(s => s.items.length)
+  const first = full[0]!
+  const idx = (s: typeof first) => g.indexOf(s)
+
+  test('next goes to the following item of the same step', () => {
+    expect(moveItem(g, idx(first), first.items[0]!.id, 1)).toEqual({ step: idx(first), id: first.items[1]!.id })
+  })
+  test('next from the last item enters the first item of the next step; previous mirrors it', () => {
+    const [a, b] = full
+    const last = a!.items.at(-1)!.id
+    expect(moveItem(g, idx(a!), last, 1)).toEqual({ step: idx(b!), id: b!.items[0]!.id })
+    expect(moveItem(g, idx(b!), b!.items[0]!.id, -1)).toEqual({ step: idx(a!), id: last })
+  })
+  test('the ends of the guide stop', () => {
+    const lastStep = full.at(-1)!
+    expect(moveItem(g, idx(lastStep), lastStep.items.at(-1)!.id, 1)).toBeUndefined()
+    expect(moveItem(g, idx(first), first.items[0]!.id, -1)).toBeUndefined()
+  })
+  test('ordinal counts across steps', () => {
+    const total = g.reduce((n, s) => n + s.items.length, 0)
+    expect(itemOrdinal(g, idx(first), first.items[0]!.id)).toEqual({ n: 1, total })
+    const lastStep = full.at(-1)!
+    expect(itemOrdinal(g, idx(lastStep), lastStep.items.at(-1)!.id)).toEqual({ n: total, total })
   })
 })

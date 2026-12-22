@@ -1,5 +1,5 @@
 import { buildGuide } from '../../shared/guide'
-import { currentItem, nextAfterTick } from '../../shared/guideFocus'
+import { currentItem, itemOrdinal, moveItem, nextAfterTick } from '../../shared/guideFocus'
 import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
 
 // Ticked guide items per project name, kept apart from the Project JSON.
@@ -20,7 +20,8 @@ const index = ref(0)
 const picked = ref<string>()
 // Bumped by the "Göster" buttons so the canvas re-centres even when the current item did not change.
 const focusTick = ref(0)
-watch(index, () => { picked.value = undefined })
+// Sync, so a move that sets the step and then the item keeps its item.
+watch(index, () => { picked.value = undefined }, { flush: 'sync' })
 const all = ref<Record<string, string[]>>(load())
 
 export function useGuide() {
@@ -37,6 +38,14 @@ export function useGuide() {
     picked.value = id
     if (show) focusTick.value++
   }
+  /** "Sonraki" / "Önceki": the next or previous ITEM, crossing into the neighbouring step only past its last / first item. Never ticks. */
+  function step(dir: 1 | -1) {
+    const to = moveItem(steps.value, Math.min(index.value, steps.value.length - 1), current.value?.id, dir)
+    if (!to) return
+    index.value = to.step
+    setCurrent(to.id, true)
+  }
+  const ordinal = computed(() => itemOrdinal(steps.value, Math.min(index.value, steps.value.length - 1), current.value?.id))
   function toggle(id: string, on: boolean) {
     const next = new Set(done.value)
     if (on) next.add(id)
@@ -45,5 +54,5 @@ export function useGuide() {
     all.value = { ...all.value, [project.value.name]: [...next] }
     try { localStorage.setItem(KEY, JSON.stringify(all.value)) } catch { /* storage blocked: keep ticks in memory */ }
   }
-  return { open, printGuide, index, steps, done, toggle, current, setCurrent, focusTick }
+  return { open, printGuide, index, steps, done, toggle, current, setCurrent, focusTick, step, ordinal }
 }

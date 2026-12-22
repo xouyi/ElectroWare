@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { downloadUrl, slug } from '../utils/exportDiagram'
 import { guideMarkdown, stepLines, usedSources, wireLine } from '../../shared/guide'
-import { hasFocus } from '../../shared/guideFocus'
+import { currentItem, hasFocus } from '../../shared/guideFocus'
 
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
-const { open, printGuide, index, steps, done, toggle, current, setCurrent } = useGuide()
+const { open, printGuide, index, steps, done, toggle, current, setCurrent, step: move, ordinal } = useGuide()
+const jumpOpen = ref(false)
 const { unit, chosen } = useSettings()
 const list = ref<HTMLElement>()
 // The current item stays in view whether it changed by a tick, a click or a step change.
@@ -18,7 +19,12 @@ const sources = computed(() => usedSources(steps.value))
 const lines = computed(() => stepLines(step.value, unit.value))
 const ticked = computed(() => step.value.items.filter(i => done.value.has(i.id)).length)
 
-const go = (d: number) => { index.value = Math.max(0, Math.min(steps.value.length - 1, at.value + d)) }
+// A whole-section jump: lands on the step's first unticked item.
+function jump(i: number) {
+  index.value = i
+  setCurrent(currentItem(steps.value[i], done.value)?.id ?? '', true)
+  jumpOpen.value = false
+}
 
 function download() {
   const url = URL.createObjectURL(new Blob([guideMarkdown(project.value.name, steps.value, done.value, unit.value)], { type: 'text/markdown' }))
@@ -33,9 +39,28 @@ function printNow() {
 
 <template>
   <section class="flex min-h-0 flex-col" aria-label="Kurulum rehberi">
-    <div class="flex items-center gap-2 border-b border-border p-3">
+    <div class="flex items-center gap-2 border-b border-border p-3 whitespace-nowrap">
       <h2 class="text-xs font-semibold uppercase text-muted-foreground">Kurulum rehberi</h2>
-      <span v-if="real" class="ml-auto font-mono text-xs text-muted-foreground" aria-live="polite">{{ at + 1 }} / {{ steps.length }}</span>
+      <template v-if="real">
+        <ElfPopover v-model:open="jumpOpen">
+          <ElfPopoverTrigger as-child>
+            <ElfButton variant="ghost" size="sm" class="ml-auto h-6 px-1.5 font-mono text-xs" title="Adıma git" aria-label="Adıma git">Adım {{ at + 1 }} / {{ steps.length }}</ElfButton>
+          </ElfPopoverTrigger>
+          <ElfPopoverContent align="end" class="max-h-80 w-72 overflow-y-auto p-1">
+            <button
+              v-for="(s, i) in steps"
+              :key="s.id"
+              type="button"
+              class="flex w-full gap-2 px-2 py-1 text-left text-xs hover:bg-muted"
+              :class="i === at ? 'bg-primary/10 font-semibold' : ''"
+              @click="jump(i)"
+            >
+              <span class="w-5 shrink-0 font-mono text-muted-foreground">{{ i + 1 }}</span>{{ s.title }}
+            </button>
+          </ElfPopoverContent>
+        </ElfPopover>
+        <span class="font-mono text-xs text-muted-foreground" aria-live="polite">Madde {{ ordinal.n }} / {{ ordinal.total }}</span>
+      </template>
       <ElfButton variant="ghost" size="sm" :class="real ? '' : 'ml-auto'" @click="open = false">Kapat</ElfButton>
     </div>
 
@@ -93,8 +118,8 @@ function printNow() {
 
     <div class="flex flex-col gap-2 border-t border-border p-3">
       <div v-if="real" class="flex gap-2">
-        <ElfButton variant="outline" size="sm" class="flex-1" :disabled="at === 0" @click="go(-1)">Önceki</ElfButton>
-        <ElfButton size="sm" class="flex-1" :disabled="at === steps.length - 1" @click="go(1)">Sonraki</ElfButton>
+        <ElfButton variant="outline" size="sm" class="flex-1" :disabled="ordinal.n <= 1" title="Önceki madde (←)" @click="move(-1)">Önceki</ElfButton>
+        <ElfButton size="sm" class="flex-1" :disabled="ordinal.n >= ordinal.total" title="Sonraki madde (→)" @click="move(1)">Sonraki</ElfButton>
       </div>
       <div v-if="real" class="flex items-center gap-2">
         <label class="flex items-center gap-2 text-xs text-muted-foreground"><ElfSwitch v-model="printGuide" size="sm" />Yazdırmaya ekle</label>
