@@ -41,8 +41,9 @@ Code under `shared/` uses relative imports only, so `bun test` runs it without N
 1. Create `shared/catalog/devices/<id>.ts` exporting a `DeviceDef`, and register it in `shared/catalog/index.ts`.
    Start the file with comments listing the official source URLs (manufacturer documentation or the FRC manual)
    that confirm every port, its position and polarity. Leave out pins and devices that no official source confirms.
-2. Add the image: `scripts/device-image.sh <render.png> <id>` writes `public/devices/<id>.png` (flattened onto the
-   canvas background, long side capped at 1024px). Point the device's `image` field at it. Without an image the
+2. Add the image: `scripts/device-image.sh <render.png> <id> [W H]` writes `public/devices/<id>.png` (cut out onto
+   a transparent background, long side capped at 1024px). With the catalog width and height in cells (`W H`) it also
+   trims the device and pads it to that aspect ratio. Point the device's `image` field at it. Without an image the
    device renders as a plain labelled body.
 3. Calibrate the pins: `bun scripts/device-preview.ts <id>` writes `.preview/<id>.svg` (and `.png` when
    ImageMagick is installed) with the catalog ports and labels drawn over the image. Adjust port coordinates
