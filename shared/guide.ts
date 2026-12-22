@@ -3,9 +3,16 @@
 //   REV PDH wiring + specs   https://docs.revrobotics.com/ion-control/pdh/gs/wiring  (high-current ~0.5" 12 mm, low-current and CAN ~0.35" 8 mm, battery input ~0.75" 20 mm)
 //                            https://docs.revrobotics.com/ion-control/pdh/specs
 //   REV MPM specs            https://docs.revrobotics.com/ion-control/mpm/specs  (input 0.5" typ, output latching 0.33" typ)
-//   WAGO 221-6xx datasheet   https://www.sparkydirect.com.au/assets/brochures/221-612.pdf  (strip 12 ... 14 mm; 6 mm2, 20-10 AWG)
-//   WAGO 221-4xx             WPILib "strip 11mm" for the 221; WAGO sheet copies list 11 mm for the 221-413 (not read directly, see GUIDE_SOURCES)
-//   CTRE VRM User's Guide    https://wiki.penfieldrobotics.com/wiki/images/5/59/VRM_User_Guide.pdf  (Weidmuller: strip ~0.375", 24-16 AWG)
+//   WAGO 221 product pages  https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-412
+//                            (221-412/413/415 and 221-2411: strip 11 mm, 0.2-4 mm2; 221-612/613: strip 12-14 mm, 0.5-6 mm2; WAGO lists no AWG)
+//   CTRE VRM User's Guide    https://web.archive.org/web/20240907055558/https://store.ctr-electronics.com/content/user-manual/VRM%20User%27s%20Guide.pdf
+//                            (CTRE's own guide, archived: Weidmuller, 24-16 AWG, strip ~0.375")
+//   CTRE Pigeon 2.0 / CANCoder / CANivore  v6.docs.ctr-electronics.com hardware pages and the archived CTRE user guides (see GUIDE_SOURCES)
+//   REV SPARK MAX / SPARK Flex / NEO / NEO 550 / NEO Vortex / Through Bore Encoder / CAN terminator  docs.revrobotics.com pages (see GUIDE_SOURCES)
+//   Brainboxes SW-005        https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf (3-way 5.08 mm screw terminal, #26-#16 AWG, no strip length)
+//   Anderson SB50 datasheet  https://www.andersonpower.com/en-in/resource-center/sb50-datasheet/ (wire contacts 16-6 AWG, no strip length)
+//   Limelight 4              https://docs.limelightvision.io/docs/docs-limelight/getting-started/limelight-4 (Weidmuller input, 18-20 AWG, no strip length)
+//   Vivid-Hosting VH-109     https://frc-radio.vivid-hosting.net/overview/wiring-your-radio (12V Weidmuller input; gauge and strip length not published)
 //   WPILib robot wiring      https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html
 //                            (roboRIO power 5/16" 8 mm, roboRIO CAN 5/16" 8 mm, SPARK MAX power 1/2" 12 mm, breaker studs 7/16" wrench)
 //   WCP Kraken X60 wiring    https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity
@@ -25,12 +32,28 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'rev-pdh-wiring', title: 'REV PDH: kablolama (WAGO kol/düğme soyma uzunlukları)', url: 'https://docs.revrobotics.com/ion-control/pdh/gs/wiring' },
   { id: 'rev-pdh-specs', title: 'REV PDH: teknik özellikler (kalınlık ve soyma aralıkları)', url: 'https://docs.revrobotics.com/ion-control/pdh/specs' },
   { id: 'rev-mpm-specs', title: 'REV MPM: teknik özellikler', url: 'https://docs.revrobotics.com/ion-control/mpm/specs' },
-  { id: 'wago-221-6', title: 'WAGO 221-612 veri sayfası (soyma 12-14 mm)', url: 'https://www.sparkydirect.com.au/assets/brochures/221-612.pdf' },
-  { id: 'wpilib-wiring', title: 'WPILib: FRC robot kablolamasına giriş (soyma uzunlukları, 221 için 11 mm)', url: 'https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html' },
-  { id: 'ctre-vrm', title: 'CTRE VRM kullanım kılavuzu (Weidmüller, soyma ~3/8 in)', url: 'https://wiki.penfieldrobotics.com/wiki/images/5/59/VRM_User_Guide.pdf' },
+  { id: 'wago-221-4', title: 'WAGO 221-412 ürün sayfası (soyma 11 mm, 0,2-4 mm²)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-412' },
+  { id: 'wago-221-2411', title: 'WAGO 221-2411 ürün sayfası (soyma 11 mm, 0,2-4 mm²)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-2411' },
+  { id: 'wago-221-6', title: 'WAGO 221-612 ürün sayfası (soyma 12-14 mm, 0,5-6 mm²)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-612' },
+  { id: 'wpilib-wiring', title: 'WPILib: FRC robot kablolamasına giriş (roboRIO güç ve CAN soyma uzunlukları, ana şalter)', url: 'https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html' },
+  { id: 'ctre-vrm', title: 'CTRE VRM kullanım kılavuzu (Weidmüller, 24-16 AWG, soyma ~3/8 in; CTRE sayfası kapalı, arşiv kopyası)', url: 'https://web.archive.org/web/20240907055558/https://store.ctr-electronics.com/content/user-manual/VRM%20User%27s%20Guide.pdf' },
+  { id: 'ctre-pigeon2', title: 'CTRE Pigeon 2.0 kullanım kılavuzu (hazır uçlar, 3 pinli 0,1 in CAN konnektörü; arşiv kopyası)', url: 'https://web.archive.org/web/20221117171222/https://store.ctr-electronics.com/content/user-manual/Pigeon2%20User\'s%20Guide.pdf' },
+  { id: 'ctre-cancoder', title: 'CTRE CANcoder (Phoenix 6): kırmızı/siyah güç, sarı/yeşil CAN uçları', url: 'https://v6.docs.ctr-electronics.com/en/stable/docs/hardware-reference/cancoder/index.html' },
+  { id: 'ctre-canivore', title: 'CTRE CANivore kullanım kılavuzu (Weidmüller güç ve CAN konnektörü; arşiv kopyası)', url: 'https://web.archive.org/web/20230618130945/https://store.ctr-electronics.com/content/user-manual/CANivore%20User\'s%20Guide.pdf' },
+  { id: 'rev-tbe', title: 'REV Through Bore Encoder: JST-PH 6 pin ve kutudaki kablolar', url: 'https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples' },
+  { id: 'rev-spark-flex-power', title: 'REV SPARK Flex: güç bağlantıları (12 AWG, 45 cm kablo)', url: 'https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/power-and-motor-connections' },
+  { id: 'rev-spark-flex-control', title: 'REV SPARK Flex: kontrol bağlantıları (26 AWG, 1x3 0,1 in konnektör)', url: 'https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections' },
+  { id: 'rev-spark-max-wiring', title: 'REV SPARK MAX: kablolama (kalıcı güç ve motor kabloları, 12 AWG)', url: 'https://docs.revrobotics.com/brushless/spark-max/gs/wiring' },
+  { id: 'rev-neo', title: 'REV NEO v1.1: teknik özellikler (12 AWG, 150 mm faz kabloları)', url: 'https://docs.revrobotics.com/brushless/neo/v1.1' },
+  { id: 'rev-neo-550', title: 'REV NEO 550: teknik özellikler (16 AWG, 150 mm faz kabloları)', url: 'https://docs.revrobotics.com/brushless/neo/550' },
+  { id: 'rev-neo-vortex', title: 'REV NEO Vortex: motor kablosu yok, SPARK Flex\'e yuvalanır', url: 'https://docs.revrobotics.com/brushless/neo/vortex' },
+  { id: 'rev-can-terminator', title: 'REV CAN sonlandırıcı paketi (22 AWG, 3 pinli Dupont uç)', url: 'https://docs.revrobotics.com/ion-control/accessories/can-terminator-pack' },
+  { id: 'brainboxes-sw005', title: 'Brainboxes SW-005 veri sayfası (3 yollu vidalı terminal, #26-#16 AWG)', url: 'https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf' },
+  { id: 'vivid-vh109', title: 'Vivid-Hosting VH-109: radyoyu kablolama (12V Weidmüller girişi)', url: 'https://frc-radio.vivid-hosting.net/overview/wiring-your-radio' },
+  { id: 'anderson-sb50', title: 'Anderson Power SB50 veri sayfası (kontaklar 16-6 AWG)', url: 'https://www.andersonpower.com/en-in/resource-center/sb50-datasheet/' },
+  { id: 'wpilib-dio', title: 'WPILib: roboRIO DIO (her port S, V, GND olmak üzere 3 pin)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html' },
   { id: 'wcp-kraken', title: 'WCP Kraken X60 kablolama (vida ölçüleri, 10 AWG güç kabloları)', url: 'https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity' },
-  { id: 'rev-spark-max', title: 'REV SPARK MAX teknik özellikler (12 AWG güç/motor kablosu)', url: 'https://docs.revrobotics.com/brushless/spark-max/specs' },
-  { id: 'limelight-4', title: 'Limelight 4: başlangıç (18-20 AWG güç, Ethernet)', url: 'https://docs.limelightvision.io/docs/docs-limelight/getting-started/limelight-4' },
+    { id: 'limelight-4', title: 'Limelight 4: başlangıç (Weidmüller güç girişi, 18-20 AWG)', url: 'https://docs.limelightvision.io/docs/docs-limelight/getting-started/limelight-4' },
   { id: 'wpilib-practices', title: 'WPILib: kablolama en iyi uygulamalar (bağlantıları çekerek kontrol)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-best-practices.html' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
 ]
@@ -94,28 +117,38 @@ const FACTS: Row[] = [
   { dev: /^pdh$/, port: /^main_/, terminal: 'WAGO kollu terminal (akü girişi)', stripMm: 20, note: '0,72-0,79 in; 18-4 AWG', src: 'rev-pdh-wiring' },
   { dev: /^mpm$/, port: /^(pos|neg)$/, terminal: 'MPM giriş terminali', stripMm: 12, note: '0,43-0,51 in; 24-8 AWG', src: 'rev-mpm-specs' },
   { dev: /^mpm$/, terminal: 'MPM kollu WAGO çıkışı', stripMm: 8, note: '0,31-0,35 in; 26-16 AWG', src: 'rev-mpm-specs' },
-  { dev: /^wago_221_6/, terminal: 'WAGO 221-6xx kollu klemens', stripMm: 12, note: '12-14 mm aralığı; 20-10 AWG', src: 'wago-221-6' },
-  { dev: /^wago_221_2411$/, terminal: 'WAGO 221-2411 satır içi klemens', note: UNVERIFIED },
-  { dev: /^wago/, terminal: 'WAGO 221-4xx kollu klemens', stripMm: 11, note: '24-12 AWG', src: 'wpilib-wiring' },
-  { dev: /^vrm$/, terminal: 'Weidmüller basmalı terminal', stripMm: 9.5, note: '3/8 in; 24-16 AWG', src: 'ctre-vrm' },
+  { dev: /^wago_221_6/, terminal: 'WAGO 221-6xx kollu klemens', stripMm: 12, note: '12-14 mm aralığı; 0,5-6 mm²', src: 'wago-221-6' },
+  { dev: /^wago_221_2411$/, terminal: 'WAGO 221-2411 satır içi klemens', stripMm: 11, note: '0,2-4 mm²', src: 'wago-221-2411' },
+  { dev: /^wago/, terminal: 'WAGO 221-4xx kollu klemens', stripMm: 11, note: '0,2-4 mm²', src: 'wago-221-4' },
+  { dev: /^vrm$/, terminal: 'Weidmüller basmalı terminal', stripMm: 9.5, note: '3/8 in; 24-16 AWG (CTRE kılavuzu)', src: 'ctre-vrm' },
   { dev: /^roborio$/, port: /^(pos|neg)$/, terminal: 'roboRIO vidalı güç konnektörü (V = kırmızı, C = siyah)', stripMm: 8, note: '5/16 in', src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^can_/, terminal: 'roboRIO CAN düğmeli terminali', stripMm: 8, note: '5/16 in', src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^rsl_/, terminal: 'roboRIO RSL portu', note: NO_LENGTH },
-  { dev: /^roborio$/, terminal: 'roboRIO DIO başlığı (S, 5V, GND)', note: NO_LENGTH },
-  { dev: /^radio$/, port: /^(pos|neg)$/, terminal: 'Radyo 12V güç terminali', note: NO_LENGTH },
-  { dev: /^rsl$/, terminal: 'RSL vidalı terminal', note: NO_LENGTH },
-  { dev: /^limelight_4$/, terminal: 'Limelight Weidmüller güç girişi (18-20 AWG)', note: UNVERIFIED, src: 'limelight-4' },
+  { dev: /^roborio$/, port: /^dio/, terminal: 'roboRIO DIO başlığı: 3 pinli PWM tipi fiş (S, 5V, GND)', note: READY, src: 'wpilib-dio' },
+  { dev: /^roborio$/, terminal: 'roboRIO başlığı', note: NO_LENGTH },
+  { dev: /^radio$/, port: /^(pos|neg)$/, terminal: 'VH-109 12V Weidmüller güç girişi', note: NO_LENGTH, src: 'vivid-vh109' },
+  { dev: /^network_switch$/, port: /^(pos|neg)$/, terminal: 'SW-005 çıkarılabilir vidalı güç terminali (5,08 mm adım)', note: '#26-#16 AWG; ' + NO_LENGTH, src: 'brainboxes-sw005' },
+  { dev: /^rsl$/, terminal: 'RSL vidalı terminal', note: UNVERIFIED },
+  { dev: /^limelight_4$/, port: /^(pos|neg)$/, terminal: 'Limelight Weidmüller güç girişi (18-20 AWG)', note: 'Weidmüller yüksük (ferrule) zorunlu değil; ' + NO_LENGTH, src: 'limelight-4' },
   { dev: /^kraken_/, port: /^(pos|neg)$/, terminal: 'Halka terminal, #6-32 vida (0,9 N·m)', note: 'güç kabloları hazır halka terminalli gelir; uzatırsan WAGO\'da 11 mm soy', src: 'wcp-kraken' },
   { dev: /^kraken_/, terminal: 'Halka terminal, #4-40 vida (0,6 N·m)', note: '22 AWG bükümlü CAN kabloları hazır halka terminalli gelir', src: 'wcp-kraken' },
-  { dev: /^spark_max$/, port: /^(pos|neg)$/, terminal: 'SPARK MAX vidalı güç girişi', stripMm: 12, note: '1/2 in', src: 'wpilib-wiring' },
+  { dev: /^spark_max$/, port: /^(pos|neg)$/, terminal: 'SPARK MAX kalıcı bağlı güç kabloları (12 AWG, kırmızı V+, siyah V-)', note: NO_LENGTH, src: 'rev-spark-max-wiring' },
   { dev: /^spark_max$/, port: /^can_/, terminal: 'SPARK MAX CAN konnektörü (tutma klipsli)', note: READY, src: 'wpilib-wiring' },
-  { dev: /^spark_max$/, terminal: 'SPARK MAX motor çıkışı (12 AWG)', note: NO_LENGTH, src: 'rev-spark-max' },
-  { dev: /^spark_flex$/, terminal: 'SPARK Flex terminali', note: UNVERIFIED },
-  { dev: /^battery$/, port: /^pos$/, terminal: 'Anderson SB50 konnektörü', note: 'pozitif kabloya terminal lug takılır; ' + NO_LENGTH, src: 'wpilib-wiring' },
-  { dev: /^battery$/, terminal: 'Anderson SB50 konnektörü', note: NO_LENGTH, src: 'wpilib-wiring' },
+  { dev: /^spark_max$/, terminal: 'SPARK MAX kalıcı bağlı motor kabloları (12 AWG)', note: NO_LENGTH, src: 'rev-spark-max-wiring' },
+  { dev: /^spark_flex$/, port: /^(pos|neg)$/, terminal: 'SPARK Flex güç kabloları (12 AWG, kırmızı +, siyah -; 45 cm)', note: NO_LENGTH, src: 'rev-spark-flex-power' },
+  { dev: /^spark_flex$/, port: /^can_/, terminal: 'SPARK Flex CAN kabloları (26 AWG), 1x3 0,1 in konnektör (biri pinli, biri soketli)', note: READY, src: 'rev-spark-flex-control' },
+  { dev: /^spark_flex$/, terminal: 'SPARK Flex: NEO Vortex\'e yuvalanır, kablo yok', note: READY, src: 'rev-neo-vortex' },
+  { dev: /^battery$/, terminal: 'Anderson SB50 konnektörü (krimplenen kontak, 16-6 AWG)', note: NO_LENGTH, src: 'anderson-sb50' },
   { dev: /^main_breaker$/, terminal: 'Halka terminal, somunlu saplama (7/16 in anahtar)', note: NO_LENGTH, src: 'wpilib-wiring' },
-  { dev: /^can_terminator$/, terminal: 'Sonlandırıcının 22 AWG kablo ucu', note: UNVERIFIED },
-  { dev: /^neo/, terminal: 'Motor kablosu', note: NO_LENGTH },
+  { dev: /^can_terminator$/, terminal: 'REV CAN sonlandırıcı (22 AWG kablo, 3 pinli Dupont tipi uç)', note: NO_LENGTH, src: 'rev-can-terminator' },
+  { dev: /^neo_vortex$/, terminal: 'NEO Vortex: SPARK Flex\'e yuvalanır, motor kablosu yok', note: READY, src: 'rev-neo-vortex' },
+  { dev: /^neo_550$/, terminal: 'NEO 550 faz kabloları (16 AWG, 150 mm)', note: NO_LENGTH, src: 'rev-neo-550' },
+  { dev: /^neo$/, terminal: 'NEO faz kabloları (12 AWG, 150 mm)', note: NO_LENGTH, src: 'rev-neo' },
+  { dev: /^through_bore_encoder$/, terminal: 'JST-PH 6 pinli konnektör (REV-11-1817: 4 x 3 pinli 0,1 in PWM kablosu, roboRIO DIO için)', note: READY, src: 'rev-tbe' },
+  { dev: /^pigeon2$/, port: /^can_/, terminal: 'Pigeon 2.0 hazır CAN kabloları, 3 pinli 0,1 in konnektör (biri dişi, biri erkek)', note: READY, src: 'ctre-pigeon2' },
+  { dev: /^pigeon2$/, terminal: 'Pigeon 2.0 hazır güç kabloları (kırmızı Vdd, siyah GND)', note: NO_LENGTH, src: 'ctre-pigeon2' },
+  { dev: /^cancoder$/, terminal: 'CANcoder hazır kabloları (kırmızı/siyah güç, sarı/yeşil CAN)', note: NO_LENGTH, src: 'ctre-cancoder' },
+  { dev: /^canivore$/, terminal: 'CANivore Weidmüller konnektörü (güç ve CAN)', note: NO_LENGTH, src: 'ctre-canivore' },
 ]
 
 /** Terminal and strip length for one pin; falls back to "not verified" so a missing row never shows a number. */

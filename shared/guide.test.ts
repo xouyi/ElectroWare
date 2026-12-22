@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { referenceRobot, swerveRobot } from './engine/fixtures'
 import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { validate } from './engine/validate'
-import { buildGuide, guideMarkdown, terminalFact, usedSources } from './guide'
+import { GUIDE_SOURCES, buildGuide, guideMarkdown, terminalFact, usedSources } from './guide'
 import { emptyProject } from './project'
 
 const ids = (p: ReturnType<typeof buildGuide>) => p.map(s => s.id)
@@ -138,6 +138,27 @@ test('kitbot: a spliced channel reads source, splice, load with the plus lead fi
   expect(stripOf(g, 'REV PDH akü girişi +')!.stripMm).toBe(20)
 })
 
+test('vendor-sourced facts: every row names its source, none carries an invented strip length', () => {
+  const urls = new Set(GUIDE_SOURCES.map(s => s.id))
+  const cases: [string, string, number | undefined][] = [
+    ['wago', 'p1', 11], ['wago_221_2411', 'p1', 11], ['wago_221_612', 'p1', 12], ['vrm', 'pos', 9.5],
+    ['pigeon2', 'pos', undefined], ['pigeon2', 'can_h_1', undefined], ['cancoder', 'pos', undefined], ['canivore', 'can_h', undefined],
+    ['through_bore_encoder', 'abs', undefined], ['spark_flex', 'pos', undefined], ['spark_flex', 'can_h_1', undefined], ['spark_max', 'pos', undefined],
+    ['neo', 'a', undefined], ['neo_550', 'a', undefined], ['neo_vortex', 'a', undefined], ['limelight_4', 'pos', undefined],
+    ['network_switch', 'pos', undefined], ['radio', 'pos', undefined], ['can_terminator', 'can_h', undefined], ['battery', 'pos', undefined], ['roborio', 'dio0', undefined],
+  ]
+  for (const [dev, port, mm] of cases) {
+    const f = terminalFact(dev, port)
+    expect(f.src, `${dev} ${port}`).toBeDefined()
+    expect(urls.has(f.src!), `${dev} ${port}`).toBe(true)
+    expect(f.note ?? '', `${dev} ${port}`).not.toContain('kaynak doğrulanmadı')
+    expect(f.stripMm, `${dev} ${port}`).toBe(mm)
+  }
+  expect(terminalFact('through_bore_encoder', 'abs').terminal).toContain('JST-PH 6')
+  expect(terminalFact('canivore', 'pos').terminal).toContain('Weidmüller')
+  expect(terminalFact('roborio', 'dio0').terminal).toContain('3 pinli PWM')
+})
+
 test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the chain, VRM outputs list load by load', () => {
   const g = buildGuide(swervePairRobot())
   const can = textOf(g, 'can')
@@ -158,7 +179,7 @@ test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the 
   expect(stripOf(g, 'REV PDH 0. kanal +')!.stripMm).toBe(12)
   expect(stripOf(g, 'Ön sol sürüş V+')!.terminal).toContain('#6-32')
   expect(textOf(g, 'io').slice(0, 3)).toEqual(['roboRIO 2.0 DIO0 S → Kol enkoderi ABS', 'roboRIO 2.0 DIO0 5V → Kol enkoderi +V', 'roboRIO 2.0 DIO0 GND → Kol enkoderi GND'])
-  expect(stripOf(g, 'roboRIO 2.0 DIO0 S')).toMatchObject({ terminal: 'roboRIO DIO başlığı (S, 5V, GND)', stripMm: undefined })
+  expect(stripOf(g, 'roboRIO 2.0 DIO0 S')).toMatchObject({ terminal: 'roboRIO DIO başlığı: 3 pinli PWM tipi fiş (S, 5V, GND)', stripMm: undefined })
   expect(stripOf(g, 'roboRIO 2.0 S')!.terminal).toBe('roboRIO RSL portu')
 })
 
