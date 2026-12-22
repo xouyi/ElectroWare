@@ -64,7 +64,7 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
   const kept = layers.map(l => l.style.getPropertyValue('--k'))
   layers.forEach(l => l.style.setProperty('--k', '1'))
   el.style.setProperty('--nk', '1')
-  const dimmed = [...el.querySelectorAll<SVGElement>('[data-dim]')]
+  const dimmed = [...el.querySelectorAll<SVGElement | HTMLElement>('[data-dim]')]
   dimmed.forEach(d => d.style.opacity = '1')
   try {
     return await (format === 'png' ? toPng(el, { ...opts, pixelRatio: 2 }) : toSvg(el, opts))

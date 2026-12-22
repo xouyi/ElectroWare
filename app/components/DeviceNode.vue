@@ -9,7 +9,7 @@ import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
 import type { PortRef } from '../../shared/project'
 
-export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean; highlighted: boolean }
+export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean; highlighted: boolean; current: boolean; dimmed: boolean; ends: { port: string; n: 1 | 2 }[]; callout?: string }
 
 const props = defineProps<NodeProps<DeviceData>>()
 const { connectionStartHandle, updateNodeInternals, findNode, viewport } = useVueFlow()
@@ -114,15 +114,18 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 <template>
   <div
     class="group relative"
+    :class="data.dimmed ? 'opacity-35' : ''"
+    :data-dim="data.dimmed || undefined"
     :style="{ width: `${boxW}px`, height: `${boxH}px` }"
     :aria-label="def.name"
   >
     <!-- Focus, finding, guide and selection frames are editing chrome: they stay out of exports. -->
+    <div v-if="data.current" data-export-skip class="sim-glow-box pointer-events-none absolute -inset-2 border-[3px]" style="border-color: var(--elf-primary)" />
     <div
-      v-if="data.focused || data.flagged || data.highlighted || selected"
+      v-if="data.focused || data.flagged || (data.highlighted && !data.current) || selected"
       data-export-skip
       class="pointer-events-none absolute"
-      :class="data.focused || data.highlighted ? '-inset-1 border-2' : '-inset-[3px] border'"
+      :class="data.focused ? '-inset-1 border-2' : data.highlighted ? '-inset-1 border opacity-50' : '-inset-[3px] border'"
       :style="{ borderColor: data.focused || data.flagged ? 'var(--elf-destructive)' : 'var(--elf-primary)' }"
     />
     <!-- Name tag above the top-left corner, clear of top-edge pins (up to 7px out) and the selection outline. -->
@@ -187,6 +190,21 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
       :style="{ left: `${pin.label.cx}px`, top: `${pin.label.cy}px`, transform: `translate(-50%, -50%)${pin.label.vertical ? ' rotate(-90deg)' : ''}` }"
     >{{ pin.port.shortLabel ?? pin.port.label }}</span>
+
+    <!-- The two ends of the guide's wire: a ring on the pin and a "1" (start end) or "2" (end) badge, matching the panel. -->
+    <template v-for="e in data.ends" :key="`e${e.port}`">
+      <template v-for="pin in pins.filter(x => x.port.id === e.port)" :key="pin.port.id">
+        <span data-export-skip class="pointer-events-none absolute z-20 size-5 border-2 border-primary" :style="{ left: `${pin.p.x}px`, top: `${pin.p.y}px`, transform: 'translate(-50%, -50%)' }" />
+        <span data-export-skip class="pointer-events-none absolute z-20 flex size-4 items-center justify-center bg-primary text-[10px] leading-none font-bold text-primary-foreground" :style="{ left: `${pin.p.x}px`, top: `${pin.p.y}px`, transform: `translate(${pin.p.x > center.x ? 8 : -24}px, -22px)` }">{{ e.n }}</span>
+      </template>
+    </template>
+    <!-- Guide tag for a step about a part (not a wire). -->
+    <div
+      v-if="data.callout"
+      data-export-skip
+      class="pointer-events-none absolute left-1/2 z-30 w-max max-w-72 border-2 border-primary bg-card px-2 py-1 text-xs leading-snug font-semibold text-foreground"
+      :style="{ bottom: 'calc(100% + 14px)', transform: `translateX(-50%) scale(${1 / viewport.zoom})`, transformOrigin: 'bottom center' }"
+    >{{ data.callout }}</div>
 
     <Handle
       v-for="(pin, i) in pins"

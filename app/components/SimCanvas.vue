@@ -7,6 +7,7 @@ import { catalog } from '../../shared/catalog'
 import { canConnect, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
+import { calloutText, itemFocus } from '../../shared/guideFocus'
 import { elbow } from '../../shared/wireEdit'
 import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
@@ -25,7 +26,7 @@ const CELL = 16
 const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
-const { open: guideOpen, steps: guideSteps, index: guideIndex } = useGuide()
+const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
 
 const root = ref<HTMLElement>()
 const focused = ref<string>()
@@ -34,11 +35,24 @@ const flagged = computed(() => ({
   wires: new Set(findings.value?.flatMap(f => f.wireIds)),
 }))
 
-// The current guide step's parts and wires get the primary outline (the red one is for validation findings).
+// The guide lights one item at a time (strong glow); the rest of its step gets a faint outline and everything else fades back.
+// The red outline is for validation findings.
 const highlight = computed(() => {
-  const s = guideOpen.value && guideSteps.value[0]?.id !== 'empty' ? guideSteps.value[Math.min(guideIndex.value, guideSteps.value.length - 1)] : undefined
-  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: !!s?.wireIds.length }
+  const real = guideOpen.value && guideSteps.value[0]?.id !== 'empty'
+  const s = real ? guideSteps.value[Math.min(guideIndex.value, guideSteps.value.length - 1)] : undefined
+  const f = real ? itemFocus(guideCurrent.value, project.value) : itemFocus(undefined, project.value)
+  const doneWires = new Set(real ? guideSteps.value.flatMap(st => st.items).filter(i => i.wireId && guideDone.value.has(i.id)).map(i => i.wireId!) : [])
+  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: real && !!guideCurrent.value, current: f, curNodes: new Set(f.nodeIds), curWires: new Set(f.wireIds), doneWires }
 })
+
+// Pan/zoom to the current item when it changes, unless the user has just moved the view themselves.
+let lastUserMove = 0
+const touchView = () => { lastUserMove = Date.now() }
+watch([() => guideCurrent.value?.id, focusTick, guideOpen], ([, tick, open], [, oldTick]) => {
+  if (!open || (tick === oldTick && Date.now() - lastUserMove < 2000)) return
+  const ids = highlight.value.current.nodeIds
+  if (ids.length) setTimeout(() => fitView({ nodes: ids, padding: 0.4, maxZoom: 1.5, duration: 400 }), 80)
+}, { flush: 'post' })
 
 // Parts inside a zone being moved ride along until the drop commits the move.
 const zoneDrag = ref<ZoneDrag | null>(null)
@@ -49,7 +63,13 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
     ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
     : { x: n.x * CELL, y: n.y * CELL },
   selected: selection.value.nodeId === n.id,
-  data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id) },
+  data: {
+    node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id),
+    current: highlight.value.curNodes.has(n.id),
+    dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
+    ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
+    callout: guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value) : undefined,
+  },
 })))
 
 // Part bodies for wire routing, kept as the same array until a part moves, turns, appears or goes.
@@ -84,8 +104,11 @@ const edges = computed<Edge<WireData>[]>(() => {
       targetHandle: w.to[1],
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
-      zIndex: 2000,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id), dimmed: highlight.value.active && !highlight.value.wires.has(w.id) },
+      zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
+        current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
+        dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
+        callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value) : undefined },
     }
   })
 })
@@ -165,6 +188,7 @@ function pinAt(at: Pt): PortRef | undefined {
   return best?.ref
 }
 function onPointerDownCapture(e: PointerEvent) {
+  lastUserMove = Date.now()
   down = { x: e.clientX, y: e.clientY }
   pressedPin = drawing.value ? undefined : handleAt(e.target) ?? pinAt(flowAt(e))
   // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
@@ -387,6 +411,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
     @click.capture="onClickCapture"
     @contextmenu.capture="cancelDraw"
     @pointermove="onPointerMove"
+    @wheel.passive="touchView"
   >
     <svg class="absolute size-0" aria-hidden="true">
       <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>

@@ -127,3 +127,26 @@ html[data-theme] {
   --color-zone-orange: #f97316;
   --color-zone-cyan: #06b6d4;
 }
+
+/* The guide's current item: a soft pulsing glow in the primary colour (static when motion is reduced). */
+@keyframes sim-glow {
+  0%, 100% { stroke-opacity: 0.25; opacity: 0.55; }
+  50% { stroke-opacity: 0.6; opacity: 1; }
+}
+
+.sim-glow {
+  stroke-opacity: 0.4;
+  animation: sim-glow 1.6s ease-in-out infinite;
+}
+
+.sim-glow-box {
+  box-shadow: 0 0 14px 3px var(--elf-primary);
+  animation: sim-glow 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-glow,
+  .sim-glow-box {
+    animation: none;
+  }
+}

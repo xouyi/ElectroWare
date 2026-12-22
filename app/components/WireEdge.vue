@@ -11,17 +11,19 @@ import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
 import type { DeviceData } from './DeviceNode.vue'
 
-export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean }
+export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean; current: boolean; done: boolean; callout?: string }
 
 const props = defineProps<EdgeProps<WireData>>()
-const { screenToFlowCoordinate } = useVueFlow()
+const { screenToFlowCoordinate, viewport, dimensions } = useVueFlow()
 const { project, selection, patchWire } = useProject()
 // Routes of wires without corners, made for all wires at once by SimCanvas (see utils/wireRouter).
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
 
 const kind = (n: typeof props.sourceNode, port: string) => (n.data as DeviceData).def.ports.find(p => p.id === port)?.kind
 const ethernet = computed(() => kind(props.sourceNode, props.data.wire.from[1]) === 'ethernet' && kind(props.targetNode, props.data.wire.to[1]) === 'ethernet')
-const width = computed(() => ethernet.value ? 5 : WIRE_STROKE[props.data.wire.awg as keyof typeof WIRE_STROKE] ?? Math.min(6, Math.max(2, 7 - props.data.wire.awg / 4)))
+const base = computed(() => ethernet.value ? 5 : WIRE_STROKE[props.data.wire.awg as keyof typeof WIRE_STROKE] ?? Math.min(6, Math.max(2, 7 - props.data.wire.awg / 4)))
+// The wire the guide is on is drawn a little thicker than the rest.
+const width = computed(() => base.value + (props.data.current ? 2 : 0))
 const color = computed(() => ethernet.value ? 'var(--color-wire-ethernet)' : `var(--color-wire-${props.data.wire.color}, var(--color-wire-white))`)
 
 const ends = computed((old?: ReturnType<typeof wireEnd>[]) => {
@@ -71,6 +73,26 @@ const handles = computed(() => ({
     .map(sg => ({ i: sg.i, horiz: sg.horiz, p: { x: (sg.a.x + sg.b.x) / 2, y: (sg.a.y + sg.b.y) / 2 } })),
 }))
 const hovered = ref<number>()
+/** The point halfway along the drawn route (where the guide's tag and the done mark sit). */
+const mid = computed(() => {
+  const q = line.value
+  const len = q.slice(1).map((b, i) => Math.hypot(b.x - q[i]!.x, b.y - q[i]!.y))
+  let half = len.reduce((a, b) => a + b, 0) / 2
+  for (let i = 0; i < len.length; i++) {
+    if (half <= len[i]! || i === len.length - 1) {
+      const t = len[i]! ? Math.min(1, half / len[i]!) : 0
+      return { x: q[i]!.x + (q[i + 1]!.x - q[i]!.x) * t, y: q[i]!.y + (q[i + 1]!.y - q[i]!.y) * t }
+    }
+    half -= len[i]!
+  }
+  return q[0]!
+})
+const z = computed(() => viewport.value.zoom)
+// The tag opens up and to the right of the wire; near the right or top edge of the view it flips so it stays on screen.
+const tag = computed(() => {
+  const sx = mid.value.x * z.value + viewport.value.x, sy = mid.value.y * z.value + viewport.value.y
+  return { left: sx + 340 > dimensions.value.width, below: sy < 110 }
+})
 const tip = computed(() => wireInfo(project.value, props.id, false)?.summary)
 
 /** A drag starts by selecting the wire, so its handles show; the shape is committed on release. */
@@ -126,7 +148,9 @@ function removeCorner(i: number) {
   <!-- While the guide is open, wires outside the current step fade back (exportDiagram undoes it via data-dim). -->
   <g :opacity="data.dimmed ? 0.35 : undefined" :data-dim="data.dimmed || undefined">
     <path v-if="data.selected" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
-    <path v-if="data.highlighted" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 8" stroke-opacity="0.7" stroke-linejoin="round" />
+    <path v-if="data.current" data-export-skip class="sim-glow" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 14" stroke-linejoin="round" />
+    <path v-if="data.highlighted && !data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 4" stroke-opacity="0.3" stroke-linejoin="round" />
+    <path v-if="data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 6" stroke-opacity="0.9" stroke-linejoin="round" />
     <path v-if="data.flagged" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- A canvas-coloured band under the wire: where it crosses a wire drawn before it, that wire shows a gap. -->
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
@@ -196,5 +220,20 @@ function removeCorner(i: number) {
         @dblclick.stop="removeCorner(c.i)"
       />
     </template>
+    <!-- Done: a small green tick on the wire. -->
+    <g v-if="data.done && !data.current" data-export-skip pointer-events="none" :transform="`translate(${mid.x} ${mid.y}) scale(${1 / z})`">
+      <circle r="7" fill="var(--elf-card)" stroke="var(--elf-success)" stroke-width="1.5" />
+      <path d="M-3.5 0 L-1 2.8 L3.5 -2.8" fill="none" stroke="var(--elf-success)" stroke-width="1.8" />
+    </g>
+    <!-- Guide tag: counter-scaled so it reads at any zoom, with a leader to the middle of the wire. -->
+    <g v-if="data.current && data.callout" data-export-skip pointer-events="none" :transform="`translate(${mid.x} ${mid.y}) scale(${1 / z})`">
+      <line x1="0" y1="0" :x2="tag.left ? -26 : 26" :y2="tag.below ? 26 : -26" stroke="var(--elf-primary)" stroke-width="2" />
+      <circle r="4" fill="var(--elf-primary)" />
+      <foreignObject :x="tag.left ? -326 : 26" :y="tag.below ? 26 : -96" width="300" height="70" style="overflow: visible">
+        <div class="flex h-full" :class="[tag.below ? 'items-start' : 'items-end', tag.left ? 'justify-end' : '']">
+          <div class="w-max max-w-[290px] border-2 border-primary bg-card px-2 py-1 text-xs leading-snug font-semibold text-foreground">{{ data.callout }}</div>
+        </div>
+      </foreignObject>
+    </g>
   </g>
 </template>
