@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const emit = defineEmits<{ focus: [nodeId: string] }>()
-const { findings } = useProject()
+const { findings, project } = useProject()
 
 const errors = computed(() => findings.value?.filter(f => f.severity === 'error').length ?? 0)
 const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
@@ -9,6 +9,7 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
 <template>
   <div class="flex flex-col gap-2 text-sm">
     <p v-if="!findings" class="text-xs text-muted-foreground">Devreyi denetlemek için üstteki "Doğrula" düğmesine basın.</p>
+    <ElfBadge v-else-if="!project.nodes.length" variant="secondary" class="self-start">Tuval boş</ElfBadge>
     <ElfBadge v-else-if="!findings.length" variant="success" class="self-start">Devre temel kontrollerden geçti</ElfBadge>
     <template v-else>
       <div class="flex gap-2">

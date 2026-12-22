@@ -53,6 +53,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
 
     <h2 class="mt-4 font-semibold">Bulgular</h2>
     <p v-if="!findings">Doğrulama çalıştırılmadı.</p>
+    <p v-else-if="!project.nodes.length">Tuval boş.</p>
     <p v-else-if="!findings.length">Devre temel kontrollerden geçti.</p>
     <ul v-else class="list-disc pl-5">
       <li v-for="(f, i) in findings" :key="i">{{ f.severity === 'error' ? 'Hata' : 'Uyarı' }} ({{ f.rule }}): {{ f.message }}</li>
