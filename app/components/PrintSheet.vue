@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { buildBom } from '../../shared/bom'
 import { catalog } from '../../shared/catalog'
+import { stripText } from '../../shared/guide'
 import { nodesInZone } from '../../shared/project'
 
 defineProps<{ image: string }>()
-const { project, findings } = useProject()
+const { project, findings: allFindings } = useProject()
+const { steps, done, printGuide } = useGuide()
+// The guide highlights its step through a synthetic finding; it is not a validation result.
+const findings = computed(() => allFindings.value?.filter(f => f.rule !== 'rehber') ?? null)
 const bom = computed(() => buildBom(project.value))
 const date = new Date().toLocaleDateString('tr-TR')
 const protection = (c: { type: 'ato' | 'atm'; amps: number | undefined }) =>
@@ -79,5 +83,22 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
     <ul v-else class="list-disc pl-5">
       <li v-for="(f, i) in findings" :key="i">{{ f.severity === 'error' ? 'Hata' : 'Uyarı' }} ({{ f.rule }}): {{ f.message }}</li>
     </ul>
+
+    <template v-if="printGuide && steps[0]?.id !== 'empty'">
+      <h2 class="mt-6 break-before-page font-semibold">Kurulum rehberi</h2>
+      <section v-for="(s, i) in steps" :key="s.id" class="mt-3 break-inside-avoid">
+        <h3 class="font-semibold">{{ i + 1 }}. {{ s.title }}</h3>
+        <p v-if="s.intro" class="text-xs">{{ s.intro }}</p>
+        <ul class="mt-1">
+          <li v-for="it in s.items" :key="it.id" class="mb-1">
+            {{ done.has(it.id) ? '☑' : '☐' }} {{ it.text }}
+            <span v-if="it.wire" class="block pl-5 text-xs">
+              {{ it.wire.colorName }}, {{ it.wire.awg }} AWG<template v-if="it.wire.lengthCm">, yaklaşık {{ it.wire.lengthCm }} cm</template>
+              — {{ it.wire.from.terminal }}: {{ stripText(it.wire.from) }}; {{ it.wire.to.terminal }}: {{ stripText(it.wire.to) }}
+            </span>
+          </li>
+        </ul>
+      </section>
+    </template>
   </article>
 </template>

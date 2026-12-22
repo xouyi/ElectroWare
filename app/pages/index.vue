@@ -12,6 +12,7 @@ const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; addZo
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
+const { open: guideOpen } = useGuide()
 
 const onRename = (e: Event) => {
   const el = e.target as HTMLInputElement
@@ -84,6 +85,7 @@ function askNew(next: () => Project) {
           Çift kablo
         </label>
         <ElfButton variant="outline" size="sm" title="Görünümün ortasına bir alan (ör. alt sistem) ekler" @click="canvas?.addZoneAtCenter()">Alan ekle</ElfButton>
+        <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" @click="guideOpen = !guideOpen">Rehber</ElfButton>
         <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
@@ -110,14 +112,17 @@ function askNew(next: () => Project) {
         <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" aria-label="Proje dosyası seç" @change="onFile">
       </div>
     </header>
-    <div class="grid min-h-0 flex-1 grid-cols-[16rem_1fr_20rem]">
+    <div class="grid min-h-0 flex-1" :class="guideOpen ? 'grid-cols-[16rem_1fr_26rem]' : 'grid-cols-[16rem_1fr_20rem]'">
       <aside class="flex min-h-0 flex-col border-r border-border p-3">
         <PartPalette class="min-h-0 flex-1" />
       </aside>
       <main class="min-h-0" aria-label="Tuval">
         <SimCanvas ref="canvas" />
       </main>
-      <aside class="grid min-h-0 grid-rows-2 border-l border-border">
+      <aside v-if="guideOpen" class="flex min-h-0 flex-col border-l border-border">
+        <GuidePanel class="min-h-0 flex-1" @print="print" />
+      </aside>
+      <aside v-else class="grid min-h-0 grid-rows-2 border-l border-border">
         <section class="min-h-0 overflow-y-auto border-b border-border p-3">
           <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili parça</h2>
           <InspectorPanel />
