@@ -19,6 +19,15 @@ const node = computed(() => project.value.nodes.find(n => n.id === selection.val
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
 const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
 const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id) : undefined))
+// A PDH has 24 slots: list the ones in use (fused or wired) unless the user asks for all of them.
+const allSlots = ref(false)
+const usedSlots = computed(() => {
+  const n = node.value, d = def.value
+  if (!n || !d?.slots) return []
+  const wired = new Set(project.value.wires.flatMap(w => [w.from, w.to]).filter(r => r[0] === n.id).map(r => d.ports.find(p => p.id === r[1])?.group))
+  return d.slots.filter(s => allSlots.value || n.slots?.[s.id] !== undefined || wired.has(s.group))
+})
+watch(() => selection.value.nodeId, () => { allSlots.value = false })
 const hasCan = computed(() => def.value?.ports.some(p => p.kind === 'can_h' || p.kind === 'can_l') ?? false)
 
 // ATO slots hold breakers, ATM slots hold blade fuses.
@@ -82,8 +91,9 @@ const onSlot = (slotId: string, v: unknown) => {
       </label>
       <div v-if="def.slots?.length" class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase text-muted-foreground">Yuvalar</div>
+        <p v-if="!usedSlots.length" class="text-xs text-muted-foreground">Kablolu kanal yok.</p>
         <ElfField
-          v-for="s in def.slots"
+          v-for="s in usedSlots"
           :key="s.id"
           :label="`${s.id.toUpperCase()} · ${s.type === 'ato' ? 'Şalter' : 'Sigorta'}${s.switched ? ' · anahtarlı' : ''}`"
         >
@@ -97,6 +107,7 @@ const onSlot = (slotId: string, v: unknown) => {
             </ElfSelectContent>
           </ElfSelect>
         </ElfField>
+        <ElfButton v-if="usedSlots.length < def.slots.length" variant="ghost" size="sm" class="self-start" @click="allSlots = true">Tüm yuvaları göster ({{ def.slots.length }})</ElfButton>
       </div>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Parçayı sil</ElfButton>
     </template>
