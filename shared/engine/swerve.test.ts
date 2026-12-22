@@ -247,6 +247,7 @@ test('a 12V device on a VRM 5V output is a voltage error; an encoder on 12V says
   const f = validate(p)
   expect(f.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'fl_cc']])
   expect(f[0]!.message).toContain('5V')
+  expect(f[0]!.message).toContain('6–16V') // CANcoder guide 1.3
   const e = validate(wire(setSlot(swerveRobot(), 'pdh', 'ch02', 10), ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
   expect(e.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'enc']])
   expect(e[0]!.message).toContain('12V')

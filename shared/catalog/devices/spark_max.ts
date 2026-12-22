@@ -2,7 +2,7 @@
 // https://docs.revrobotics.com/brushless/spark-max/specs/power-and-motor-connections (V+ red / V- black; A red, B black, C white; 12 AWG)
 // https://docs.revrobotics.com/brushless/spark-max/specs/control-connections
 //   (CAN/PWM port on the power side; pins 1,3 CAN High, 2,4 CAN Low; identical pins connected internally)
-// https://docs.revrobotics.com/brushless/spark-max/specs (70 x 35 mm body)
+// https://docs.revrobotics.com/brushless/spark-max/specs (70 x 35 mm body; operating voltage range 5.5-24 V)
 // Top view as in REV's power connection figure: power end left (V+ above V-), motor end right (A, B, C).
 // The CAN/PWM port sits on the power end toward the V- side, pins 4..1 counted from the V+ side.
 import type { DeviceDef } from '../types'
@@ -15,6 +15,7 @@ export const sparkMax: DeviceDef = {
   height: 4, // 35 mm
   image: '/devices/spark_max.jpg',
   role: 'motor_controller',
+  supply: [5.5, 24],
   ports: [
     { id: 'pos', label: 'V+', kind: 'power_pos', x: 0, y: 0.75, awg: [12, 12] },
     { id: 'neg', label: 'V-', kind: 'power_neg', x: 0, y: 1.5, awg: [12, 12] },

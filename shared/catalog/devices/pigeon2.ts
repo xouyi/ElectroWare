@@ -1,7 +1,7 @@
 // Sources:
 // https://store.ctr-electronics.com/content/user-manual/Pigeon2%20User's%20Guide.pdf
 //   (1.77 x 1.77 in; one 22 AWG power pair red Vdd / black ground; two 22 AWG CAN pairs, the two yellow
-//   (CANH) and the two green (CANL) wires are electrically common)
+//   (CANH) and the two green (CANL) wires are electrically common; 02/13/2023 rev., section 1.3: supply voltage 6.0-28.0 V)
 // Lead exit position is not specified; all leads are drawn on the bottom edge.
 import type { DeviceDef } from '../types'
 
@@ -12,6 +12,7 @@ export const pigeon2: DeviceDef = {
   width: 6, // 45 mm
   height: 6,
   role: 'can_device',
+  supply: [6, 28],
   ports: [
     { id: 'pos', label: 'Vdd', kind: 'power_pos', x: 0.5, y: 6, awg: [22, 22] },
     { id: 'neg', label: 'GND', kind: 'power_neg', x: 1.25, y: 6, awg: [22, 22] },
