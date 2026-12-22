@@ -53,7 +53,8 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
     },
     // Editing chrome (handles, selection frames, tags, placeholders, hit areas) carries data-export-skip.
     filter: (n: Node) => !(n instanceof Element && n.hasAttribute('data-export-skip')),
-    backgroundColor: getComputedStyle(light ? el : document.documentElement).getPropertyValue('--elf-background').trim(),
+    // The canvas itself is painted with the card token, so the export matches what is on screen.
+    backgroundColor: getComputedStyle(light ? el : document.documentElement).getPropertyValue('--elf-card').trim(),
     width,
     height,
     style: { width: `${width}px`, height: `${height}px`, transform: `translate(${PAD - left}px, ${PAD - top}px) scale(1)` },
