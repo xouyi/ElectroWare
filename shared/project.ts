@@ -35,6 +35,19 @@ export interface Zone {
   w: number
   h: number
   color?: ZoneColor
+  /** One line shown under the name. */
+  description?: string
+}
+
+/** A free text box (cells) on the canvas; it has no electrical meaning. */
+export interface Note {
+  id: string
+  text: string
+  x: number
+  y: number
+  w: number
+  h: number
+  color?: ZoneColor
 }
 
 /** Zone colour ids (the --color-zone-* tokens in main.css). */
@@ -42,6 +55,11 @@ export const ZONE_COLORS = ['slate', 'blue', 'green', 'amber', 'red', 'violet'] 
 export type ZoneColor = (typeof ZONE_COLORS)[number]
 const ZONE_MAX = 50
 const ZONE_NAME_MAX = 40
+export const ZONE_DESC_MAX = 120
+const NOTE_MAX = 100
+export const NOTE_MIN_W = 3
+export const NOTE_MIN_H = 2
+export const NOTE_TEXT_MAX = 500
 
 export interface Project {
   version: 1
@@ -50,6 +68,7 @@ export interface Project {
   nodes: ProjectNode[]
   wires: Wire[]
   zones?: Zone[]
+  notes?: Note[]
 }
 
 export const emptyProject = (): Project => ({ version: 1, name: 'Yeni proje', ruleset: '2026', nodes: [], wires: [] })
@@ -106,8 +125,19 @@ export function parseProject(input: unknown): Project {
     for (const z of input.zones) {
       if (!isObj(z) || typeof z.id !== 'string' || ids.has(z.id) || typeof z.name !== 'string' || z.name.length > ZONE_NAME_MAX
         || ![z.x, z.y, z.w, z.h].every(isNum) || (z.w as number) < 2 || (z.h as number) < 2
-        || (z.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(z.color))) throw new Error('Geçersiz alan kaydı.')
+        || (z.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(z.color))
+        || (z.description !== undefined && (typeof z.description !== 'string' || z.description.length > ZONE_DESC_MAX))) throw new Error('Geçersiz alan kaydı.')
       ids.add(z.id)
+    }
+  }
+  if (input.notes !== undefined) {
+    if (!Array.isArray(input.notes) || input.notes.length > NOTE_MAX) throw new Error('Geçersiz not listesi.')
+    const ids = new Set<string>()
+    for (const n of input.notes) {
+      if (!isObj(n) || typeof n.id !== 'string' || ids.has(n.id) || typeof n.text !== 'string' || n.text.length > NOTE_TEXT_MAX
+        || ![n.x, n.y, n.w, n.h].every(isNum) || (n.w as number) < NOTE_MIN_W || (n.h as number) < NOTE_MIN_H
+        || (n.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(n.color))) throw new Error('Geçersiz not kaydı.')
+      ids.add(n.id)
     }
   }
   return { ...input, wires } as unknown as Project
@@ -131,6 +161,12 @@ export function nodesInZone(p: Project, zoneId: string): string[] {
   }).map(n => n.id)
 }
 
+/** Ids of the notes whose centre lies inside the zone. */
+export function notesInZone(p: Project, zoneId: string): string[] {
+  const z = p.zones?.find(x => x.id === zoneId)
+  return z && p.notes ? p.notes.filter(n => n.x + n.w / 2 >= z.x && n.x + n.w / 2 <= z.x + z.w && n.y + n.h / 2 >= z.y && n.y + n.h / 2 <= z.y + z.h).map(n => n.id) : []
+}
+
 export function addZone(p: Project, z: Omit<Zone, 'id'>): Project {
   const zones = p.zones ?? []
   if (zones.length >= ZONE_MAX) return p
@@ -152,11 +188,13 @@ function mapZone(p: Project, id: string, f: (z: Zone) => Zone): Project {
 export function moveZone(p: Project, id: string, dx: number, dy: number): Project {
   if (!dx && !dy) return p
   const inside = new Set(nodesInZone(p, id))
+  const notes = new Set(notesInZone(p, id))
   const moved = mapZone(p, id, z => ({ ...z, x: z.x + dx, y: z.y + dy }))
   if (moved === p) return p
   return {
     ...moved,
     nodes: p.nodes.map(n => (inside.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
+    ...(p.notes && { notes: p.notes.map(n => (notes.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }),
     wires: p.wires.map(w => (inside.has(w.from[0]) && inside.has(w.to[0]) && w.waypoints.length
       ? { ...w, waypoints: w.waypoints.map(([x, y]) => [x + dx, y + dy] as [number, number]) }
       : w)),
@@ -169,10 +207,40 @@ export const resizeZone = (p: Project, id: string, r: { x: number; y: number; w:
 export const renameZone = (p: Project, id: string, name: string) =>
   mapZone(p, id, z => ({ ...z, name: name.trim().slice(0, ZONE_NAME_MAX) || z.name }))
 
+export const setZoneDescription = (p: Project, id: string, text: string) =>
+  mapZone(p, id, ({ description: _drop, ...z }) => {
+    const description = text.trim().slice(0, ZONE_DESC_MAX)
+    return description ? { ...z, description } : z
+  })
+
 export const recolorZone = (p: Project, id: string, color: ZoneColor) => mapZone(p, id, z => ({ ...z, color }))
 
 export const removeZone = (p: Project, id: string): Project =>
   p.zones?.some(z => z.id === id) ? { ...p, zones: p.zones.filter(z => z.id !== id) } : p
+
+export function addNote(p: Project, n: Omit<Note, 'id'>): Project {
+  const notes = p.notes ?? []
+  if (notes.length >= NOTE_MAX) return p
+  let k = notes.length + 1
+  while (notes.some(x => x.id === `n${k}`)) k++
+  return { ...p, notes: [...notes, { ...n, id: `n${k}`, text: n.text.slice(0, NOTE_TEXT_MAX), w: Math.max(NOTE_MIN_W, n.w), h: Math.max(NOTE_MIN_H, n.h) }] }
+}
+
+/** Same project back when nothing changes, so no undo step is recorded. */
+function mapNote(p: Project, id: string, f: (n: Note) => Note): Project {
+  const old = p.notes?.find(n => n.id === id)
+  if (!old) return p
+  const next = f(old)
+  return (Object.keys({ ...old, ...next }) as (keyof Note)[]).every(k => old[k] === next[k]) ? p : { ...p, notes: p.notes!.map(n => (n === old ? next : n)) }
+}
+
+export const moveNote = (p: Project, id: string, x: number, y: number) => mapNote(p, id, n => ({ ...n, x, y }))
+export const resizeNote = (p: Project, id: string, r: { x: number; y: number; w: number; h: number }) =>
+  mapNote(p, id, n => ({ ...n, x: r.x, y: r.y, w: Math.max(NOTE_MIN_W, r.w), h: Math.max(NOTE_MIN_H, r.h) }))
+export const setNoteText = (p: Project, id: string, text: string) => mapNote(p, id, n => ({ ...n, text: text.slice(0, NOTE_TEXT_MAX) }))
+export const recolorNote = (p: Project, id: string, color: ZoneColor) => mapNote(p, id, n => ({ ...n, color }))
+export const removeNote = (p: Project, id: string): Project =>
+  p.notes?.some(n => n.id === id) ? { ...p, notes: p.notes.filter(n => n.id !== id) } : p
 
 export function canConnect(a: PortDef, b: PortDef): boolean {
   return a.kind === 'any' || b.kind === 'any' || a.kind === b.kind

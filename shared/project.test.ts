@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addWire, addZone, canConnect, emptyProject, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorZone, removeNode, removeZone, renameZone, resizeZone, rotatePoint } from './project'
+import { addNote, addWire, addZone, canConnect, emptyProject, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone } from './project'
 import type { Project } from './project'
 import { swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
@@ -209,5 +209,48 @@ describe('zones', () => {
     expect(bad({ name: 'x'.repeat(41) })).toThrow()
     expect(bad({ color: 'pink' })).toThrow()
     expect(() => parseProject({ ...JSON.parse(JSON.stringify(p)), zones: Array.from({ length: 51 }, (_, i) => ({ ...p.zones![0], id: `z${i}` })) })).toThrow()
+  })
+})
+
+describe('notes', () => {
+  const base = (): Project => twoNodes('spark_max', 'neo')
+  test('addNote sizes at least 3x2, trims text; helpers return the same project when nothing changes', () => {
+    let p = addNote(base(), { text: 'x'.repeat(600), x: 1, y: 1, w: 1, h: 1 })
+    expect(p.notes![0]).toMatchObject({ id: 'n1', w: 3, h: 2 })
+    expect(p.notes![0]!.text).toHaveLength(500)
+    p = setNoteText(p, 'n1', 'merhaba')
+    expect(p.notes![0]!.text).toBe('merhaba')
+    expect(setNoteText(p, 'n1', 'merhaba')).toBe(p)
+    p = moveNote(p, 'n1', 4, 5)
+    expect(p.notes![0]).toMatchObject({ x: 4, y: 5 })
+    expect(moveNote(p, 'n1', 4, 5)).toBe(p)
+    expect(resizeNote(p, 'n1', { x: 4, y: 5, w: 9, h: 1 }).notes![0]).toMatchObject({ w: 9, h: 2 })
+    expect(recolorNote(p, 'n1', 'red').notes![0]!.color).toBe('red')
+    expect(removeNote(p, 'n1').notes).toEqual([])
+    expect(removeNote(p, 'zz')).toBe(p)
+  })
+  test('moveZone carries notes whose centre is inside; zone description is trimmed and bounded', () => {
+    let p = addZone(base(), { name: 'A', x: -1, y: -1, w: 12, h: 8 })
+    p = addNote(p, { text: 'in', x: 2, y: 2, w: 4, h: 2 })
+    p = addNote(p, { text: 'out', x: 30, y: 30, w: 4, h: 2 })
+    expect(notesInZone(p, 'z1')).toEqual(['n1'])
+    const q = moveZone(p, 'z1', 2, 1)
+    expect(q.notes!.map(n => [n.x, n.y])).toEqual([[4, 3], [30, 30]])
+    expect(setZoneDescription(p, 'z1', '  iki motor  ').zones![0]!.description).toBe('iki motor')
+    expect(setZoneDescription(p, 'z1', 'x'.repeat(200)).zones![0]!.description).toHaveLength(120)
+  })
+  test('parseProject loads old projects and rejects bad notes', () => {
+    const p = addNote(base(), { text: 'a', x: 0, y: 0, w: 4, h: 3, color: 'blue' })
+    expect(parseProject(JSON.parse(JSON.stringify(p))).notes).toHaveLength(1)
+    expect(parseProject(JSON.parse(JSON.stringify(base()))).notes).toBeUndefined()
+    const bad = (n: object) => () => parseProject({ ...JSON.parse(JSON.stringify(p)), notes: [{ ...p.notes![0], ...n }] })
+    expect(bad({ text: 'x'.repeat(501) })).toThrow()
+    expect(bad({ text: 5 })).toThrow()
+    expect(bad({ x: NaN })).toThrow()
+    expect(bad({ w: 1 })).toThrow()
+    expect(bad({ color: 'pink' })).toThrow()
+    expect(() => parseProject({ ...JSON.parse(JSON.stringify(p)), notes: Array.from({ length: 101 }, (_, i) => ({ ...p.notes![0], id: `n${i}` })) })).toThrow()
+    const z = addZone(p, { name: 'A', x: 0, y: 0, w: 4, h: 4 })
+    expect(() => parseProject({ ...JSON.parse(JSON.stringify(z)), zones: [{ ...z.zones![0], description: 5 }] })).toThrow()
   })
 })
