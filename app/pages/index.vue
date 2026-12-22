@@ -144,7 +144,7 @@ function askNew(next: () => Project) {
             </ElfDropdownMenuRadioGroup>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
-        <ElfThemeSwitcher variant="toggle" label="Tema" :labels="{ nova: 'Koyu', seaelf: 'Açık' }" />
+        <ThemeToggle />
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
             <ElfButton variant="outline" size="sm">Dışa Aktar</ElfButton>
