@@ -14,6 +14,7 @@ const confirmNew = ref(false)
 const printImage = ref('')
 const { open: guideOpen } = useGuide()
 const { armed, armZone, armNote } = useDraw()
+const { unit } = useSettings()
 
 const onRename = (e: Event) => {
   const el = e.target as HTMLInputElement
@@ -111,6 +112,18 @@ function askNew(next: () => Project) {
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
         <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>
+        <ElfDropdownMenu>
+          <ElfDropdownMenuTrigger as-child>
+            <ElfButton variant="outline" size="sm">Ayarlar</ElfButton>
+          </ElfDropdownMenuTrigger>
+          <ElfDropdownMenuContent align="end" class="w-52">
+            <ElfDropdownMenuLabel>Ölçü birimi</ElfDropdownMenuLabel>
+            <ElfDropdownMenuRadioGroup v-model="unit">
+              <ElfDropdownMenuRadioItem value="metric">Metrik (mm / cm)</ElfDropdownMenuRadioItem>
+              <ElfDropdownMenuRadioItem value="inch">İnç</ElfDropdownMenuRadioItem>
+            </ElfDropdownMenuRadioGroup>
+          </ElfDropdownMenuContent>
+        </ElfDropdownMenu>
         <ElfThemeSwitcher variant="toggle" label="Tema" :labels="{ nova: 'Koyu', seaelf: 'Açık' }" />
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
