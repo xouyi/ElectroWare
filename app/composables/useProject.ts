@@ -128,7 +128,13 @@ export function useProject() {
       else if (noteId) commit(p => removeNote(p, noteId))
       selection.value = {}
     },
-    connect: (from: PortRef, to: PortRef, waypoints: [number, number][] = []) => commit(p => addWire(p, from, to, paired.value, waypoints)),
+    /** Adds the wire (and its pair) and selects it, so the inspector shows its gauge and colour and its handles show. */
+    connect(from: PortRef, to: PortRef, waypoints: [number, number][] = []) {
+      const before = project.value.wires.length
+      commit(p => addWire(p, from, to, paired.value, waypoints))
+      const added = project.value.wires[before]
+      if (added) selection.value = { wireId: added.id }
+    },
     patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
     patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p) => {
       const old = p.wires.find(w => w.id === id)
