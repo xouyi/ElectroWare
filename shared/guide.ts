@@ -28,28 +28,30 @@ import type { PortRef, Project, ProjectNode, Wire } from './project'
 import { formatLength } from './units'
 import type { LengthUnit } from './units'
 import { nodesInZone } from './project'
-import { WIRE_COLORS } from './wire'
+import { wireColorName } from './wire'
+import { translator } from './i18n'
+import type { Lang, Tr } from './i18n'
 
-export interface GuideSource { id: string; title: string; url: string }
+export interface GuideSource { id: string; title: string; en: string; url: string }
 export const GUIDE_SOURCES: GuideSource[] = [
-  { id: 'rev-pdh-wiring', title: 'REV PDH: kablolama (WAGO kol/düğme soyma uzunlukları)', url: 'https://docs.revrobotics.com/ion-control/pdh/gs/wiring' },
-  { id: 'rev-mpm-specs', title: 'REV MPM: teknik özellikler', url: 'https://docs.revrobotics.com/ion-control/mpm/specs' },
-  { id: 'wago-221-4', title: 'WAGO 221-412 ürün sayfası (soyma 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-412' },
-  { id: 'wago-221-2411', title: 'WAGO 221-2411 ürün sayfası (soyma 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-2411' },
-  { id: 'wago-221-6', title: 'WAGO 221-612 ürün sayfası (soyma 12-14 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-612' },
-  { id: 'wpilib-wiring', title: 'WPILib: FRC robot kablolamasına giriş (roboRIO güç ve CAN soyma uzunlukları, ana şalter)', url: 'https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html' },
-  { id: 'ctre-vrm', title: 'CTRE VRM kullanım kılavuzu (Weidmüller, 24-16 AWG, soyma ~3/8 in; CTRE sayfası kapalı, arşiv kopyası)', url: 'https://web.archive.org/web/20240907055558/https://store.ctr-electronics.com/content/user-manual/VRM%20User%27s%20Guide.pdf' },
-  { id: 'ctre-pigeon2', title: 'CTRE Pigeon 2.0 kullanım kılavuzu (hazır uçlar, 3 pinli 0,1 in CAN konnektörü; arşiv kopyası)', url: 'https://web.archive.org/web/20221117171222/https://store.ctr-electronics.com/content/user-manual/Pigeon2%20User\'s%20Guide.pdf' },
-  { id: 'rev-tbe', title: 'REV Through Bore Encoder: JST-PH 6 pin ve kutudaki kablolar', url: 'https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples' },
-  { id: 'rev-spark-flex-control', title: 'REV SPARK Flex: kontrol bağlantıları (26 AWG, 1x3 0,1 in konnektör)', url: 'https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections' },
-  { id: 'rev-neo-vortex', title: 'REV NEO Vortex: motor kablosu yok, SPARK Flex\'e yuvalanır', url: 'https://docs.revrobotics.com/brushless/neo/vortex' },
-  { id: 'rev-can-terminator', title: 'REV CAN sonlandırıcı paketi (22 AWG, 3 pinli Dupont uç)', url: 'https://docs.revrobotics.com/ion-control/accessories/can-terminator-pack' },
-  { id: 'brainboxes-sw005', title: 'Brainboxes SW-005 veri sayfası (3 yollu vidalı terminal, #26-#16 AWG)', url: 'https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf' },
-  { id: 'anderson-sb50', title: 'Anderson Power SB50 veri sayfası (kontaklar 16-6 AWG)', url: 'https://www.andersonpower.com/en-in/resource-center/sb50-datasheet/' },
-  { id: 'wpilib-dio', title: 'WPILib: roboRIO DIO (her port S, V, GND olmak üzere 3 pin)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html' },
-  { id: 'wcp-kraken', title: 'WCP Kraken X60 kablolama (vida ölçüleri, 10 AWG güç kabloları)', url: 'https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity' },
-  { id: 'wpilib-practices', title: 'WPILib: kablolama en iyi uygulamalar (bağlantıları çekerek kontrol)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-best-practices.html' },
-  { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
+  { id: 'rev-pdh-wiring', title: 'REV PDH: kablolama (WAGO kol/düğme soyma uzunlukları)', en: 'REV PDH: wiring (WAGO lever/button strip lengths)', url: 'https://docs.revrobotics.com/ion-control/pdh/gs/wiring' },
+  { id: 'rev-mpm-specs', title: 'REV MPM: teknik özellikler', en: 'REV MPM: specifications', url: 'https://docs.revrobotics.com/ion-control/mpm/specs' },
+  { id: 'wago-221-4', title: 'WAGO 221-412 ürün sayfası (soyma 11 mm)', en: 'WAGO 221-412 product page (strip 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-412' },
+  { id: 'wago-221-2411', title: 'WAGO 221-2411 ürün sayfası (soyma 11 mm)', en: 'WAGO 221-2411 product page (strip 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-2411' },
+  { id: 'wago-221-6', title: 'WAGO 221-612 ürün sayfası (soyma 12-14 mm)', en: 'WAGO 221-612 product page (strip 12-14 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-612' },
+  { id: 'wpilib-wiring', title: 'WPILib: FRC robot kablolamasına giriş (roboRIO güç ve CAN soyma uzunlukları, ana şalter)', en: 'WPILib: intro to FRC robot wiring (roboRIO power and CAN strip lengths, main breaker)', url: 'https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html' },
+  { id: 'ctre-vrm', title: 'CTRE VRM kullanım kılavuzu (Weidmüller, 24-16 AWG, soyma ~3/8 in; CTRE sayfası kapalı, arşiv kopyası)', en: 'CTRE VRM user guide (Weidmüller, 24-16 AWG, strip ~3/8 in; CTRE page is down, archived copy)', url: 'https://web.archive.org/web/20240907055558/https://store.ctr-electronics.com/content/user-manual/VRM%20User%27s%20Guide.pdf' },
+  { id: 'ctre-pigeon2', title: 'CTRE Pigeon 2.0 kullanım kılavuzu (hazır uçlar, 3 pinli 0,1 in CAN konnektörü; arşiv kopyası)', en: 'CTRE Pigeon 2.0 user guide (pre-attached leads, 3-pin 0.1 in CAN connector; archived copy)', url: 'https://web.archive.org/web/20221117171222/https://store.ctr-electronics.com/content/user-manual/Pigeon2%20User\'s%20Guide.pdf' },
+  { id: 'rev-tbe', title: 'REV Through Bore Encoder: JST-PH 6 pin ve kutudaki kablolar', en: 'REV Through Bore Encoder: 6-pin JST-PH and the cables in the box', url: 'https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples' },
+  { id: 'rev-spark-flex-control', title: 'REV SPARK Flex: kontrol bağlantıları (26 AWG, 1x3 0,1 in konnektör)', en: 'REV SPARK Flex: control connections (26 AWG, 1x3 0.1 in connector)', url: 'https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections' },
+  { id: 'rev-neo-vortex', title: 'REV NEO Vortex: motor kablosu yok, SPARK Flex\'e yuvalanır', en: 'REV NEO Vortex: no motor wires, docks into the SPARK Flex', url: 'https://docs.revrobotics.com/brushless/neo/vortex' },
+  { id: 'rev-can-terminator', title: 'REV CAN sonlandırıcı paketi (22 AWG, 3 pinli Dupont uç)', en: 'REV CAN terminator pack (22 AWG, 3-pin Dupont end)', url: 'https://docs.revrobotics.com/ion-control/accessories/can-terminator-pack' },
+  { id: 'brainboxes-sw005', title: 'Brainboxes SW-005 veri sayfası (3 yollu vidalı terminal, #26-#16 AWG)', en: 'Brainboxes SW-005 datasheet (3-way screw terminal, #26-#16 AWG)', url: 'https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf' },
+  { id: 'anderson-sb50', title: 'Anderson Power SB50 veri sayfası (kontaklar 16-6 AWG)', en: 'Anderson Power SB50 datasheet (contacts 16-6 AWG)', url: 'https://www.andersonpower.com/en-in/resource-center/sb50-datasheet/' },
+  { id: 'wpilib-dio', title: 'WPILib: roboRIO DIO (her port S, V, GND olmak üzere 3 pin)', en: 'WPILib: roboRIO DIO (each port has 3 pins: S, V, GND)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html' },
+  { id: 'wcp-kraken', title: 'WCP Kraken X60 kablolama (vida ölçüleri, 10 AWG güç kabloları)', en: 'WCP Kraken X60 wiring (screw sizes, 10 AWG power leads)', url: 'https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity' },
+  { id: 'wpilib-practices', title: 'WPILib: kablolama en iyi uygulamalar (bağlantıları çekerek kontrol)', en: 'WPILib: wiring best practices (tug-test every connection)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-best-practices.html' },
+  { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
 ]
 
 export interface GuideEnd {
@@ -99,12 +101,13 @@ export interface GuideStep {
 }
 
 interface Fact { stripMm?: number; stripIn?: number; act?: string; src?: string }
-interface Row extends Fact { dev: RegExp; port?: RegExp }
+interface Row extends Omit<Fact, 'act'> { dev: RegExp; port?: RegExp; act?: Text }
 
-const LEVER = 'kolu kaldır-tak'
-const PUSH = 'düğmeye bas-tak'
-const RING = 'halka terminal, vidayı sık'
-const PLUG = 'fişi tak'
+type Text = [tr: string, en: string]
+const LEVER: Text = ['kolu kaldır-tak', 'lift the lever, insert']
+const PUSH: Text = ['düğmeye bas-tak', 'press the button, insert']
+const RING: Text = ['halka terminal, vidayı sık', 'ring terminal, tighten the screw']
+const PLUG: Text = ['fişi tak', 'plug it in']
 
 /**
  * First matching row wins: device id + port id pattern -> strip length and the one thing to do there. An end with no
@@ -120,31 +123,34 @@ const FACTS: Row[] = [
   { dev: /^wago_221_2411$/, stripMm: 11, act: LEVER, src: 'wago-221-2411' },
   { dev: /^wago/, stripMm: 11, act: LEVER, src: 'wago-221-4' },
   { dev: /^vrm$/, stripMm: 9.5, stripIn: 0.375, act: PUSH, src: 'ctre-vrm' },
-  { dev: /^roborio$/, port: /^(pos|neg)$/, stripMm: 8, stripIn: 0.31, act: 'V = +, C = −; vidayı sık', src: 'wpilib-wiring' },
+  { dev: /^roborio$/, port: /^(pos|neg)$/, stripMm: 8, stripIn: 0.31, act: ['V = +, C = −; vidayı sık', 'V = +, C = −; tighten the screw'], src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^can_/, stripMm: 8, stripIn: 0.31, act: PUSH, src: 'wpilib-wiring' },
-  { dev: /^roborio$/, port: /^dio/, act: '3 pinli fişi tak', src: 'wpilib-dio' },
-  { dev: /^network_switch$/, port: /^(pos|neg)$/, act: 'vidayı sık', src: 'brainboxes-sw005' },
+  { dev: /^roborio$/, port: /^dio/, act: ['3 pinli fişi tak', 'plug in the 3-pin connector'], src: 'wpilib-dio' },
+  { dev: /^network_switch$/, port: /^(pos|neg)$/, act: ['vidayı sık', 'tighten the screw'], src: 'brainboxes-sw005' },
   { dev: /^kraken_/, act: RING, src: 'wcp-kraken' },
   { dev: /^spark_max$/, port: /^can_/, act: PLUG, src: 'wpilib-wiring' },
   { dev: /^spark_flex$/, port: /^can_/, act: PLUG, src: 'rev-spark-flex-control' },
-  { dev: /^spark_flex$/, port: /^[abc]$/, act: 'Vortex\'e yuvala', src: 'rev-neo-vortex' },
-  { dev: /^battery$/, act: 'SB50 kontağını krimple', src: 'anderson-sb50' },
-  { dev: /^main_breaker$/, act: 'halka terminal, somunu sık', src: 'wpilib-wiring' },
+  { dev: /^spark_flex$/, port: /^[abc]$/, act: ['Vortex\'e yuvala', 'dock into the Vortex'], src: 'rev-neo-vortex' },
+  { dev: /^battery$/, act: ['SB50 kontağını krimple', 'crimp the SB50 contact'], src: 'anderson-sb50' },
+  { dev: /^main_breaker$/, act: ['halka terminal, somunu sık', 'ring terminal, tighten the nut'], src: 'wpilib-wiring' },
   { dev: /^can_terminator$/, act: PLUG, src: 'rev-can-terminator' },
-  { dev: /^neo_vortex$/, act: 'SPARK Flex\'e yuvala', src: 'rev-neo-vortex' },
-  { dev: /^through_bore_encoder$/, act: 'JST-PH fişi tak', src: 'rev-tbe' },
+  { dev: /^neo_vortex$/, act: ['SPARK Flex\'e yuvala', 'dock into the SPARK Flex'], src: 'rev-neo-vortex' },
+  { dev: /^through_bore_encoder$/, act: ['JST-PH fişi tak', 'plug in the JST-PH connector'], src: 'rev-tbe' },
   { dev: /^pigeon2$/, port: /^can_/, act: PLUG, src: 'ctre-pigeon2' },
 ]
 
 /** Strip length and action for one pin; empty when no source gives anything to do there. */
-export function terminalFact(deviceId: string, portId: string): Fact {
+export function terminalFact(deviceId: string, portId: string, lang: Lang = 'tr'): Fact {
   const row = FACTS.find(r => r.dev.test(deviceId) && (!r.port || r.port.test(portId)))
   if (!row) return {}
-  const { dev: _d, port: _p, ...fact } = row
-  return fact
+  const { dev: _d, port: _p, act, ...fact } = row
+  return act ? { ...fact, act: translator(lang)(...act) } : fact
 }
 
-const channelNo = (g: string) => `${Number(g.replace(/\D/g, ''))}. kanal`
+const channelNo = (g: string, L: Tr) => {
+  const n = Number(g.replace(/\D/g, ''))
+  return L(`${n}. kanal`, `channel ${n}`)
+}
 // VRM output groups in the order the guide lists them.
 const VRM_ORDER = ['out_12v_2a', 'out_12v_500ma', 'out_5v_2a', 'out_5v_500ma']
 // Which end of a wire comes first when no power source or bus order says so (battery -> breaker -> PD -> ... -> loads).
@@ -152,9 +158,10 @@ const ROLE_RANK: Partial<Record<NonNullable<DeviceDef['role']>, number>> = {
   battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, controller: 4, radio: 5, motor_controller: 6, motor: 7,
 }
 
-export function buildGuide(p: Project): GuideStep[] {
+export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
+  const L = translator(lang)
   if (!p.nodes.length) {
-    return [{ id: 'empty', title: 'Önce parçaları yerleştir', intro: 'Parçaları yerleştirip kabloları çiz; rehber onlardan kendiliğinden oluşur.', items: [], nodeIds: [], wireIds: [] }]
+    return [{ id: 'empty', title: L('Önce parçaları yerleştir', 'Place the parts first'), intro: L('Parçaları yerleştirip kabloları çiz; rehber onlardan kendiliğinden oluşur.', 'Place the parts and draw the wires; the guide builds itself from them.'), items: [], nodeIds: [], wireIds: [] }]
   }
   const node = (id: string) => p.nodes.find(n => n.id === id)
   const def = (id: string): DeviceDef | undefined => catalog[node(id)?.device ?? '']
@@ -177,10 +184,10 @@ export function buildGuide(p: Project): GuideStep[] {
     const d = def(r[0]), pt = port(r)
     if (!d || !pt) return r[1]
     const sign = pt.kind === 'power_pos' ? '+' : '−'
-    if ((d.role === 'pd' || d.role === 'sub_pd') && pt.group && /^ch\d+$/.test(pt.group)) return `${channelNo(pt.group)} ${sign}`
-    if (d.role === 'pd' && /^main_/.test(pt.id)) return `akü girişi ${sign}`
+    if ((d.role === 'pd' || d.role === 'sub_pd') && pt.group && /^ch\d+$/.test(pt.group)) return `${channelNo(pt.group, L)} ${sign}`
+    if (d.role === 'pd' && /^main_/.test(pt.id)) return L(`akü girişi ${sign}`, `battery input ${sign}`)
     if ((d.role === 'pd' || d.role === 'terminator') && (pt.kind === 'can_h' || pt.kind === 'can_l')) return `CAN ${pt.kind === 'can_h' ? 'H' : 'L'}`
-    if (d.role === 'junction' && /^\d+$/.test(pt.label)) return `${pt.label}. giriş`
+    if (d.role === 'junction' && /^\d+$/.test(pt.label)) return L(`${pt.label}. giriş`, `port ${pt.label}`)
     return pt.label
   }
   const portName = (r: PortRef) => `${nameOf(r[0])} ${pinOf(r)}`
@@ -199,7 +206,7 @@ export function buildGuide(p: Project): GuideStep[] {
   const end = (r: PortRef): GuideEnd => {
     const d = def(r[0])!
     const part = d.role === 'junction' ? 'WAGO' : d.abbr ?? d.shortName ?? d.name.replace(/\s*\(.*\)$/, '')
-    return { label: portName(r), ref: r, part, ...terminalFact(d.id, r[1]) }
+    return { label: portName(r), ref: r, part, ...terminalFact(d.id, r[1], lang) }
   }
 
   // Wires whose two ends are listed the other way round (source first, bus order first).
@@ -226,7 +233,7 @@ export function buildGuide(p: Project): GuideStep[] {
   const cableOf = (w: Wire): GuideWire['cable'] =>
     [w.from, w.to].some(r => r[1] === 'usb') ? 'usb' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
   const wireItem = (stepId: string, w: Wire): GuideItem => {
-    const colorName = WIRE_COLORS.find(c => c.id === w.color)?.name ?? w.color
+    const colorName = wireColorName(w.color, lang)
     const [a, b] = flipped.has(w.id) ? [w.to, w.from] : [w.from, w.to]
     const from = end(a), to = end(b)
     return {
@@ -339,7 +346,7 @@ export function buildGuide(p: Project): GuideStep[] {
   const listed = (head: string, ids: string[]) => {
     let names = ids.map(nameOf)
     let more = 0
-    const tail = (n: number) => (n ? ` ve ${n} parça daha` : '')
+    const tail = (n: number) => (n ? L(` ve ${n} parça daha`, ` and ${n} more`) : '')
     while (names.length > 1 && `${head}${names.join(', ')}${tail(more)}.`.length > 90) { names = names.slice(0, -1); more++ }
     return `${head}${names.join(', ')}${tail(more)}.`
   }
@@ -347,47 +354,47 @@ export function buildGuide(p: Project): GuideStep[] {
   const zoneGroups = (p.zones ?? []).flatMap((z) => {
     const ids = nodesInZone(p, z.id).filter(id => !placed.has(id))
     ids.forEach(id => placed.add(id))
-    return ids.length ? [{ ...textItem('mount', `zone:${z.id}`, listed(`${z.name || 'Alan'}: şasiye sabitle — `, ids), ...ids), zones: undefined }] : []
+    return ids.length ? [{ ...textItem('mount', `zone:${z.id}`, listed(L(`${z.name || 'Alan'}: şasiye sabitle — `, `${z.name || 'Zone'}: bolt to the frame — `), ids), ...ids), zones: undefined }] : []
   })
   const rest = p.nodes.map(n => n.id).filter(id => !placed.has(id))
-  add('mount', 'Parçaları yerleştir', [
-    textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 ayrık).', ...ofRole('battery')),
-    textItem('mount', 'breaker-off', 'Ana şalter KAPALI.', ...ofRole('main_breaker')),
+  add('mount', L('Parçaları yerleştir', 'Mount the parts'), [
+    textItem('mount', 'battery-off', L('Akü robota bağlı değil (SB50 ayrık).', 'Battery is not connected to the robot (SB50 unplugged).'), ...ofRole('battery')),
+    textItem('mount', 'breaker-off', L('Ana şalter KAPALI.', 'Main breaker is OFF.'), ...ofRole('main_breaker')),
     ...zoneGroups,
-    ...(rest.length ? [textItem('mount', 'rest', listed(zoneGroups.length ? 'Diğer parçaları şasiye sabitle: ' : 'Parçaları şasiye sabitle: ', rest), ...rest)] : []),
-  ], 'Kabloya başlamadan önce bütün parçaları yerine vidala; CAN sonlandırıcı zincirin son cihazına takılır.', p.nodes.map(n => n.id))
+    ...(rest.length ? [textItem('mount', 'rest', listed(zoneGroups.length ? L('Diğer parçaları şasiye sabitle: ', 'Bolt the other parts to the frame: ') : L('Parçaları şasiye sabitle: ', 'Bolt the parts to the frame: '), rest), ...rest)] : []),
+  ], L('Kabloya başlamadan önce bütün parçaları yerine vidala; CAN sonlandırıcı zincirin son cihazına takılır.', 'Bolt every part in place before wiring; the CAN terminator goes on the last device of the chain.'), p.nodes.map(n => n.id))
 
-  add('main', 'Akü, ana şalter ve dağıtım kartı girişi', wireItems('main', wiresOf('main')),
-    'Akü + → şalter BATT, şalter AUX → PDH +, akü − → PDH −; hepsi en az 6 AWG.')
+  add('main', L('Akü, ana şalter ve dağıtım kartı girişi', 'Battery, main breaker and distribution input'), wireItems('main', wiresOf('main')),
+    L('Akü + → şalter BATT, şalter AUX → PDH +, akü − → PDH −; hepsi en az 6 AWG.', 'Battery + → breaker BATT, breaker AUX → PDH +, battery − → PDH −; all at least 6 AWG.'))
 
   const pdNodes = nodesWhere(d => d.role === 'pd' || d.role === 'sub_pd').sort((a, b) => Number(roleOf(b.id) === 'pd') - Number(roleOf(a.id) === 'pd'))
-  add('fuses', 'Sigorta ve şalterleri tak', pdNodes.flatMap((n) => {
+  add('fuses', L('Sigorta ve şalterleri tak', 'Install fuses and breakers'), pdNodes.flatMap((n) => {
     const slots = catalog[n.device]!.slots ?? []
     return Object.entries(n.slots ?? {}).flatMap(([slotId, amps]) => {
       const slot = slots.find(s => s.id === slotId)
       if (!slot) return []
       return [textItem('fuses', `${n.id}:${slotId}`,
-        `${nameOf(n.id)} ${channelNo(slot.group)}: ${amps} A ${slot.type === 'ato' ? 'şalter' : 'sigorta'} tak, kablo en az ${minAwgFor(slot.type, amps)} AWG.`, n.id)]
+        L(`${nameOf(n.id)} ${channelNo(slot.group, L)}: ${amps} A ${slot.type === 'ato' ? 'şalter' : 'sigorta'} tak, kablo en az ${minAwgFor(slot.type, amps)} AWG.`, `${nameOf(n.id)} ${channelNo(slot.group, L)}: install a ${amps} A ${slot.type === 'ato' ? 'breaker' : 'fuse'}, wire at least ${minAwgFor(slot.type, amps)} AWG.`), n.id)]
     })
-  }), 'Her kanala yazılan sigortayı tak; o kanalın kablosu yazılan kalınlıktan ince olmasın.', pdNodes.map(n => n.id))
+  }), L('Her kanala yazılan sigortayı tak; o kanalın kablosu yazılan kalınlıktan ince olmasın.', 'Put the listed fuse in each channel; that channel’s wire must not be thinner than stated.'), pdNodes.map(n => n.id))
 
-  add('branches', 'Güç kolları: dağıtım kartı kanalından cihaza', wireItems('branches', wiresOf('branches', byPower)),
-    'Her kanalda önce kırmızı +, sonra aynı kanalın siyah − kablosunu bağla.')
+  add('branches', L('Güç kolları: dağıtım kartı kanalından cihaza', 'Power branches: distribution channel to device'), wireItems('branches', wiresOf('branches', byPower)),
+    L('Her kanalda önce kırmızı +, sonra aynı kanalın siyah − kablosunu bağla.', 'On each channel connect the red + first, then the black − of the same channel.'))
 
-  add('motors', 'Motor faz kabloları', wireItems('motors', wiresOf('motors')),
-    'A, B, C fazlarını sürücüde ve motorda aynı sırayla bağla.')
+  add('motors', L('Motor faz kabloları', 'Motor phase wires'), wireItems('motors', wiresOf('motors')),
+    L('A, B, C fazlarını sürücüde ve motorda aynı sırayla bağla.', 'Connect phases A, B, C in the same order on the controller and the motor.'))
 
   const vrms = nodesWhere(d => d.role === 'regulator' || d.role === 'sub_pd')
   const hasVrm = vrms.some(n => roleOf(n.id) === 'regulator'), hasMpm = vrms.some(n => roleOf(n.id) === 'sub_pd')
-  add('regulators', hasVrm && hasMpm ? 'VRM ve MPM çıkışları' : hasMpm ? 'MPM çıkışları' : 'VRM çıkışları',
+  add('regulators', hasVrm && hasMpm ? L('VRM ve MPM çıkışları', 'VRM and MPM outputs') : hasMpm ? L('MPM çıkışları', 'MPM outputs') : L('VRM çıkışları', 'VRM outputs'),
     wireItems('regulators', wiresOf('regulators', byPower)),
-    `${vrms.map(n => nameOf(n.id)).join(', ')} çıkışlarına yalnız aşağıdaki cihazları bağla.`, vrms.map(n => n.id))
+    L(`${vrms.map(n => nameOf(n.id)).join(', ')} çıkışlarına yalnız aşağıdaki cihazları bağla.`, `Connect only the devices below to the outputs of ${vrms.map(n => nameOf(n.id)).join(', ')}.`), vrms.map(n => n.id))
 
-  add('rio', 'roboRIO, radyo ve RSL gücü', wireItems('rio', wiresOf('rio', byPower)),
-    'roboRIO ve radyoyu 10 A kanallardan besle; RSL\'de La ile Lb arasına kısa bir köprü tak.')
+  add('rio', L('roboRIO, radyo ve RSL gücü', 'roboRIO, radio and RSL power'), wireItems('rio', wiresOf('rio', byPower)),
+    L('roboRIO ve radyoyu 10 A kanallardan besle; RSL\'de La ile Lb arasına kısa bir köprü tak.', 'Feed the roboRIO and radio from 10 A channels; put a short jumper between La and Lb on the RSL.'))
 
-  add('net', 'Ethernet ve USB kabloları', wireItems('net', wiresOf('net')),
-    'Hazır kablolardır: soyma yok, yalnız tak.')
+  add('net', L('Ethernet ve USB kabloları', 'Ethernet and USB cables'), wireItems('net', wiresOf('net')),
+    L('Hazır kablolardır: soyma yok, yalnız tak.', 'These are ready-made cables: nothing to strip, just plug them in.'))
 
   const buses = canBuses()
   const canNodes = new Set(buses.flatMap(b => b.nodes))
@@ -403,35 +410,35 @@ export function buildGuide(p: Project): GuideStep[] {
       return other ? nameOf(other) : undefined
     }
     const start = rootNode ? nameOf(b.root) : 'roboRIO'
-    const intro = `${start}${isRio ? '' : ' (roboRIO hattından ayrı)'} ile başla, zincirin sonuna doğru bağla: sarı CANH, yeşil CANL.`
+    const intro = L(`${start}${isRio ? '' : ' (roboRIO hattından ayrı)'} ile başla, zincirin sonuna doğru bağla: sarı CANH, yeşil CANL.`, `Start at ${start}${isRio ? '' : ' (separate from the roboRIO bus)'} and wire towards the end of the chain: yellow CANH, green CANL.`)
     const switches = onBus.filter(n => catalog[n.device]?.canTermination === 'switch').map((n) => {
       const isRoot = n.id === b.root
       if (n.termination) return textItem(id, `term:${n.id}`, isRoot
-        ? `${nameOf(n.id)}: sonlandırma açık kalsın (hattın başı).`
-        : `${nameOf(n.id)}: TERM anahtarını AÇ (zincirin sonu).`, n.id)
+        ? L(`${nameOf(n.id)}: sonlandırma açık kalsın (hattın başı).`, `${nameOf(n.id)}: leave termination on (start of the bus).`)
+        : L(`${nameOf(n.id)}: TERM anahtarını AÇ (zincirin sonu).`, `${nameOf(n.id)}: turn the TERM switch ON (end of the chain).`), n.id)
       return textItem(id, `term:${n.id}`, isRoot
-        ? `${nameOf(n.id)}: sonlandırmayı yazılımla AÇ (hattın başı).`
-        : `${nameOf(n.id)}: TERM anahtarı KAPALI kalsın (zincirin ortası).`, n.id)
+        ? L(`${nameOf(n.id)}: sonlandırmayı yazılımla AÇ (hattın başı).`, `${nameOf(n.id)}: enable termination in software (start of the bus).`)
+        : L(`${nameOf(n.id)}: TERM anahtarı KAPALI kalsın (zincirin ortası).`, `${nameOf(n.id)}: leave the TERM switch OFF (middle of the chain).`), n.id)
     })
     const terms = onBus.filter(n => roleOf(n.id) === 'terminator').map(n => textItem(id, `term:${n.id}`,
-      `${nameOf(n.id)}: ${peerOf(n) ?? 'son cihaz'} sonrasına tak (zincirin sonu, 120 Ω).`, n.id))
+      L(`${nameOf(n.id)}: ${peerOf(n) ?? 'son cihaz'} sonrasına tak (zincirin sonu, 120 Ω).`, `${nameOf(n.id)}: plug in after ${peerOf(n) ?? 'the last device'} (end of the chain, 120 Ω).`), n.id))
     const ids = [...onBus, ...(first ? p.nodes.filter(n => !canNodes.has(n.id)) : [])].filter(n => n.canId !== undefined)
-      .map(n => textItem(id, `id:${n.id}`, `${nameOf(n.id)}: CAN ID ${n.canId} ata.`, n.id))
-    add(id, buses.length > 1 ? `CAN zinciri: ${rootNode ? nameOf(b.root) : 'roboRIO'}` : 'CAN zinciri',
+      .map(n => textItem(id, `id:${n.id}`, L(`${nameOf(n.id)}: CAN ID ${n.canId} ata.`, `${nameOf(n.id)}: set CAN ID ${n.canId}.`), n.id))
+    add(id, buses.length > 1 ? L(`CAN zinciri: ${rootNode ? nameOf(b.root) : 'roboRIO'}`, `CAN chain: ${rootNode ? nameOf(b.root) : 'roboRIO'}`) : L('CAN zinciri', 'CAN chain'),
       [...wireItems(id, b.wires), ...switches, ...terms, ...ids], intro, onBus.filter(n => termOf(n) || roleOf(n.id) === 'terminator').map(n => n.id))
   }
   buses.forEach((b, i) => canBusStep(b, i === 0))
 
-  add('io', 'Sensör kabloları', wireItems('io', wiresOf('io')),
-    'Sensör kablolarını roboRIO DIO\'da aynı numaralı S, 5V ve GND pinlerine tak.')
+  add('io', L('Sensör kabloları', 'Sensor wires'), wireItems('io', wiresOf('io')),
+    L('Sensör kablolarını roboRIO DIO\'da aynı numaralı S, 5V ve GND pinlerine tak.', 'Plug each sensor into the roboRIO DIO header’s S, 5V and GND pins of the same number.'))
 
-  add('final', 'Güç vermeden önce son kontroller', [
-    textItem('final', 'tug', 'Her kabloyu hafifçe çek; hiçbir uç çıkmasın.'),
-    textItem('final', 'bare', 'Terminal dışında çıplak bakır kalmasın.'),
-    textItem('final', 'polarity', 'Kutupları kontrol et: kırmızı +, siyah −.'),
-    textItem('final', 'validate', '"Doğrula"ya bas ve bulguları gider.'),
-    textItem('final', 'power', 'Aküyü bağla, şalteri aç, LED\'lere bak.', ...ofRole('battery'), ...ofRole('main_breaker')),
-  ], 'Güç vermeden önce son bir tur.')
+  add('final', L('Güç vermeden önce son kontroller', 'Final checks before power'), [
+    textItem('final', 'tug', L('Her kabloyu hafifçe çek; hiçbir uç çıkmasın.', 'Tug every wire gently; no end may come out.')),
+    textItem('final', 'bare', L('Terminal dışında çıplak bakır kalmasın.', 'No bare copper may show outside a terminal.')),
+    textItem('final', 'polarity', L('Kutupları kontrol et: kırmızı +, siyah −.', 'Check polarity: red +, black −.')),
+    textItem('final', 'validate', L('"Doğrula"ya bas ve bulguları gider.', 'Press “Check” and fix the findings.')),
+    textItem('final', 'power', L('Aküyü bağla, şalteri aç, LED\'lere bak.', 'Connect the battery, close the breaker, watch the LEDs.'), ...ofRole('battery'), ...ofRole('main_breaker')),
+  ], L('Güç vermeden önce son bir tur.', 'One last pass before power.'))
   return steps
 }
 
@@ -446,25 +453,27 @@ export function usedSources(steps: GuideStep[]): GuideSource[] {
 }
 
 /** "12 mm soy, kolu kaldır-tak" for one end; undefined when there is nothing to do there. */
-export function endText(e: GuideEnd, unit: LengthUnit = 'metric'): string | undefined {
-  const strip = e.stripMm !== undefined ? `${formatLength(e.stripMm, unit, e.stripIn)} soy` : undefined
+export function endText(e: GuideEnd, unit: LengthUnit = 'metric', lang: Lang = 'tr'): string | undefined {
+  const L = translator(lang)
+  const strip = e.stripMm !== undefined ? L(`${formatLength(e.stripMm, unit, e.stripIn, lang)} soy`, `strip ${formatLength(e.stripMm, unit, e.stripIn, lang)}`) : undefined
   return [strip, e.act].filter(Boolean).join(', ') || undefined
 }
 
 /** One line per end with something to do ("PDH ucu: 12 mm soy, kolu kaldır-tak"); one "İki uç" line when both say the same. */
-export function endLines(w: GuideWire, unit: LengthUnit = 'metric'): string[] {
-  const [a, b] = [endText(w.from, unit), endText(w.to, unit)]
-  if (a && a === b && w.from.part === w.to.part) return [`İki uç: ${a}`]
-  return [a && `${w.from.part} ucu: ${a}`, b && `${w.to.part} ucu: ${b}`].filter((x): x is string => !!x)
+export function endLines(w: GuideWire, unit: LengthUnit = 'metric', lang: Lang = 'tr'): string[] {
+  const L = translator(lang)
+  const [a, b] = [endText(w.from, unit, lang), endText(w.to, unit, lang)]
+  if (a && a === b && w.from.part === w.to.part) return [L(`İki uç: ${a}`, `Both ends: ${a}`)]
+  return [a && L(`${w.from.part} ucu: ${a}`, `${w.from.part} end: ${a}`), b && L(`${w.to.part} ucu: ${b}`, `${w.to.part} end: ${b}`)].filter((x): x is string => !!x)
 }
 
 /**
  * End lines most wires of a step share (at least 3 and half of them: said once under the step intro, dropped from those
  * items) and each item's own remaining lines. Items whose end differs keep their own line.
  */
-export function stepLines(step: GuideStep, unit: LengthUnit = 'metric'): { common: string[]; items: Map<string, string[]> } {
+export function stepLines(step: GuideStep, unit: LengthUnit = 'metric', lang: Lang = 'tr'): { common: string[]; items: Map<string, string[]> } {
   const wires = step.items.filter(i => i.wire)
-  const all = new Map(wires.map(i => [i.id, endLines(i.wire!, unit)]))
+  const all = new Map(wires.map(i => [i.id, endLines(i.wire!, unit, lang)]))
   const count = new Map<string, number>()
   for (const ls of all.values()) for (const l of new Set(ls)) count.set(l, (count.get(l) ?? 0) + 1)
   const common = [...count].filter(([, n]) => n >= 3 && n >= wires.length / 2).map(([l]) => l)
@@ -472,26 +481,28 @@ export function stepLines(step: GuideStep, unit: LengthUnit = 'metric'): { commo
 }
 
 /** "Kırmızı · 12 AWG"; ready-made Ethernet and USB cables have no colour or gauge. */
-export function wireLine(w: GuideWire): string {
-  if (w.cable) return w.cable === 'usb' ? 'Hazır USB kablosu' : 'Hazır Ethernet kablosu'
+export function wireLine(w: GuideWire, lang: Lang = 'tr'): string {
+  const L = translator(lang)
+  if (w.cable) return w.cable === 'usb' ? L('Hazır USB kablosu', 'Ready-made USB cable') : L('Hazır Ethernet kablosu', 'Ready-made Ethernet cable')
   return `${w.colorName} · ${w.awg} AWG`
 }
 
 /** The guide as Markdown, ticked items marked with [x]. */
-export function guideMarkdown(name: string, steps: GuideStep[], done: ReadonlySet<string> = new Set(), unit: LengthUnit = 'metric'): string {
-  const out = [`# ${name} — kurulum rehberi`, '', '_ElectroWare ile hazırlandı._', '']
+export function guideMarkdown(name: string, steps: GuideStep[], done: ReadonlySet<string> = new Set(), unit: LengthUnit = 'metric', lang: Lang = 'tr'): string {
+  const L = translator(lang)
+  const out = [L(`# ${name} — kurulum rehberi`, `# ${name} — build guide`), '', L('_ElectroWare ile hazırlandı._', '_Made with ElectroWare._'), '']
   steps.forEach((s, i) => {
     out.push(`## ${i + 1}. ${s.title}`, '')
-    const { common, items } = stepLines(s, unit)
+    const { common, items } = stepLines(s, unit, lang)
     if (s.intro) out.push(s.intro, '')
-    if (common.length) out.push(`Her kabloda — ${common.join('; ')}.`, '')
+    if (common.length) out.push(L(`Her kabloda — ${common.join('; ')}.`, `On every wire — ${common.join('; ')}.`), '')
     for (const it of s.items) {
       out.push(`- [${done.has(it.id) ? 'x' : ' '}] ${it.zones?.length ? `[${it.zones.join(', ')}] ` : ''}${it.text}`)
-      if (it.wire) out.push(`  - ${wireLine(it.wire)}`, ...(items.get(it.id) ?? []).map(l => `  - ${l}`))
+      if (it.wire) out.push(`  - ${wireLine(it.wire, lang)}`, ...(items.get(it.id) ?? []).map(l => `  - ${l}`))
     }
     out.push('')
   })
   const src = usedSources(steps)
-  if (src.length && steps[0]?.id !== 'empty') out.push('## Kaynaklar', '', ...src.map(s => `- ${s.title}: ${s.url}`), '')
+  if (src.length && steps[0]?.id !== 'empty') out.push(L('## Kaynaklar', '## Sources'), '', ...src.map(x => `- ${L(x.title, x.en)}: ${x.url}`), '')
   return out.join('\n')
 }

@@ -1,6 +1,8 @@
 // Splicing a wire with a WAGO 221 lever connector: the wire is cut where it is clicked, a connector is placed on the cut
 // and the two halves end on it. The connector's third port stays free for a branch. Electrically nothing changes (the
 // connector joins all its ports). Pure, so it is tested without the canvas.
+import { translator } from './i18n'
+import type { Lang } from './i18n'
 import { catalog } from './catalog'
 import type { DeviceDef, PortKind } from './catalog'
 import { buildNets } from './engine/nets'
@@ -29,12 +31,13 @@ export function wireKind(p: Project, w: Wire): PortKind {
   return nets.ports(nets.of(w.from)).map(r => portOf(p, r)?.kind).find(k => k && k !== 'any') ?? 'any'
 }
 
-/** Why the wire cannot be spliced, in Turkish; undefined when it can. */
-export function spliceRefusal(p: Project, wireId: string): string | undefined {
+/** Why the wire cannot be spliced, in words for the user; undefined when it can. */
+export function spliceRefusal(p: Project, wireId: string, lang: Lang = 'tr'): string | undefined {
+  const L = translator(lang)
   const w = p.wires.find(x => x.id === wireId)
-  if (!w) return 'Kablo bulunamadı.'
-  if (wireKind(p, w) === 'ethernet') return 'Ethernet kablosuna ek yapılmaz.'
-  if (!spliceDevice(p, w)) return `${w.awg} AWG kabloya uygun bir WAGO 221 yok.`
+  if (!w) return L('Kablo bulunamadı.', 'Wire not found.')
+  if (wireKind(p, w) === 'ethernet') return L('Ethernet kablosuna ek yapılmaz.', 'Ethernet cables cannot be spliced.')
+  if (!spliceDevice(p, w)) return L(`${w.awg} AWG kabloya uygun bir WAGO 221 yok.`, `No WAGO 221 takes ${w.awg} AWG wire.`)
   return undefined
 }
 

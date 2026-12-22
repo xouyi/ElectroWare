@@ -1,3 +1,5 @@
+import { translator } from './i18n'
+import type { Lang } from './i18n'
 import { catalog } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
 import { WIRE_AWGS, WIRE_COLORS } from './wire'
@@ -77,7 +79,7 @@ export interface Project {
   notes?: Note[]
 }
 
-export const emptyProject = (): Project => ({ version: 1, name: 'Yeni proje', ruleset: '2026', nodes: [], wires: [] })
+export const emptyProject = (lang: Lang = 'tr'): Project => ({ version: 1, name: translator(lang)('Yeni proje', 'New project'), ruleset: '2026', nodes: [], wires: [] })
 
 /** A short random part id not used in `p`. */
 export const newNodeId = (p: Project) => {
@@ -93,26 +95,27 @@ const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 // The colour goes into style values (var(--color-wire-<id>)), so only palette ids are accepted.
 const isWireColor = (v: unknown) => WIRE_COLORS.some(c => c.id === v)
 
-/** Validates untrusted JSON; throws an Error with a Turkish message. Only repair: old Kraken CAN pin ids (see below). */
-export function parseProject(input: unknown): Project {
-  if (!isObj(input)) throw new Error('Geçersiz proje dosyası.')
-  if (input.version !== 1) throw new Error('Desteklenmeyen proje sürümü.')
-  if (typeof input.name !== 'string') throw new Error('Proje adı eksik.')
-  if (!Array.isArray(input.nodes) || !Array.isArray(input.wires)) throw new Error('Proje parça ya da kablo listesi eksik.')
+/** Validates untrusted JSON; throws an Error with a message for the user. Only repair: old Kraken CAN pin ids (see below). */
+export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  if (!isObj(input)) throw new Error(L('Geçersiz proje dosyası.', 'Invalid project file.'))
+  if (input.version !== 1) throw new Error(L('Desteklenmeyen proje sürümü.', 'Unsupported project version.'))
+  if (typeof input.name !== 'string') throw new Error(L('Proje adı eksik.', 'The project has no name.'))
+  if (!Array.isArray(input.nodes) || !Array.isArray(input.wires)) throw new Error(L('Proje parça ya da kablo listesi eksik.', 'The project is missing its part or wire list.'))
   const defs = new Map<string, DeviceDef>()
   for (const n of input.nodes) {
     if (!isObj(n) || typeof n.id !== 'string' || typeof n.device !== 'string' || !isNum(n.x) || !isNum(n.y)
-      || ![0, 90, 180, 270].includes(n.rotation as number)) throw new Error('Geçersiz parça kaydı.')
-    if (defs.has(n.id)) throw new Error(`Yinelenen parça kimliği: ${n.id}`)
+      || ![0, 90, 180, 270].includes(n.rotation as number)) throw new Error(L('Geçersiz parça kaydı.', 'Invalid part record.'))
+    if (defs.has(n.id)) throw new Error(L(`Yinelenen parça kimliği: ${n.id}`, `Duplicate part id: ${n.id}`))
     const def = Object.hasOwn(catalog, n.device) ? catalog[n.device] : undefined
-    if (!def) throw new Error(`Bilinmeyen parça: ${n.device}`)
+    if (!def) throw new Error(L(`Bilinmeyen parça: ${n.device}`, `Unknown part: ${n.device}`))
     if ((n.label !== undefined && typeof n.label !== 'string')
       || (n.canId !== undefined && !(Number.isInteger(n.canId) && (n.canId as number) >= 0 && (n.canId as number) <= 62))
-      || (n.termination !== undefined && typeof n.termination !== 'boolean')) throw new Error(`Geçersiz parça alanı: ${n.id}`)
+      || (n.termination !== undefined && typeof n.termination !== 'boolean')) throw new Error(L(`Geçersiz parça alanı: ${n.id}`, `Invalid part field: ${n.id}`))
     if (n.slots !== undefined) {
       const ids = new Set((def.slots ?? []).map(s => s.id))
       if (!isObj(n.slots) || Object.entries(n.slots).some(([k, v]) => !ids.has(k) || typeof v !== 'number' || !(v > 0) || !Number.isFinite(v)))
-        throw new Error(`Geçersiz sigorta yuvası: ${n.id}`)
+        throw new Error(L(`Geçersiz sigorta yuvası: ${n.id}`, `Invalid fuse slot: ${n.id}`))
     }
     defs.set(n.id, def)
   }
@@ -129,30 +132,30 @@ export function parseProject(input: unknown): Project {
   const hasPort = (r: PortRef) => !!defs.get(r[0])?.ports.some(p => p.id === r[1])
   for (const w of wires) {
     if (!isObj(w) || typeof w.id !== 'string' || !isRef(w.from) || !isRef(w.to) || !isNum(w.awg)
-      || !isWireColor(w.color) || !Array.isArray(w.waypoints)) throw new Error('Geçersiz kablo kaydı.')
-    if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(`Geçersiz yol noktası: ${w.id}`)
-    if (wireIds.has(w.id)) throw new Error(`Yinelenen kablo kimliği: ${w.id}`)
+      || !isWireColor(w.color) || !Array.isArray(w.waypoints)) throw new Error(L('Geçersiz kablo kaydı.', 'Invalid wire record.'))
+    if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(L(`Geçersiz yol noktası: ${w.id}`, `Invalid corner point: ${w.id}`))
+    if (wireIds.has(w.id)) throw new Error(L(`Yinelenen kablo kimliği: ${w.id}`, `Duplicate wire id: ${w.id}`))
     wireIds.add(w.id)
-    if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(`Kablo olmayan bir pine bağlı: ${w.id}`)
+    if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(L(`Kablo olmayan bir pine bağlı: ${w.id}`, `Wire connected to a pin that does not exist: ${w.id}`))
   }
   if (input.zones !== undefined) {
-    if (!Array.isArray(input.zones) || input.zones.length > ZONE_MAX) throw new Error('Geçersiz alan listesi.')
+    if (!Array.isArray(input.zones) || input.zones.length > ZONE_MAX) throw new Error(L('Geçersiz alan listesi.', 'Invalid zone list.'))
     const ids = new Set<string>()
     for (const z of input.zones) {
       if (!isObj(z) || typeof z.id !== 'string' || ids.has(z.id) || typeof z.name !== 'string' || z.name.length > ZONE_NAME_MAX
         || ![z.x, z.y, z.w, z.h].every(isNum) || (z.w as number) < 2 || (z.h as number) < 2
         || (z.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(z.color))
-        || (z.description !== undefined && (typeof z.description !== 'string' || z.description.length > ZONE_DESC_MAX))) throw new Error('Geçersiz alan kaydı.')
+        || (z.description !== undefined && (typeof z.description !== 'string' || z.description.length > ZONE_DESC_MAX))) throw new Error(L('Geçersiz alan kaydı.', 'Invalid zone record.'))
       ids.add(z.id)
     }
   }
   if (input.notes !== undefined) {
-    if (!Array.isArray(input.notes) || input.notes.length > NOTE_MAX) throw new Error('Geçersiz not listesi.')
+    if (!Array.isArray(input.notes) || input.notes.length > NOTE_MAX) throw new Error(L('Geçersiz not listesi.', 'Invalid note list.'))
     const ids = new Set<string>()
     for (const n of input.notes) {
       if (!isObj(n) || typeof n.id !== 'string' || ids.has(n.id) || typeof n.text !== 'string' || n.text.length > NOTE_TEXT_MAX
         || ![n.x, n.y, n.w, n.h].every(isNum) || (n.w as number) < NOTE_MIN_W || (n.h as number) < NOTE_MIN_H
-        || (n.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(n.color))) throw new Error('Geçersiz not kaydı.')
+        || (n.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(n.color))) throw new Error(L('Geçersiz not kaydı.', 'Invalid note record.'))
       ids.add(n.id)
     }
   }

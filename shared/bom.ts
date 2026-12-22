@@ -7,6 +7,9 @@ import type { Project } from './project'
 import type { Pt } from './route'
 import type { LengthUnit } from './units'
 import { wireInfo } from './wireInfo'
+import { decimal } from './units'
+import { translator } from './i18n'
+import type { Lang } from './i18n'
 
 export interface Bom {
   parts: { name: string; count: number }[]
@@ -61,7 +64,7 @@ const pathMm = (pts: Pt[]) => pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x 
  * Estimated wire per colour + gauge from the routed paths (canvas px, as the canvas draws them). A wire without a route
  * yet counts the right-angle distance between its pins. Every wire gets WIRE_ALLOWANCE_MM on top.
  */
-export function wireTotals(p: Project, routes: ReadonlyMap<string, Pt[]>): WireTotals {
+export function wireTotals(p: Project, routes: ReadonlyMap<string, Pt[]>, lang: Lang = 'tr'): WireTotals {
   const groups = new Map<string, WireTotals['groups'][number]>()
   const perAwg = new Map<number, number>()
   const pin = (r: Project['wires'][number]['from']) => {
@@ -70,7 +73,7 @@ export function wireTotals(p: Project, routes: ReadonlyMap<string, Pt[]>): WireT
     return n && def && def.ports.some(x => x.id === r[1]) ? portPosition(n, def, r[1]) : undefined
   }
   for (const w of p.wires) {
-    const info = wireInfo(p, w.id, false)
+    const info = wireInfo(p, w.id, false, lang)
     if (!info) continue
     const a = pin(w.from)!, b = pin(w.to)!
     const route = routes.get(w.id)
@@ -83,37 +86,40 @@ export function wireTotals(p: Project, routes: ReadonlyMap<string, Pt[]>): WireT
     perAwg.set(w.awg, (perAwg.get(w.awg) ?? 0) + mm)
   }
   return {
-    groups: [...groups.values()].sort((x, y) => x.awg - y.awg || x.color.localeCompare(y.color, 'tr')),
+    groups: [...groups.values()].sort((x, y) => x.awg - y.awg || x.color.localeCompare(y.color, lang)),
     perAwg: [...perAwg].sort((x, y) => x[0] - y[0]).map(([awg, mm]) => ({ awg, mm })),
     totalMm: [...perAwg.values()].reduce((s, v) => s + v, 0),
   }
 }
 
-/** One CSV cell for a `;`-separated sheet: quoted when needed, and text that a spreadsheet would run as a formula is defused. */
-export function csvCell(v: string | number): string {
-  if (typeof v === 'number') return String(v).replace('.', ',')
+/** One CSV cell: quoted when needed, and text that a spreadsheet would run as a formula is defused. */
+export function csvCell(v: string | number, lang: Lang = 'tr'): string {
+  if (typeof v === 'number') return decimal(v, lang)
   const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
-  return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  return (lang === 'en' ? /[,"\r\n]/ : /[;"\r\n]/).test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-const comma = (n: number) => String(n).replace('.', ',')
 /** Group lengths (cm or in, whole) and totals (m or ft, one decimal) in the unit the user picked. */
-export function lengthUnits(unit: LengthUnit) {
+export function lengthUnits(unit: LengthUnit, lang: Lang = 'tr') {
   return unit === 'metric'
-    ? { group: 'cm', total: 'm', groupOf: (mm: number) => Math.round(mm / 10), totalOf: (mm: number) => comma(Math.round(mm / 100) / 10) }
-    : { group: 'in', total: 'ft', groupOf: (mm: number) => Math.round(mm / 25.4), totalOf: (mm: number) => comma(Math.round(mm / 30.48) / 10) }
+    ? { group: 'cm', total: 'm', groupOf: (mm: number) => Math.round(mm / 10), totalOf: (mm: number) => decimal(Math.round(mm / 100) / 10, lang) }
+    : { group: 'in', total: 'ft', groupOf: (mm: number) => Math.round(mm / 25.4), totalOf: (mm: number) => decimal(Math.round(mm / 30.48) / 10, lang) }
 }
 
-export const lengthNote = (unit: LengthUnit) =>
-  `Uzunluklar şemadaki yola göre yaklaşıktır; kablo başına +${unit === 'metric' ? `${WIRE_ALLOWANCE_MM / 10} cm` : `${Math.round(WIRE_ALLOWANCE_MM / 25.4)} in`} pay eklenmiştir.`
+export function lengthNote(unit: LengthUnit, lang: Lang = 'tr'): string {
+  const pad = unit === 'metric' ? `${WIRE_ALLOWANCE_MM / 10} cm` : `${Math.round(WIRE_ALLOWANCE_MM / 25.4)} in`
+  return translator(lang)(`Uzunluklar şemadaki yola göre yaklaşıktır; kablo başına +${pad} pay eklenmiştir.`, `Lengths are estimated from the routes on the diagram; +${pad} of slack is added per wire.`)
+}
 
 /**
- * Bill of materials as a CSV file a Turkish Excel opens as is: UTF-8 with BOM, `;` between cells, CRLF line ends.
+ * Bill of materials as a CSV file Excel opens as is: UTF-8 with BOM, CRLF line ends, and the list separator of the
+ * language (`;` for Turkish, `,` for English).
  * Sections: parts, fuses and breakers, wires per colour + gauge, wire totals per gauge, and a note on the estimate.
  */
-export function bomCsv(p: Project, routes: ReadonlyMap<string, Pt[]>, unit: LengthUnit): string {
-  const u = lengthUnits(unit)
-  const rows: (string | number)[][] = [['ElectroWare malzeme listesi', p.name], []]
+export function bomCsv(p: Project, routes: ReadonlyMap<string, Pt[]>, unit: LengthUnit, lang: Lang = 'tr'): string {
+  const L = translator(lang)
+  const u = lengthUnits(unit, lang)
+  const rows: (string | number)[][] = [[L('ElectroWare malzeme listesi', 'ElectroWare parts list'), p.name], []]
   const parts = new Map<string, { name: string; vendor: string; count: number }>()
   const fuses = new Map<string, { type: string; amps: number; count: number }>()
   for (const n of p.nodes) {
@@ -123,19 +129,19 @@ export function bomCsv(p: Project, routes: ReadonlyMap<string, Pt[]>, unit: Leng
     part.count++
     parts.set(def.id, part)
     for (const [slotId, amps] of Object.entries(n.slots ?? {})) {
-      const type = def.slots?.find(s => s.id === slotId)?.type === 'ato' ? 'şalter' : 'sigorta'
+      const type = def.slots?.find(s => s.id === slotId)?.type === 'ato' ? L('şalter', 'breaker') : L('sigorta', 'fuse')
       const f = fuses.get(`${amps} ${type}`) ?? { type, amps, count: 0 }
       f.count++
       fuses.set(`${amps} ${type}`, f)
     }
   }
-  rows.push(['Parçalar'], ['Parça', 'Üretici', 'Adet'], ...[...parts.values()].map(x => [x.name, x.vendor, x.count]), [])
-  rows.push(['Sigortalar / şalterler'], ['Değer', 'Adet'])
-  rows.push(...[...fuses.values()].sort((a, b) => a.type.localeCompare(b.type, 'tr') || a.amps - b.amps).map(f => [`${comma(f.amps)} A ${f.type}`, f.count]), [])
-  const t = wireTotals(p, routes)
-  rows.push(['Kablolar'], ['Renk', 'AWG', 'Adet', `Toplam uzunluk (${u.group})`], ...t.groups.map(g => [g.color, g.awg, g.count, u.groupOf(g.mm)]), [])
-  rows.push(['Toplam kablo'], ['AWG', `Toplam uzunluk (${u.total})`], ...t.perAwg.map(a => [a.awg, u.totalOf(a.mm)]), ['Toplam', u.totalOf(t.totalMm)], [])
-  rows.push([lengthNote(unit)])
-  // Totals arrive pre-formatted ("0,7"): written as they are, not through the number path.
-  return `\uFEFF${rows.map(r => r.map(c => (typeof c === 'string' && /^\d+(,\d+)?$/.test(c) ? c : csvCell(c))).join(';')).join('\r\n')}\r\n`
+  rows.push([L('Parçalar', 'Parts')], [L('Parça', 'Part'), L('Üretici', 'Maker'), L('Adet', 'Qty')], ...[...parts.values()].map(x => [x.name, x.vendor, x.count]), [])
+  rows.push([L('Sigortalar / şalterler', 'Fuses / breakers')], [L('Değer', 'Rating'), L('Adet', 'Qty')])
+  rows.push(...[...fuses.values()].sort((a, b) => a.type.localeCompare(b.type, lang) || a.amps - b.amps).map(f => [`${decimal(f.amps, lang)} A ${f.type}`, f.count]), [])
+  const t = wireTotals(p, routes, lang)
+  rows.push([L('Kablolar', 'Wires')], [L('Renk', 'Colour'), 'AWG', L('Adet', 'Qty'), L(`Toplam uzunluk (${u.group})`, `Total length (${u.group})`)], ...t.groups.map(g => [g.color, g.awg, g.count, u.groupOf(g.mm)]), [])
+  rows.push([L('Toplam kablo', 'Total wire')], ['AWG', L(`Toplam uzunluk (${u.total})`, `Total length (${u.total})`)], ...t.perAwg.map(a => [a.awg, u.totalOf(a.mm)]), [L('Toplam', 'Total'), u.totalOf(t.totalMm)], [])
+  rows.push([lengthNote(unit, lang)])
+  // Totals arrive pre-formatted ("0,7" / "0.7"): written as they are, not through the number path.
+  return `\uFEFF${rows.map(r => r.map(c => (typeof c === 'string' && /^\d+([.,]\d+)?$/.test(c) ? c : csvCell(c, lang))).join(lang === 'en' ? ',' : ';')).join('\r\n')}\r\n`
 }

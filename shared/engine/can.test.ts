@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { translator } from '../i18n'
 import { addWire, emptyProject, removeNode } from '../project'
 import type { PortRef, Project } from '../project'
 import { dropWire, referenceRobot } from './fixtures'
@@ -7,7 +8,7 @@ import { canRules } from './rules/can'
 import { validate } from './validate'
 
 /** CAN rules only, so unpowered test devices do not add power findings. */
-const can = (p: Project) => canRules.flatMap(r => r({ project: p, nets: buildNets(p), feeds: [] }))
+const can = (p: Project) => canRules.flatMap(r => r({ project: p, nets: buildNets(p), feeds: [], L: translator('tr') }))
 const add = (p: Project, ...nodes: [string, string][]): Project =>
   ({ ...p, nodes: [...p.nodes, ...nodes.map(([id, device], i) => ({ id, device, x: 100 + i * 10, y: 60, rotation: 0 as const, canId: 20 + i }))] })
 const wire = (p: Project, a: PortRef, b: PortRef) => addWire(p, a, b, false)

@@ -1,3 +1,5 @@
+import { translator } from '../i18n'
+import type { Lang, Tr } from '../i18n'
 import type { Project } from '../project'
 import { buildNets } from './nets'
 import type { Nets } from './nets'
@@ -15,16 +17,16 @@ export interface Finding {
   wireIds: string[]
 }
 
-export interface Ctx { project: Project; nets: Nets; feeds: Feed[] }
+export interface Ctx { project: Project; nets: Nets; feeds: Feed[]; L: Tr }
 export type Rule = (ctx: Ctx) => Finding[]
 
 const rules: Rule[] = [...powerRules, ...canRules]
 
 /** Runs every rule; errors come before warnings. An empty canvas has nothing to check. */
-export function validate(p: Project): Finding[] {
+export function validate(p: Project, lang: Lang = 'tr'): Finding[] {
   if (!p.nodes.length) return []
   const nets = buildNets(p)
-  const ctx: Ctx = { project: p, nets, feeds: traceFeeds(p, nets) }
+  const ctx: Ctx = { project: p, nets, feeds: traceFeeds(p, nets), L: translator(lang) }
   const rank = (f: Finding) => (f.severity === 'error' ? 0 : 1)
   return rules.flatMap(r => r(ctx)).sort((a, b) => rank(a) - rank(b))
 }

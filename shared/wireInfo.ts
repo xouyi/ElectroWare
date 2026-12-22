@@ -3,7 +3,9 @@ import type { PortKind } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
 import type { PortRef, Project } from './project'
-import { WIRE_COLORS } from './wire'
+import { wireColorName } from './wire'
+import { translator } from './i18n'
+import type { Lang } from './i18n'
 
 export interface WireInfo {
   /** What the wire is, e.g. "Güç +" or "CAN H (sarı)". */
@@ -21,9 +23,9 @@ export interface WireInfo {
   summary: string
 }
 
-const TITLES: Partial<Record<PortKind, string>> = {
-  power_pos: 'Güç +', power_neg: 'Güç −', can_h: 'CAN H (sarı)', can_l: 'CAN L (yeşil)',
-  motor_phase: 'Motor fazı', signal: 'Sinyal', ethernet: 'Ethernet',
+const TITLES: Partial<Record<PortKind, [tr: string, en: string]>> = {
+  power_pos: ['Güç +', 'Power +'], power_neg: ['Güç −', 'Power −'], can_h: ['CAN H (sarı)', 'CAN H (yellow)'], can_l: ['CAN L (yeşil)', 'CAN L (green)'],
+  motor_phase: ['Motor fazı', 'Motor phase'], signal: ['Sinyal', 'Signal'], ethernet: ['Ethernet', 'Ethernet'],
 }
 
 function resolve(p: Project, r: PortRef) {
@@ -40,7 +42,8 @@ export const portName = (p: Project, r: PortRef) => resolve(p, r)?.text
  * Name and ends of a wire for the inspector and tooltips; `undefined` when the wire or one of its parts is gone.
  * `withFuse` traces the power channels (not free): leave it off for tooltips on every wire.
  */
-export function wireInfo(p: Project, wireId: string, withFuse = true): WireInfo | undefined {
+export function wireInfo(p: Project, wireId: string, withFuse = true, lang: Lang = 'tr'): WireInfo | undefined {
+  const L = translator(lang)
   const w = p.wires.find(x => x.id === wireId)
   const ref = (r: PortRef) => resolve(p, r)
   const a = w && ref(w.from), b = w && ref(w.to)
@@ -53,18 +56,19 @@ export function wireInfo(p: Project, wireId: string, withFuse = true): WireInfo 
     kind = peer?.port.kind
   }
   const usb = [a.port, b.port].some(x => x.id === 'usb')
-  const title = usb ? 'USB' : (kind && TITLES[kind]) || 'Kablo'
+  const named = kind && TITLES[kind]
+  const title = usb ? 'USB' : named ? L(...named) : L('Kablo', 'Wire')
   let fuse: string | undefined
   if (withFuse && (kind === 'power_pos' || kind === 'power_neg')) {
     const f = traceFeeds(p, buildNets(p)).find(x => x.wireIds.includes(w.id))
-    if (f) fuse = `${f.slot.id.toUpperCase()} · ${f.amps === undefined ? 'sigortasız' : `${f.amps} A ${f.slot.type === 'ato' ? 'şalter' : 'sigorta'}`}`
+    if (f) fuse = `${f.slot.id.toUpperCase()} · ${f.amps === undefined ? L('sigortasız', 'no fuse') : `${f.amps} A ${f.slot.type === 'ato' ? L('şalter', 'breaker') : L('sigorta', 'fuse')}`}`
   }
   // Ethernet cables are drawn in their own jacket colour (see WireEdge), so the stored wire colour does not apply.
   const fixedColor = a.port.kind === 'ethernet' && b.port.kind === 'ethernet'
   const colorId = fixedColor ? 'ethernet' : w.color
-  const colorName = fixedColor ? 'Turkuaz' : WIRE_COLORS.find(c => c.id === w.color)?.name ?? w.color
+  const colorName = fixedColor ? L('Turkuaz', 'Teal') : wireColorName(w.color, lang)
   return {
     title, from: a.text, to: b.text, awg: w.awg, colorId, colorName, fixedColor, fuse,
-    summary: `${title}: ${a.text} → ${b.text} · ${w.awg} AWG ${colorName.toLowerCase()}`,
+    summary: `${title}: ${a.text} → ${b.text} · ${w.awg} AWG ${colorName.toLocaleLowerCase(lang)}`,
   }
 }

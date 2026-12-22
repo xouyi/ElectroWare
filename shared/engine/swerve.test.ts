@@ -1,3 +1,4 @@
+import { translator } from '../i18n'
 import { expect, test } from 'bun:test'
 import { catalog } from '../catalog'
 import { addWire, parseProject, portPosition } from '../project'
@@ -13,7 +14,7 @@ import { validate } from './validate'
 
 const run = (rules: typeof powerRules, p: Project) => {
   const nets = buildNets(p)
-  return rules.flatMap(r => r({ project: p, nets, feeds: traceFeeds(p, nets) }))
+  return rules.flatMap(r => r({ project: p, nets, feeds: traceFeeds(p, nets), L: translator('tr') }))
 }
 const power = (p: Project) => run(powerRules, p)
 const can = (p: Project) => run(canRules, p)

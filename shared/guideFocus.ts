@@ -1,5 +1,7 @@
 // Which guide item is "current" and what the canvas should light up for it. Pure, so it is tested without the UI.
 import { formatLength } from './units'
+import { translator } from './i18n'
+import type { Lang } from './i18n'
 import type { LengthUnit } from './units'
 import type { GuideEnd, GuideItem, GuideStep } from './guide'
 import type { PortRef, Project } from './project'
@@ -32,15 +34,19 @@ export function itemFocus(item: GuideItem | undefined, project: Project): { node
 }
 
 /** "Şimdi burayı yap: A → B · kırmızı 12 AWG · 12 mm soy" for the tag on the canvas (strip only when a source gives it). */
-export function calloutText(item: GuideItem, unit: LengthUnit = 'metric'): string {
+export function calloutText(item: GuideItem, unit: LengthUnit = 'metric', lang: Lang = 'tr'): string {
+  const L = translator(lang)
   const w = item.wire
   const parts = [item.text]
   if (w) {
-    parts.push(w.cable ? 'hazır kablo' : `${w.colorName.toLocaleLowerCase('tr')} ${w.awg} AWG`)
+    parts.push(w.cable ? L('hazır kablo', 'ready-made cable') : `${w.colorName.toLocaleLowerCase(lang)} ${w.awg} AWG`)
     const e = [w.from, w.to].find(x => x.stripMm !== undefined)
-    if (e) parts.push(`${formatLength(e.stripMm!, unit, e.stripIn)} soy`)
+    if (e) {
+      const len = formatLength(e.stripMm!, unit, e.stripIn, lang)
+      parts.push(L(`${len} soy`, `strip ${len}`))
+    }
   }
-  return `Şimdi burayı yap: ${parts.join(' · ')}`
+  return L(`Şimdi burayı yap: ${parts.join(' · ')}`, `Do this now: ${parts.join(' · ')}`)
 }
 
 /** Item-by-item walk through the whole guide: `dir` 1 = next, -1 = previous. Steps without items are skipped. */

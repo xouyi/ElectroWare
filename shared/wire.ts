@@ -1,14 +1,19 @@
-/** Wire colour ids (matching the --color-wire-* tokens in main.css) with Turkish names, and the AWG sizes the app offers. */
+/** Wire colour ids (matching the --color-wire-* tokens in main.css) with their names, and the AWG sizes the app offers. */
 export const WIRE_COLORS = [
-  { id: 'red', name: 'Kırmızı' },
-  { id: 'black', name: 'Siyah' },
-  { id: 'yellow', name: 'Sarı' },
-  { id: 'green', name: 'Yeşil' },
-  { id: 'white', name: 'Beyaz' },
-  { id: 'blue', name: 'Mavi' },
-  { id: 'brown', name: 'Kahverengi' },
-  { id: 'orange', name: 'Turuncu' },
+  { id: 'red', name: 'Kırmızı', en: 'Red' },
+  { id: 'black', name: 'Siyah', en: 'Black' },
+  { id: 'yellow', name: 'Sarı', en: 'Yellow' },
+  { id: 'green', name: 'Yeşil', en: 'Green' },
+  { id: 'white', name: 'Beyaz', en: 'White' },
+  { id: 'blue', name: 'Mavi', en: 'Blue' },
+  { id: 'brown', name: 'Kahverengi', en: 'Brown' },
+  { id: 'orange', name: 'Turuncu', en: 'Orange' },
 ] as const
+
+export function wireColorName(id: string, lang: 'tr' | 'en' = 'tr'): string {
+  const c = WIRE_COLORS.find(x => x.id === id)
+  return c ? (lang === 'en' ? c.en : c.name) : id
+}
 
 export const WIRE_AWGS = [6, 12, 14, 18, 22] as const
 
