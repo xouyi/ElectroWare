@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { catalog } from '../../shared/catalog'
+import { ZONE_COLORS } from '../../shared/project'
+import type { ZoneColor } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection } = useProject()
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection, renameZone, recolorZone } = useProject()
+const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
+const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor' }
 
 const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
@@ -106,6 +110,33 @@ const onSlot = (slotId: string, v: unknown) => {
       </ElfField>
       <ElfButton v-if="wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">Rotayı sıfırla</ElfButton>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Sil</ElfButton>
+    </template>
+
+    <template v-else-if="zone">
+      <div class="font-semibold">Alan</div>
+      <ElfField label="Ad">
+        <ElfFieldControl>
+          <ElfInput :model-value="zone.name" maxlength="40" @change="renameZone(zone.id, ($event.target as HTMLInputElement).value)" />
+        </ElfFieldControl>
+      </ElfField>
+      <div class="flex flex-col gap-1">
+        <span class="text-sm">Renk</span>
+        <div class="flex gap-1">
+          <button
+            v-for="c in ZONE_COLORS"
+            :key="c"
+            type="button"
+            class="size-6 border-2"
+            :class="(zone.color ?? 'slate') === c ? 'border-foreground' : 'border-transparent'"
+            :style="{ background: `var(--color-zone-${c})` }"
+            :aria-label="ZONE_NAMES[c]"
+            :title="ZONE_NAMES[c]"
+            @click="recolorZone(zone.id, c)"
+          />
+        </div>
+      </div>
+      <p class="text-xs text-muted-foreground">Alanı adından ya da kenarından sürükleyerek taşıyın; içindeki parçalar da taşınır. Köşelerden boyutlandırın. Silmek yalnızca alanı kaldırır.</p>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Alanı sil</ElfButton>
     </template>
 
     <template v-else>

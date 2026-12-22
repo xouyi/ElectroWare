@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addWire, canConnect, emptyProject, parseProject, partnerPort, portPosition, removeNode, rotatePoint } from './project'
+import { addWire, addZone, canConnect, emptyProject, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorZone, removeNode, removeZone, renameZone, resizeZone, rotatePoint } from './project'
 import type { Project } from './project'
 import { swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
@@ -168,4 +168,46 @@ test('portPosition rotates around the device box', () => {
   expect(at(90)).toEqual({ x: 12, y: 11 })
   expect(at(180)).toEqual({ x: 13, y: 12 })
   expect(at(270)).toEqual({ x: 10, y: 13 })
+})
+
+describe('zones', () => {
+  const base = (): Project => ({ ...twoNodes('spark_max', 'neo'), wires: [{ id: 'w1', from: ['a', 'a'], to: ['b', 'a'], awg: 12, color: 'red', waypoints: [[5, 20]] }] })
+  test('addZone names and sizes a zone; nodesInZone goes by the part centre', () => {
+    let p = addZone(base(), { name: '  Sürüş ', x: -1, y: -1, w: 12, h: 8 })
+    expect(p.zones).toEqual([{ id: 'z1', name: 'Sürüş', x: -1, y: -1, w: 12, h: 8 }])
+    expect(nodesInZone(p, 'z1')).toEqual(['a'])
+    p = addZone(p, { name: '', x: 0, y: 0, w: 1, h: 1 })
+    expect(p.zones![1]).toMatchObject({ id: 'z2', name: 'Alan 2', w: 2, h: 2 })
+  })
+  test('moveZone carries the parts inside and the corners of wires between them', () => {
+    let p = addZone(base(), { name: 'Hepsi', x: -2, y: -2, w: 40, h: 20 })
+    p = moveZone(p, 'z1', 3, 1)
+    expect(p.nodes.map(n => [n.x, n.y])).toEqual([[3, 1], [13, 1]])
+    expect(p.wires[0]!.waypoints).toEqual([[8, 21]])
+    const q = moveZone(addZone(base(), { name: 'Bir', x: -1, y: -1, w: 12, h: 8 }), 'z1', 2, 0)
+    expect(q.nodes.map(n => n.x)).toEqual([2, 10])
+    expect(q.wires[0]!.waypoints).toEqual([[5, 20]])
+  })
+  test('resize keeps 2x2 at least, rename trims, remove leaves the parts, no-ops return the same project', () => {
+    const p = addZone(base(), { name: 'A', x: 0, y: 0, w: 4, h: 4 })
+    expect(resizeZone(p, 'z1', { x: 1, y: 1, w: 1, h: 9 }).zones![0]).toMatchObject({ x: 1, y: 1, w: 2, h: 9 })
+    expect(renameZone(p, 'z1', '  Atıcı  ').zones![0]!.name).toBe('Atıcı')
+    expect(renameZone(p, 'z1', 'A')).toBe(p)
+    expect(moveZone(p, 'z1', 0, 0)).toBe(p)
+    expect(recolorZone(p, 'z1', 'blue').zones![0]!.color).toBe('blue')
+    const r = removeZone(p, 'z1')
+    expect(r.zones).toEqual([])
+    expect(r.nodes).toBe(p.nodes)
+  })
+  test('parseProject accepts projects without zones and rejects bad zones', () => {
+    const p = addZone(base(), { name: 'A', x: 0, y: 0, w: 4, h: 4 })
+    expect(parseProject(JSON.parse(JSON.stringify(p))).zones).toHaveLength(1)
+    expect(parseProject(JSON.parse(JSON.stringify(base()))).zones).toBeUndefined()
+    const bad = (z: object) => () => parseProject({ ...JSON.parse(JSON.stringify(p)), zones: [{ ...p.zones![0], ...z }] })
+    expect(bad({ w: 1 })).toThrow()
+    expect(bad({ x: Infinity })).toThrow()
+    expect(bad({ name: 'x'.repeat(41) })).toThrow()
+    expect(bad({ color: 'pink' })).toThrow()
+    expect(() => parseProject({ ...JSON.parse(JSON.stringify(p)), zones: Array.from({ length: 51 }, (_, i) => ({ ...p.zones![0], id: `z${i}` })) })).toThrow()
+  })
 })

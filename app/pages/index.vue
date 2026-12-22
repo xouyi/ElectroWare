@@ -8,7 +8,7 @@ import { emptyProject } from '../../shared/project'
 import type { Project } from '../../shared/project'
 
 const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
-const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void }>()
+const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; addZoneAtCenter: () => void }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
@@ -83,6 +83,7 @@ function askNew(next: () => Project) {
           <ElfSwitch v-model="paired" size="sm" />
           Çift kablo
         </label>
+        <ElfButton variant="outline" size="sm" title="Görünümün ortasına bir alan (ör. alt sistem) ekler" @click="canvas?.addZoneAtCenter()">Alan ekle</ElfButton>
         <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>

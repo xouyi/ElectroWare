@@ -15,9 +15,11 @@ import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
 import WireEdge from './WireEdge.vue'
 import type { WireData } from './WireEdge.vue'
+import ZoneLayer from './ZoneLayer.vue'
+import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
-const { project, selection, findings, addNode, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
+const { project, selection, findings, addNode, addZone, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView } = useVueFlow('sim')
 
 const root = ref<HTMLElement>()
@@ -27,10 +29,14 @@ const flagged = computed(() => ({
   wires: new Set(findings.value?.flatMap(f => f.wireIds)),
 }))
 
+// Parts inside a zone being moved ride along until the drop commits the move.
+const zoneDrag = ref<ZoneDrag | null>(null)
 const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
   id: n.id,
   type: 'device',
-  position: { x: n.x * CELL, y: n.y * CELL },
+  position: zoneDrag.value?.nodes.has(n.id)
+    ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
+    : { x: n.x * CELL, y: n.y * CELL },
   selected: selection.value.nodeId === n.id,
   data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id) },
 })))
@@ -159,7 +165,7 @@ function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
   }
 }
 
-function select(next: { nodeId?: string; wireId?: string }) {
+function select(next: { nodeId?: string; wireId?: string; zoneId?: string }) {
   selection.value = next
   if (next.nodeId !== focused.value) focused.value = undefined
 }
@@ -192,7 +198,7 @@ function onKey(e: KeyboardEvent) {
     // Only when the canvas (or nothing) has focus: a focused button or switch must not delete the part.
     const a = document.activeElement
     if (a && a !== document.body && !root.value?.contains(a)) return
-    if (selection.value.nodeId || selection.value.wireId) { e.preventDefault(); deleteSelection() }
+    if (selection.value.nodeId || selection.value.wireId || selection.value.zoneId) { e.preventDefault(); deleteSelection() }
   }
 }
 onMounted(() => window.addEventListener('keydown', onKey))
@@ -206,7 +212,14 @@ function focusNode(id: string) {
   setCenter(n.position.x + n.dimensions.width / 2, n.position.y + n.dimensions.height / 2, { zoom: 1, duration: 300 })
 }
 
-defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
+/** A 16x10 zone in the middle of the view, selected, ready to be moved, resized and renamed. */
+function addZoneAtCenter() {
+  const r = root.value?.getBoundingClientRect()
+  const p = r ? screenToFlowCoordinate({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
+  addZone({ name: '', x: Math.round(p.x / CELL) - 8, y: Math.round(p.y / CELL) - 5, w: 16, h: 10 })
+}
+
+defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
 </script>
 
 <template>
@@ -251,6 +264,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       @pane-click="select({})"
     >
       <template #zoom-pane>
+        <ZoneLayer @drag="zoneDrag = $event" />
         <svg v-if="drawing" class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
           <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2" stroke-dasharray="5 3" />
           <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />

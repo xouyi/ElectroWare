@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { buildBom } from '../../shared/bom'
+import { catalog } from '../../shared/catalog'
+import { nodesInZone } from '../../shared/project'
 
 defineProps<{ image: string }>()
 const { project, findings } = useProject()
@@ -7,6 +9,17 @@ const bom = computed(() => buildBom(project.value))
 const date = new Date().toLocaleDateString('tr-TR')
 const protection = (c: { type: 'ato' | 'atm'; amps: number | undefined }) =>
   c.amps === undefined ? '—' : `${c.amps} A ${c.type === 'ato' ? 'şalter' : 'sigorta'}`
+/** Part name -> the zones holding at least one such part (only when the project has zones). */
+const zonesOf = computed(() => {
+  const m = new Map<string, string[]>()
+  for (const z of project.value.zones ?? []) {
+    for (const id of nodesInZone(project.value, z.id)) {
+      const name = catalog[project.value.nodes.find(n => n.id === id)!.device]!.name
+      if (!m.get(name)?.includes(z.name)) m.set(name, [...m.get(name) ?? [], z.name])
+    }
+  }
+  return m
+})
 const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
 </script>
 
@@ -19,9 +32,17 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
 
     <h2 class="mt-4 font-semibold">Parça listesi</h2>
     <table class="w-full border-collapse text-left">
-      <thead><tr><th class="border border-black p-1">Parça</th><th class="w-20 border border-black p-1">Adet</th></tr></thead>
+      <thead>
+        <tr>
+          <th class="border border-black p-1">Parça</th><th class="w-20 border border-black p-1">Adet</th>
+          <th v-if="project.zones?.length" class="border border-black p-1">Alan</th>
+        </tr>
+      </thead>
       <tbody>
-        <tr v-for="p in bom.parts" :key="p.name"><td class="border border-black p-1">{{ p.name }}</td><td class="border border-black p-1">{{ p.count }}</td></tr>
+        <tr v-for="p in bom.parts" :key="p.name">
+          <td class="border border-black p-1">{{ p.name }}</td><td class="border border-black p-1">{{ p.count }}</td>
+          <td v-if="project.zones?.length" class="border border-black p-1">{{ zonesOf.get(p.name)?.join(', ') || '—' }}</td>
+        </tr>
       </tbody>
     </table>
 

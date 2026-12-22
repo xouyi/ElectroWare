@@ -26,12 +26,30 @@ export interface Wire {
   waypoints: [number, number][]
 }
 
+/** A named rectangle (cells) that groups parts on the canvas, e.g. a subsystem. It has no electrical meaning. */
+export interface Zone {
+  id: string
+  name: string
+  x: number
+  y: number
+  w: number
+  h: number
+  color?: ZoneColor
+}
+
+/** Zone colour ids (the --color-zone-* tokens in main.css). */
+export const ZONE_COLORS = ['slate', 'blue', 'green', 'amber', 'red', 'violet'] as const
+export type ZoneColor = (typeof ZONE_COLORS)[number]
+const ZONE_MAX = 50
+const ZONE_NAME_MAX = 40
+
 export interface Project {
   version: 1
   name: string
   ruleset: '2026'
   nodes: ProjectNode[]
   wires: Wire[]
+  zones?: Zone[]
 }
 
 export const emptyProject = (): Project => ({ version: 1, name: 'Yeni proje', ruleset: '2026', nodes: [], wires: [] })
@@ -82,8 +100,79 @@ export function parseProject(input: unknown): Project {
     wireIds.add(w.id)
     if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(`Kablo olmayan bir pine bağlı: ${w.id}`)
   }
+  if (input.zones !== undefined) {
+    if (!Array.isArray(input.zones) || input.zones.length > ZONE_MAX) throw new Error('Geçersiz alan listesi.')
+    const ids = new Set<string>()
+    for (const z of input.zones) {
+      if (!isObj(z) || typeof z.id !== 'string' || ids.has(z.id) || typeof z.name !== 'string' || z.name.length > ZONE_NAME_MAX
+        || ![z.x, z.y, z.w, z.h].every(isNum) || (z.w as number) < 2 || (z.h as number) < 2
+        || (z.color !== undefined && !(ZONE_COLORS as readonly unknown[]).includes(z.color))) throw new Error('Geçersiz alan kaydı.')
+      ids.add(z.id)
+    }
+  }
   return { ...input, wires } as unknown as Project
 }
+
+/** Size of a node's box in cells, rotation included. */
+function nodeSize(n: ProjectNode) {
+  const def = catalog[n.device]
+  const turned = n.rotation === 90 || n.rotation === 270
+  return def ? (turned ? { w: def.height, h: def.width } : { w: def.width, h: def.height }) : { w: 0, h: 0 }
+}
+
+/** Ids of the parts whose centre lies inside the zone. */
+export function nodesInZone(p: Project, zoneId: string): string[] {
+  const z = p.zones?.find(x => x.id === zoneId)
+  if (!z) return []
+  return p.nodes.filter((n) => {
+    const { w, h } = nodeSize(n)
+    const cx = n.x + w / 2, cy = n.y + h / 2
+    return cx >= z.x && cx <= z.x + z.w && cy >= z.y && cy <= z.y + z.h
+  }).map(n => n.id)
+}
+
+export function addZone(p: Project, z: Omit<Zone, 'id'>): Project {
+  const zones = p.zones ?? []
+  if (zones.length >= ZONE_MAX) return p
+  let n = zones.length + 1
+  while (zones.some(x => x.id === `z${n}`)) n++
+  const name = z.name.trim().slice(0, ZONE_NAME_MAX) || `Alan ${n}`
+  return { ...p, zones: [...zones, { ...z, id: `z${n}`, name, w: Math.max(2, z.w), h: Math.max(2, z.h) }] }
+}
+
+/** Same project back when nothing changes, so no undo step is recorded. */
+function mapZone(p: Project, id: string, f: (z: Zone) => Zone): Project {
+  const old = p.zones?.find(z => z.id === id)
+  if (!old) return p
+  const next = f(old)
+  return (Object.keys({ ...old, ...next }) as (keyof Zone)[]).every(k => old[k] === next[k]) ? p : { ...p, zones: p.zones!.map(z => (z === old ? next : z)) }
+}
+
+/** Moves a zone and the parts inside it; wires whose two ends both moved keep their shape (corners shift too). */
+export function moveZone(p: Project, id: string, dx: number, dy: number): Project {
+  if (!dx && !dy) return p
+  const inside = new Set(nodesInZone(p, id))
+  const moved = mapZone(p, id, z => ({ ...z, x: z.x + dx, y: z.y + dy }))
+  if (moved === p) return p
+  return {
+    ...moved,
+    nodes: p.nodes.map(n => (inside.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
+    wires: p.wires.map(w => (inside.has(w.from[0]) && inside.has(w.to[0]) && w.waypoints.length
+      ? { ...w, waypoints: w.waypoints.map(([x, y]) => [x + dx, y + dy] as [number, number]) }
+      : w)),
+  }
+}
+
+export const resizeZone = (p: Project, id: string, r: { x: number; y: number; w: number; h: number }) =>
+  mapZone(p, id, z => ({ ...z, x: r.x, y: r.y, w: Math.max(2, r.w), h: Math.max(2, r.h) }))
+
+export const renameZone = (p: Project, id: string, name: string) =>
+  mapZone(p, id, z => ({ ...z, name: name.trim().slice(0, ZONE_NAME_MAX) || z.name }))
+
+export const recolorZone = (p: Project, id: string, color: ZoneColor) => mapZone(p, id, z => ({ ...z, color }))
+
+export const removeZone = (p: Project, id: string): Project =>
+  p.zones?.some(z => z.id === id) ? { ...p, zones: p.zones.filter(z => z.id !== id) } : p
 
 export function canConnect(a: PortDef, b: PortDef): boolean {
   return a.kind === 'any' || b.kind === 'any' || a.kind === b.kind
