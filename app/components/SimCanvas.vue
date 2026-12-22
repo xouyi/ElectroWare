@@ -544,7 +544,7 @@ async function openExample(make: () => Project) {
 }
 
 // After a new project lands, its parts need a frame or two to be measured before the fit can see them.
-defineExpose({ focusNode, fitView: async () => { await nextTick(); await settled(); fitAll() } })
+defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await settled(); fitAll() } })
 </script>
 
 <template>

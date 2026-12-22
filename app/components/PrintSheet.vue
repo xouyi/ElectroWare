@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { buildBom } from '../../shared/bom'
+import { buildBom, lengthNote, lengthUnits, wireTotals } from '../../shared/bom'
 import { catalog } from '../../shared/catalog'
 import { stepLines, wireLine } from '../../shared/guide'
 import { nodesInZone } from '../../shared/project'
+import type { Pt } from '../../shared/route'
 
-defineProps<{ image: string }>()
+const props = defineProps<{ image: string; routes: ReadonlyMap<string, Pt[]> }>()
 const { project, findings } = useProject()
 const { steps, done, printGuide } = useGuide()
 const { unit } = useSettings()
 const lines = computed(() => new Map(steps.value.map(s => [s.id, stepLines(s, unit.value)])))
 const bom = computed(() => buildBom(project.value))
+const wires = computed(() => wireTotals(project.value, props.routes))
+const u = computed(() => lengthUnits(unit.value))
 const date = new Date().toLocaleDateString('tr-TR')
 const protection = (c: { type: 'ato' | 'atm'; amps: number | undefined }) =>
   c.amps === undefined ? '—' : `${c.amps} A ${c.type === 'ato' ? 'şalter' : 'sigorta'}`
@@ -58,6 +61,18 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
         </tr>
       </tbody>
     </table>
+
+    <template v-if="wires.perAwg.length">
+      <h2 class="mt-4 font-semibold">Toplam kablo</h2>
+      <table class="w-full border-collapse text-left">
+        <thead><tr><th class="border border-black p-1">Kalınlık</th><th class="w-40 border border-black p-1">Uzunluk ({{ u.total }})</th></tr></thead>
+        <tbody>
+          <tr v-for="a in wires.perAwg" :key="a.awg" class="break-inside-avoid"><td class="border border-black p-1">{{ a.awg }} AWG</td><td class="border border-black p-1">{{ u.totalOf(a.mm) }}</td></tr>
+          <tr class="break-inside-avoid font-semibold"><td class="border border-black p-1">Toplam</td><td class="border border-black p-1">{{ u.totalOf(wires.totalMm) }}</td></tr>
+        </tbody>
+      </table>
+      <p class="mt-1 text-xs">{{ lengthNote(unit) }}</p>
+    </template>
 
     <h2 v-if="bom.channels.length" class="mt-4 font-semibold">Güç dağıtım kanalları</h2>
     <table v-if="bom.channels.length" class="w-full border-collapse text-left">

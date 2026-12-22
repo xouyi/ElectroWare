@@ -4,11 +4,13 @@ useHead({ title: 'Devre Tasarımı' })
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
+import { bomCsv } from '../../shared/bom'
 import { emptyProject } from '../../shared/project'
+import type { Pt } from '../../shared/route'
 import type { Project } from '../../shared/project'
 
 const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
-const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void }>()
+const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; routes: Map<string, Pt[]> }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
@@ -33,11 +35,14 @@ const run = async (job: () => Promise<void>) => {
   try { await job() } catch (e) { toast((e as Error).message || 'Dışa aktarma başarısız.', { variant: 'destructive' }) }
 }
 
-function saveProject() {
-  const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }))
-  downloadUrl(url, `${slug(project.value.name)}.json`)
+function save(text: string, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  downloadUrl(url, name)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+const saveProject = () => save(exportJson(), 'application/json', `${slug(project.value.name)}.json`)
+const routes = () => canvas.value?.routes ?? new Map<string, Pt[]>()
+const saveBom = () => save(bomCsv(project.value, routes(), unit.value), 'text/csv;charset=utf-8', `${slug(project.value.name)}-malzeme-listesi.csv`)
 
 const print = () => run(async () => {
   // An empty canvas still prints its (empty) sheet, just without a diagram.
@@ -150,6 +155,7 @@ function askNew(next: () => Project) {
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">PNG (açık zemin)</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">SVG (açık zemin)</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="print">Yazdır / PDF</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="saveBom">Malzeme listesi (CSV)</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="saveProject">Proje (JSON)</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
@@ -180,7 +186,7 @@ function askNew(next: () => Project) {
     </div>
   </div>
 
-  <PrintSheet v-if="printing" :image="printImage" />
+  <PrintSheet v-if="printing" :image="printImage" :routes="routes()" />
 
   <ElfAlertDialog v-model:open="confirmNew">
     <ElfAlertDialogContent>
