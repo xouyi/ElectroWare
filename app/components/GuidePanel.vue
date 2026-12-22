@@ -3,7 +3,7 @@ import { downloadUrl, slug } from '../utils/exportDiagram'
 import { endLine, guideMarkdown, usedSources } from '../../shared/guide'
 
 const emit = defineEmits<{ print: [] }>()
-const { project, findings } = useProject()
+const { project } = useProject()
 const { open, printGuide, index, steps, done, toggle } = useGuide()
 
 const at = computed(() => Math.min(index.value, steps.value.length - 1))
@@ -11,13 +11,6 @@ const step = computed(() => steps.value[at.value]!)
 const real = computed(() => steps.value[0]?.id !== 'empty')
 const sources = computed(() => usedSources(steps.value))
 const ticked = computed(() => step.value.items.filter(i => done.value.has(i.id)).length)
-
-// Highlight the step's parts and wires through the findings outline; hand the findings back when the panel closes.
-const saved = findings.value
-watch(step, (s) => {
-  findings.value = real.value ? [{ severity: 'warning', rule: 'rehber', message: s.title, nodeIds: s.nodeIds, wireIds: s.wireIds }] : saved
-}, { immediate: true })
-onBeforeUnmount(() => { if (findings.value?.[0]?.rule === 'rehber') findings.value = saved })
 
 const go = (d: number) => { index.value = Math.max(0, Math.min(steps.value.length - 1, at.value + d)) }
 const mm2 = (n: number) => String(n).replace('.', ',')
@@ -50,7 +43,9 @@ function printNow() {
         <li v-for="it in step.items" :key="it.id" class="flex gap-2 border border-border p-2 text-sm">
           <ElfCheckbox class="mt-0.5" :model-value="done.has(it.id)" :aria-label="`Yaptım: ${it.text}`" @update:model-value="toggle(it.id, $event === true)" />
           <div class="min-w-0 flex-1">
-            <p :class="done.has(it.id) ? 'text-muted-foreground line-through' : ''">{{ it.text }}</p>
+            <p :class="done.has(it.id) ? 'text-muted-foreground line-through' : ''">
+              <span v-for="z in it.zones" :key="z" class="mr-1 border border-border bg-muted px-1 py-px text-[10px] font-semibold text-foreground">{{ z }}</span>{{ it.text }}
+            </p>
             <template v-if="it.wire">
               <p class="mt-1 flex items-center gap-2 text-xs">
                 <span class="inline-block h-2 w-5 border border-border" :style="{ background: `var(--color-wire-${it.wire.color}, ${it.wire.color})` }" />

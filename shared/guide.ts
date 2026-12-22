@@ -226,7 +226,7 @@ export function buildGuide(p: Project): GuideStep[] {
   add('mount', 'Parçaları yerleştir ve güvenliğe geç', [
     textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 konnektörü ayrık).'),
     textItem('mount', 'breaker-off', 'Ana şalter KAPALI konumda.'),
-    ...p.nodes.map(n => ({ ...textItem('mount', n.id, `${nameOf(n)}: şasiye sabitle${zonesOf(n.id) ? ` (${zonesOf(n.id)!.join(', ')} alanı)` : ''}.`), zones: zonesOf(n.id) })),
+    ...p.nodes.map(n => textItem('mount', n.id, `${nameOf(n)}: şasiye sabitle${zonesOf(n.id) ? ` (${zonesOf(n.id)!.join(', ')} alanı)` : ''}.`)),
   ], 'Kabloya başlamadan önce tüm parçaları yerlerine vidala; kablolama sırasında akü bağlanmaz.', p.nodes.map(n => n.id))
 
   add('main', 'Akü, ana şalter ve dağıtım kartı girişi', wireItems('main', wiresOf('main')),

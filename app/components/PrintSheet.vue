@@ -5,10 +5,8 @@ import { endLine } from '../../shared/guide'
 import { nodesInZone } from '../../shared/project'
 
 defineProps<{ image: string }>()
-const { project, findings: allFindings } = useProject()
+const { project, findings } = useProject()
 const { steps, done, printGuide } = useGuide()
-// The guide highlights its step through a synthetic finding; it is not a validation result.
-const findings = computed(() => allFindings.value?.filter(f => f.rule !== 'rehber') ?? null)
 const bom = computed(() => buildBom(project.value))
 const date = new Date().toLocaleDateString('tr-TR')
 const protection = (c: { type: 'ato' | 'atm'; amps: number | undefined }) =>
@@ -91,7 +89,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
         <p v-if="s.intro" class="text-xs">{{ s.intro }}</p>
         <ul class="mt-1">
           <li v-for="it in s.items" :key="it.id" class="mb-1">
-            {{ done.has(it.id) ? '☑' : '☐' }} {{ it.text }}
+            {{ done.has(it.id) ? '☑' : '☐' }} <template v-if="it.zones?.length">[{{ it.zones.join(', ') }}] </template>{{ it.text }}
             <span v-if="it.wire" class="block pl-5 text-xs">
               {{ it.wire.colorName }}, {{ it.wire.awg }} AWG<template v-if="it.wire.lengthCm">, yaklaşık {{ it.wire.lengthCm }} cm</template>
               — {{ endLine(it.wire.from) }}; {{ endLine(it.wire.to) }}
