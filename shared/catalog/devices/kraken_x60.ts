@@ -9,27 +9,30 @@
 // https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity.md
 //   (rear-end drawing: one H and one L #4-40 screw terminal; "1 set of" 22 AWG CAN leads; seen from the rear,
 //   - left, H and L in the middle below, + right)
-// Side view, shaft on the left, terminals on the rear (right) edge. The real motor has a single CAN H/L terminal pair;
-// the two drawn pins per signal are that same terminal, shown twice so the daisy chain visibly enters on one pair and
-// leaves on the other (WCP does not spell out stacking two ring terminals; the bus-tap diagram implies it).
+// Rear view (terminal face): the image is an edit of WCP's rear-end render with the markings removed, so every pin sits on
+// its real terminal: V- and V+ on the two large studs, CAN H and L on the two small ones. The real motor has a single CAN
+// H/L terminal pair; the two drawn pins per signal are that same terminal, shown side by side so the daisy chain visibly
+// enters on one pin and leaves on the other (WCP does not spell out stacking two ring terminals; the bus-tap diagram
+// implies it).
 import type { DeviceDef } from '../types'
 
 export const krakenX60: DeviceDef = {
   id: 'kraken_x60',
   name: 'Kraken X60 (Talon FX)',
   category: 'motor',
-  width: 14, // 112 mm
-  height: 8, // 60.2 mm
-  image: '/devices/kraken_x60.jpg',
+  width: 8, // 60.2 mm diameter, seen from the rear
+  height: 9, // 66 mm including the terminal area below the round cap
+  image: '/devices/kraken_x60.png',
   role: 'motor_controller',
   integratedMotor: true,
+  // Port x/y measured from public/devices/kraken_x60.png.
   ports: [
-    { id: 'neg', label: 'V-', kind: 'power_neg', x: 14, y: 4.5, awg: [8, 12] },
-    { id: 'pos', label: 'V+', kind: 'power_pos', x: 14, y: 5.5, awg: [8, 12] },
-    { id: 'can_h_1', label: 'CANH', kind: 'can_h', x: 14, y: 6 },
-    { id: 'can_l_1', label: 'CANL', kind: 'can_l', x: 14, y: 6.5 },
-    { id: 'can_h_2', label: 'CANH', kind: 'can_h', x: 14, y: 7 },
-    { id: 'can_l_2', label: 'CANL', kind: 'can_l', x: 14, y: 7.5 },
+    { id: 'neg', label: 'V-', kind: 'power_neg', x: 2.22, y: 6.0, awg: [8, 12] },
+    { id: 'pos', label: 'V+', kind: 'power_pos', x: 5.78, y: 6.0, awg: [8, 12] },
+    { id: 'can_h_1', label: 'CANH', kind: 'can_h', x: 3.0, y: 6.69 },
+    { id: 'can_l_1', label: 'CANL', kind: 'can_l', x: 4.62, y: 6.69 },
+    { id: 'can_h_2', label: 'CANH', kind: 'can_h', x: 3.38, y: 6.69 },
+    { id: 'can_l_2', label: 'CANL', kind: 'can_l', x: 5.0, y: 6.69 },
   ],
   internal: [
     ['can_h_1', 'can_h_2'],

@@ -4,7 +4,9 @@
 // https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html (roboRIO DIO: S, V, ground)
 // https://www.revrobotics.com/rev-11-3174/ (top-view product photo; the image is an edit of it with the markings removed)
 // Connector on the right side face, lower half (drawing side view), in pinout order. The pinout figure does not say which
-// end of the connector +V is at relative to the housing; +V is drawn toward the bearing. The real pins are 2 mm apart;
+// end of the connector +V is at relative to the housing; +V is drawn toward the bearing. Checked 2026-12-22: the
+// application-examples wiring figures (https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples)
+// show the cable plug detached from the housing, so they do not settle it either. The real pins are 2 mm apart;
 // they are spread here so they can be clicked. The supply normally comes from the roboRIO DIO header's own 5V/GND pins,
 // which the catalog does not model: power is wired implicitly once a signal output reaches a DIO port.
 import type { DeviceDef } from '../types'

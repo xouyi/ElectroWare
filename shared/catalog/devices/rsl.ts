@@ -5,7 +5,9 @@
 // https://www.rockwellautomation.com/en-us/products/details.855PB-B12ME522.html (45 mm diameter)
 // Side view drawn from the WPILib Allen-Bradley photo (https://docs.wpilib.org/en/stable/_images/rsl-allenbradley.jpg), lens
 // recoloured orange. The three terminals sit in the base below the stem; N is the centre one (WPILib). Which outer one is
-// La and which Lb is not shown in any source; La is drawn on the left.
+// La and which Lb is not shown in any source; La is drawn on the left. Checked 2026-12-22: the WPILib wiring photo
+// (https://docs.wpilib.org/en/stable/_images/rsl.jpg) shows no terminal markings, and Rockwell's product page and
+// literature returned 403/404. Electrically it does not matter: La and Lb are jumpered and both carry the roboRIO S lead.
 import type { DeviceDef } from '../types'
 
 export const rsl: DeviceDef = {

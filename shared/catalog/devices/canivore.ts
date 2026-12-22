@@ -6,7 +6,9 @@
 // https://v6.docs.ctr-electronics.com/en/stable/docs/canivore/canivore-intro.html (V+/V- or USB power)
 // Portrait: the Weidmuller on the bottom edge in label order. The guide does not show the USB-C end; top edge is assumed.
 // The image is an edit of the section 1.1 photo with the printing removed; the light patch on its top edge is not from a
-// source and is not a confirmed USB-C position.
+// source and is not a confirmed USB-C position. Checked 2026-12-22: the Phoenix 6 CANivore pages
+// (https://v6.docs.ctr-electronics.com/en/stable/docs/canivore/canivore-intro.html, .../canivore-setup.html) have no
+// hardware photo, and the CTRE store and its archived copies could not be reached (HTTP 429 / timeouts).
 import type { DeviceDef } from '../types'
 
 export const canivore: DeviceDef = {
