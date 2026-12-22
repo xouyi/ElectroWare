@@ -479,11 +479,11 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       @contextmenu.prevent="armCancel"
       @wheel="armWheel"
     />
-    <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
+    <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 w-max -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
       {{ armed.kind === 'zone' ? 'Alanı çizmek için tuvalde sürükle' : 'Notu çizmek için tuvalde sürükle' }} · Esc: vazgeç
     </div>
-    <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-      Köşe için boş alana, bitirmek için bir uca tıkla · Esc ya da sağ tık iptal · ⌫ son köşeyi sil
+    <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
+      Köşe için boş alana, bitirmek için bir uca tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler
     </div>
   </div>
 </template>
