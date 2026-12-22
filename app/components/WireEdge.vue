@@ -11,7 +11,7 @@ import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
 import type { DeviceData } from './DeviceNode.vue'
 
-export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean }
+export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean }
 
 const props = defineProps<EdgeProps<WireData>>()
 const { screenToFlowCoordinate } = useVueFlow()
@@ -123,7 +123,8 @@ function removeCorner(i: number) {
 </script>
 
 <template>
-  <g>
+  <!-- While the guide is open, wires outside the current step fade back (exportDiagram undoes it via data-dim). -->
+  <g :opacity="data.dimmed ? 0.35 : undefined" :data-dim="data.dimmed || undefined">
     <path v-if="data.selected" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
     <path v-if="data.highlighted" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 8" stroke-opacity="0.7" stroke-linejoin="round" />
     <path v-if="data.flagged" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />

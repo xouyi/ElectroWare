@@ -37,7 +37,7 @@ const flagged = computed(() => ({
 // The current guide step's parts and wires get the primary outline (the red one is for validation findings).
 const highlight = computed(() => {
   const s = guideOpen.value && guideSteps.value[0]?.id !== 'empty' ? guideSteps.value[Math.min(guideIndex.value, guideSteps.value.length - 1)] : undefined
-  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds) }
+  return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: !!s?.wireIds.length }
 })
 
 // Parts inside a zone being moved ride along until the drop commits the move.
@@ -85,7 +85,7 @@ const edges = computed<Edge<WireData>[]>(() => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: 2000,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id) },
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id), dimmed: highlight.value.active && !highlight.value.wires.has(w.id) },
     }
   })
 })

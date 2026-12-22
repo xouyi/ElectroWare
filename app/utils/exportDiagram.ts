@@ -63,12 +63,15 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
   const kept = layers.map(l => l.style.getPropertyValue('--k'))
   layers.forEach(l => l.style.setProperty('--k', '1'))
   el.style.setProperty('--nk', '1')
+  const dimmed = [...el.querySelectorAll<SVGElement>('[data-dim]')]
+  dimmed.forEach(d => d.style.opacity = '1')
   try {
     return await (format === 'png' ? toPng(el, { ...opts, pixelRatio: 2 }) : toSvg(el, opts))
   }
   finally {
     layers.forEach((l, i) => l.style.setProperty('--k', kept[i]!))
     el.style.removeProperty('--nk')
+    dimmed.forEach(d => d.style.removeProperty('opacity'))
     if (light) theme === null ? el.removeAttribute('data-theme') : el.setAttribute('data-theme', theme)
   }
 }
