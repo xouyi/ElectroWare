@@ -5,6 +5,8 @@
 //   V+/V- optional for redundancy; software-selectable 120 ohm termination, default on; 2.17 x 1.55 in)
 // https://v6.docs.ctr-electronics.com/en/stable/docs/canivore/canivore-intro.html (V+/V- or USB power)
 // Portrait: the Weidmuller on the bottom edge in label order. The guide does not show the USB-C end; top edge is assumed.
+// The image is an edit of the section 1.1 photo with the printing removed; the light patch on its top edge is not from a
+// source and is not a confirmed USB-C position.
 import type { DeviceDef } from '../types'
 
 export const canivore: DeviceDef = {
@@ -14,13 +16,15 @@ export const canivore: DeviceDef = {
   category: 'control',
   width: 5, // 39.4 mm
   height: 7, // 55.1 mm
+  image: '/devices/canivore.png',
   role: 'can_bridge',
   canTermination: 'switch',
+  // Port x/y measured from public/devices/canivore.png.
   ports: [
-    { id: 'usb', label: 'USB-C', kind: 'signal', x: 2.5, y: 0 },
-    { id: 'can_l', label: 'CANL', kind: 'can_l', x: 2, y: 7 },
-    { id: 'can_h', label: 'CANH', kind: 'can_h', x: 2.5, y: 7 },
-    { id: 'pos', label: 'V+', kind: 'power_pos', x: 3, y: 7 },
-    { id: 'neg', label: 'V-', kind: 'power_neg', x: 3.5, y: 7 },
+    { id: 'usb', label: 'USB-C', kind: 'signal', x: 2.5, y: 0.37 },
+    { id: 'can_l', label: 'CANL', kind: 'can_l', x: 1.87, y: 6.62 },
+    { id: 'can_h', label: 'CANH', kind: 'can_h', x: 2.3, y: 6.62 },
+    { id: 'pos', label: 'V+', kind: 'power_pos', x: 2.72, y: 6.62 },
+    { id: 'neg', label: 'V-', kind: 'power_neg', x: 3.1, y: 6.62 },
   ],
 }
