@@ -76,3 +76,9 @@ html[data-theme] {
     background: #fff;
   }
 }
+
+/* Ethernet cable: its own jacket colour and a lighter core line, legible on the dark and the light ground. */
+@theme {
+  --color-wire-ethernet: #0891b2;
+  --color-wire-ethernet-core: #a5f3fc;
+}

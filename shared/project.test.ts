@@ -105,6 +105,14 @@ describe('addWire', () => {
     const p = addWire(twoNodes('pdh', 'spark_max'), ['a', 'ch00_pos'], ['b', 'pos'], true)
     expect(p.wires.map(w => [w.color, w.awg])).toEqual([['red', 12], ['black', 12]])
   })
+  test('a drawn pair keeps its corners, the partner half a cell over toward its own pin', () => {
+    const p = addWire(twoNodes('pdh', 'spark_max'), ['a', 'ch00_pos'], ['b', 'pos'], true, [[20, 30], [20, 2]])
+    const [pos, neg] = p.wires
+    expect(pos!.waypoints).toEqual([[20, 30], [20, 2]])
+    const a = portPosition(p.nodes[0]!, catalog.pdh!, 'ch00_pos'), b = portPosition(p.nodes[0]!, catalog.pdh!, 'ch00_neg')
+    const dx = b.x < a.x ? -0.5 : 0.5, dy = b.y < a.y ? -0.5 : 0.5
+    expect(neg!.waypoints).toEqual([[20 + dx, 30 + dy], [20 + dx, 2 + dy]])
+  })
   test('returns the project unchanged for a stale node ref when paired', () => {
     const p = twoNodes('pdh', 'spark_max')
     expect(addWire(p, ['ghost', 'ch00_pos'], ['b', 'pos'], true)).toBe(p)

@@ -123,7 +123,7 @@ export function useProject() {
       else if (wireId) commit(p => ({ ...p, wires: p.wires.filter(w => w.id !== wireId) }))
       selection.value = {}
     },
-    connect: (from: PortRef, to: PortRef) => commit(p => addWire(p, from, to, paired.value)),
+    connect: (from: PortRef, to: PortRef, waypoints: [number, number][] = []) => commit(p => addWire(p, from, to, paired.value, waypoints)),
     patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
     patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p) => {
       const old = p.wires.find(w => w.id === id)

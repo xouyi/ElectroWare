@@ -5,7 +5,12 @@ import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
 import { canConnect, portFull, portPosition } from '../../shared/project'
+import type { PortRef } from '../../shared/project'
+import { route, toPath } from '../../shared/route'
+import type { Pt } from '../../shared/route'
 import { pinSizes } from '../utils/pins'
+import { useWireRouter, wireEnd } from '../utils/wireRouter'
+import type { BoxOf } from '../utils/wireRouter'
 import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
 import WireEdge from './WireEdge.vue'
@@ -31,7 +36,7 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
 })))
 
 // Part bodies for wire routing, kept as the same array until a part moves, turns, appears or goes.
-const boxes = computed((old?: WireData['boxes']) => {
+const boxes = computed((old?: BoxOf[]) => {
   const v = project.value.nodes.flatMap((n) => {
     const def = catalog[n.device]
     if (!def) return []
@@ -40,6 +45,8 @@ const boxes = computed((old?: WireData['boxes']) => {
   })
   return old && JSON.stringify(old) === JSON.stringify(v) ? old : v
 })
+
+provide('sim-routes', useWireRouter(project, boxes, findNode))
 
 const edges = computed<Edge<WireData>[]>(() => {
   const pairCount = new Map<string, number>()
@@ -60,7 +67,7 @@ const edges = computed<Edge<WireData>[]>(() => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: 2000,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), boxes: boxes.value },
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id) },
     }
   })
 })
@@ -94,6 +101,53 @@ function onConnect(c: Connection) {
   if (isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
 }
 
+// Drawing a wire by clicks: click a pin, click the canvas for each corner (half-cell grid), click a pin to finish.
+// Esc cancels, Backspace drops the last corner. Dragging from pin to pin still makes an automatically routed wire.
+const drawing = ref<{ from: PortRef; corners: Pt[]; cursor: Pt } | null>(null)
+let down: { x: number; y: number } | undefined
+const snapHalf = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
+function handleAt(target: EventTarget | null): PortRef | undefined {
+  const h = (target as Element | null)?.closest?.('.vue-flow__handle')
+  const nodeId = h?.closest('.vue-flow__node')?.getAttribute('data-id')
+  const port = h?.getAttribute('data-handleid')
+  return nodeId && port ? [nodeId, port] : undefined
+}
+function onPointerDownCapture(e: PointerEvent) {
+  down = { x: e.clientX, y: e.clientY }
+  // While drawing, a pin press must not start Vue Flow's own drag connection.
+  if (drawing.value && handleAt(e.target)) e.stopPropagation()
+}
+function onClickCapture(e: MouseEvent) {
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
+  const h = handleAt(e.target)
+  const d = drawing.value
+  if (!d) {
+    if (h) drawing.value = { from: h, corners: [], cursor: screenToFlowCoordinate({ x: e.clientX, y: e.clientY }) }
+    return
+  }
+  e.stopPropagation()
+  e.preventDefault()
+  if (h) {
+    const c = { source: d.from[0], sourceHandle: d.from[1], target: h[0], targetHandle: h[1] } as Connection
+    if (!isValidConnection(c)) return
+    connect(d.from, h, d.corners.map(p => [p.x / CELL, p.y / CELL]))
+    drawing.value = null
+    return
+  }
+  const p = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
+  d.corners.push({ x: snapHalf(p.x), y: snapHalf(p.y) })
+}
+function onPointerMove(e: PointerEvent) {
+  if (drawing.value) drawing.value.cursor = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
+}
+const drawPath = computed(() => {
+  const d = drawing.value
+  const n = d && findNode(d.from[0])
+  if (!d || !n) return ''
+  const s = wireEnd(n, d.from[1])
+  return toPath(route(s.p, s.dir, d.cursor, { x: 0, y: 0 }, d.corners, 0, 8))
+})
+
 // Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
 // point is the pointerdown position, so the node follows from the first pixel (default 1 grabs at the first move).
 function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
@@ -121,6 +175,12 @@ function onDrop(e: DragEvent) {
 function onKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  if (drawing.value && (e.key === 'Escape' || e.key === 'Backspace')) {
+    e.preventDefault()
+    if (e.key === 'Escape' || !drawing.value.corners.length) drawing.value = null
+    else drawing.value.corners.pop()
+    return
+  }
   const mod = e.ctrlKey || e.metaKey
   if (mod && e.key.toLowerCase() === 'z') {
     e.preventDefault()
@@ -150,7 +210,15 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
 </script>
 
 <template>
-  <div ref="root" class="size-full" @dragover.prevent @drop.prevent="onDrop">
+  <div
+    ref="root"
+    class="relative size-full"
+    @dragover.prevent
+    @drop.prevent="onDrop"
+    @pointerdown.capture="onPointerDownCapture"
+    @click.capture="onClickCapture"
+    @pointermove="onPointerMove"
+  >
     <svg class="absolute size-0" aria-hidden="true">
       <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>
     </svg>
@@ -163,6 +231,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       :connection-mode="ConnectionMode.Loose"
       :is-valid-connection="isValidConnection"
       :connection-radius="12"
+      :connect-on-click="false"
       snap-to-grid
       :node-drag-threshold="0"
       :snap-grid="[CELL, CELL]"
@@ -181,6 +250,12 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       @edge-click="({ edge }) => select({ wireId: edge.id })"
       @pane-click="select({})"
     >
+      <template #zoom-pane>
+        <svg v-if="drawing" class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
+          <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2" stroke-dasharray="5 3" />
+          <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
+        </svg>
+      </template>
       <Background variant="dots" :gap="CELL" :size="1" color="var(--elf-accent)" />
       <MiniMap
         pannable
@@ -193,5 +268,8 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
         :node-border-radius="0"
       />
     </VueFlow>
+    <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
+      Köşe için boş alana, bitirmek için bir uca tıkla · Esc iptal · ⌫ son köşeyi sil
+    </div>
   </div>
 </template>

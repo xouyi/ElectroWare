@@ -123,8 +123,12 @@ function defaults(a: PortDef, b: PortDef): { awg: number; color: string } {
   return { awg: 22, color: 'white' }
 }
 
-/** Adds a wire, plus its partner wire when `paired`. Returns the same project for self loops, duplicates and full terminals. */
-export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean): Project {
+/**
+ * Adds a wire, plus its partner wire when `paired`. Returns the same project for self loops, duplicates and full terminals.
+ * `waypoints` (cells) are the drawn corners; the partner gets them half a cell over, toward its own pin, so a drawn
+ * pair runs as two parallel lanes.
+ */
+export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean, waypoints: [number, number][] = []): Project {
   const defOf = (id: string) => {
     const n = p.nodes.find(n => n.id === id)
     return n ? catalog[n.device] : undefined
@@ -132,19 +136,24 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean)
   const portOf = (r: PortRef) => defOf(r[0])?.ports.find(x => x.id === r[1])
   const wires = [...p.wires]
   let next = 1
-  const add = (a: PortRef, b: PortRef) => {
+  const add = (a: PortRef, b: PortRef, corners: [number, number][]) => {
     const pa = portOf(a), pb = portOf(b)
     const q = { ...p, wires }
     if (!pa || !pb || same(a, b) || linked(q, a, b) || portFull(q, a) || portFull(q, b)) return
     while (wires.some(w => w.id === `w${next}`)) next++
-    wires.push({ id: `w${next}`, from: a, to: b, waypoints: [], ...defaults(pa, pb) })
+    wires.push({ id: `w${next}`, from: a, to: b, waypoints: corners, ...defaults(pa, pb) })
   }
-  add(from, to)
+  add(from, to, waypoints)
   // The battery-to-PDH negative path is never auto-paired: the positive lead must run through the main breaker.
   if (paired && ![from, to].some(r => defOf(r[0])?.role === 'battery')) {
     const df = defOf(from[0]), dt = defOf(to[0])
     const pf = df && partnerPort(df, from[1]), pt = dt && partnerPort(dt, to[1])
-    if (pf && pt) add([from[0], pf], [to[0], pt])
+    if (pf && pt) {
+      const n = p.nodes.find(x => x.id === from[0])!
+      const a = portPosition(n, df!, from[1]), b = portPosition(n, df!, pf)
+      const side = (d: number) => (d < 0 ? -0.5 : 0.5)
+      add([from[0], pf], [to[0], pt], waypoints.map(([x, y]) => [x + side(b.x - a.x), y + side(b.y - a.y)]))
+    }
   }
   return wires.length === p.wires.length ? p : { ...p, wires }
 }

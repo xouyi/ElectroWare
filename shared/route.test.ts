@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { autoRoute, portDir, route, splitLeads, toPath } from './route'
+import { autoRoute, portDir, route, splitLeads, toPath, toRoundedPath } from './route'
 import type { Box, Pt, RouteEnd } from './route'
 import { catalog } from './catalog'
 import { referenceRobot, swerveRobot } from './engine/fixtures'
@@ -117,11 +117,34 @@ describe('autoRoute', () => {
     const ring = [box(-32, -32, 96, 32), box(-32, 32, 96, 32), box(-32, 0, 32, 32), box(32, 0, 32, 32)]
     expect(autoRoute(end({ x: 16, y: 16 }, A), end({ x: 300, y: 16 }, box(300, 0, 32, 32)), ring)).toBeNull()
   })
-  test('parallel wires between the same parts take different lanes', () => {
-    const A = box(0, 0, 32, 32), B = box(0, 160, 32, 32), wall = box(-64, 64, 160, 32)
-    const a = autoRoute(end({ x: 16, y: 32 }, A), end({ x: 16, y: 160 }, B), [wall], -0.5)!
-    const b = autoRoute(end({ x: 16, y: 32 }, A), end({ x: 16, y: 160 }, B), [wall], 0.5)!
-    expect(a).not.toEqual(b)
+  test('a wire beside one already drawn takes the next lane, half a cell away, instead of running on top of it', () => {
+    const A = box(0, 0, 32, 64), B = box(160, 0, 32, 64), wall = box(64, -32, 64, 128)
+    const first = autoRoute(end({ x: 32, y: 24 }, A), end({ x: 160, y: 24 }, B), [wall])!
+    const second = autoRoute(end({ x: 32, y: 40 }, A), end({ x: 160, y: 40 }, B), [wall], [first])!
+    const overlap = segs(first).some(([a, b]) => segs(second).some(([c, d]) => {
+      const h = a.y === b.y && c.y === d.y && a.y === c.y, v = a.x === b.x && c.x === d.x && a.x === c.x
+      if (!h && !v) return false
+      const k = h ? 'x' : 'y'
+      return Math.min(Math.max(a[k], b[k]), Math.max(c[k], d[k])) - Math.max(Math.min(a[k], b[k]), Math.min(c[k], d[k])) > 0
+    }))
+    expect(overlap).toBe(false)
+    const lane = (pts: Pt[]) => pts.filter(p => p.y < -32).map(p => p.y)[0] ?? pts.filter(p => p.y > 96).map(p => p.y)[0]
+    expect(Math.abs(lane(first)! - lane(second)!)).toBeGreaterThanOrEqual(8)
+  })
+})
+
+describe('route with corners', () => {
+  test('a corner straight ahead of the port, nearer than the stub, leaves no spur', () => {
+    const pts = route({ x: 0, y: 0 }, R, { x: 100, y: 100 }, L, [{ x: 8, y: 0 }, { x: 8, y: 100 }])
+    expect(pts.every(p => p.x <= 100)).toBe(true)
+    expect(pts.some(p => p.x === 16 && p.y === 0)).toBe(false)
+  })
+})
+
+describe('toRoundedPath', () => {
+  test('rounds corners by at most r and keeps the ends', () => {
+    expect(toRoundedPath([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }])).toBe('M0,0 L17,0 Q20,0 20,3 L20,20')
+    expect(toRoundedPath([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 20 }])).toBe('M0,0 L1,0 Q2,0 2,1 L2,20')
   })
 })
 

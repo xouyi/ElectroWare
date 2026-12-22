@@ -104,6 +104,7 @@ const onSlot = (slotId: string, v: unknown) => {
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>
+      <ElfButton v-if="wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">Rotayı sıfırla</ElfButton>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Sil</ElfButton>
     </template>
 

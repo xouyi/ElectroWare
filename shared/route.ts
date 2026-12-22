@@ -17,8 +17,14 @@ const snap8 = (v: number) => Math.round(v / 8) * 8
  * leg by 8px steps so parallel wires between the same parts stay apart.
  */
 export function route(s: Pt, ds: Pt, t: Pt, dt: Pt, waypoints: Pt[] = [], lane = 0, stub = 16): Pt[] {
-  const a = { x: s.x + ds.x * stub, y: s.y + ds.y * stub }
-  const b = { x: t.x + dt.x * stub, y: t.y + dt.y * stub }
+  // A corner straight ahead of a port, nearer than the stub, shortens it: no spur past the corner.
+  const reach = (p: Pt, d: Pt, q?: Pt) => {
+    const ahead = q && (d.x ? q.y === p.y && (q.x - p.x) * d.x : q.x === p.x && (q.y - p.y) * d.y)
+    return typeof ahead === 'number' && ahead >= 0 ? Math.min(stub, ahead) : stub
+  }
+  const sa = reach(s, ds, waypoints[0]), sb = reach(t, dt, waypoints.at(-1))
+  const a = { x: s.x + ds.x * sa, y: s.y + ds.y * sa }
+  const b = { x: t.x + dt.x * sb, y: t.y + dt.y * sb }
   const mid: Pt[] = []
   if (waypoints.length) {
     let p = a
@@ -74,17 +80,37 @@ export function route(s: Pt, ds: Pt, t: Pt, dt: Pt, waypoints: Pt[] = [], lane =
 
 export const toPath = (pts: Pt[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ')
 
+/** SVG path with each corner rounded by up to `r` px (a cable bends, it does not kink); collinear points stay sharp. */
+export function toRoundedPath(pts: Pt[], r = 3): string {
+  const q = pts.filter((p, i) => !i || p.x !== pts[i - 1]!.x || p.y !== pts[i - 1]!.y)
+  if (q.length < 3) return toPath(q)
+  let d = `M${q[0]!.x},${q[0]!.y}`
+  for (let i = 1; i < q.length - 1; i++) {
+    const a = q[i - 1]!, p = q[i]!, b = q[i + 1]!
+    const la = Math.hypot(p.x - a.x, p.y - a.y), lb = Math.hypot(b.x - p.x, b.y - p.y)
+    const k = Math.min(r, la / 2, lb / 2)
+    const p1 = { x: p.x + (a.x - p.x) / la * k, y: p.y + (a.y - p.y) / la * k }
+    const p2 = { x: p.x + (b.x - p.x) / lb * k, y: p.y + (b.y - p.y) / lb * k }
+    d += ` L${+p1.x.toFixed(2)},${+p1.y.toFixed(2)} Q${p.x},${p.y} ${+p2.x.toFixed(2)},${+p2.y.toFixed(2)}`
+  }
+  return `${d} L${q.at(-1)!.x},${q.at(-1)!.y}`
+}
+
 /** Axis-aligned rectangle in canvas pixels (a part's body). */
 export interface Box { x: number; y: number; w: number; h: number }
 /** One end of a wire: the pin, its part's body and the part's other pins (all in canvas pixels). */
 export interface RouteEnd { p: Pt; box: Box; pins: Pt[] }
 
-const LANE = 16 // free-space lanes run on half-cells: exactly half a cell clear of grid-aligned bodies
+const LANE = 8 // free-space lanes every half cell; bodies sit on whole cells, so a lane beside a body is 8px clear of it
+const CLEAR = 8
 const BEND = 40 // a bend costs as much as this many pixels of wire
 const LEAD = 2 // a pixel of lead inside the part's own body costs this much
 const PIN_R = 5 // a lead closer than this to another pin of its part, ahead of its own pin, passes over it
 const MARGIN = 48
 const FAR = 2000 // extra cost of leaving by an edge other than the nearest one
+const OVERLAP = 20 // a pixel run on top of another wire costs this many free pixels
+const CROSS = 30 // crossing or touching another wire
+const GREED = 1.5 // weighted A*: a slightly longer route found many times faster
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const strictlyIn = (p: Pt, b: Box) => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h
@@ -112,29 +138,25 @@ const OPP = [1, 0, 3, 2]
 
 /**
  * Default route around every part body: a lead from the pin to the edge of its own body (another edge when the
- * nearest one would pass over a pin of the same part), then orthogonal legs on half-cell lanes that stay clear of
- * every body (both end parts included, 8px less the lane nudge), then the lead into the target. A* over the lane grid, bends penalised.
- * `lane` nudges the lanes so parallel wires between the same parts do not coincide. Null when no free path exists.
+ * nearest one would pass over a pin of the same part), then orthogonal legs on half-cell lanes that stay half a cell
+ * clear of every body (both end parts included), then the lead into the target. A* over the lane grid; bends cost,
+ * and so does running on top of or across a wire in `taken` (routes already drawn), so parallel wires take
+ * neighbouring lanes. Null when no free path exists.
  */
-export function autoRoute(s: RouteEnd, t: RouteEnd, obstacles: Box[], lane = 0): Pt[] | null {
-  // Lanes spaced 5px apart (wider than the thickest usual wire), never closer than 2px to a body.
-  const o = clamp(lane * 5, -6, 6)
-  const clear = 8 - Math.abs(o)
+export function autoRoute(s: RouteEnd, t: RouteEnd, obstacles: Box[], taken: Pt[][] = []): Pt[] | null {
   const bodies = [s.box, t.box, ...obstacles]
-  const near = [s.box, t.box]
   const all = (bs: Box[]) => ({
     x0: Math.min(...bs.map(b => b.x)) - MARGIN, y0: Math.min(...bs.map(b => b.y)) - MARGIN,
     x1: Math.max(...bs.map(b => b.x + b.w)) + MARGIN, y1: Math.max(...bs.map(b => b.y + b.h)) + MARGIN,
   })
-  return search(s, t, bodies, all(near), o, clear) ?? search(s, t, bodies, all(bodies), o, clear)
+  return search(s, t, bodies, all([s.box, t.box]), taken) ?? search(s, t, bodies, all(bodies), taken)
 }
 
-function search(s: RouteEnd, t: RouteEnd, bodies: Box[], r: { x0: number; y0: number; x1: number; y1: number }, o: number, clear: number): Pt[] | null {
-  // The stub out of each body grows with the lane too, so parallel wires leaving one edge stay apart.
-  const xo = exits(s, 8 + o), xt = exits(t, 8 + o)
+function search(s: RouteEnd, t: RouteEnd, bodies: Box[], r: { x0: number; y0: number; x1: number; y1: number }, taken: Pt[][]): Pt[] | null {
+  const xo = exits(s, CLEAR), xt = exits(t, CLEAR)
   const lines = (lo: number, hi: number, extra: number[]) => {
     const v: number[] = []
-    for (let k = Math.ceil((lo - LANE / 2 - o) / LANE); k * LANE + LANE / 2 + o <= hi; k++) v.push(k * LANE + LANE / 2 + o)
+    for (let k = Math.ceil(lo / LANE); k * LANE <= hi; k++) v.push(k * LANE)
     for (const e of extra) if (e >= lo && e <= hi) v.push(e)
     return [...new Set(v)].sort((a, b) => a - b)
   }
@@ -142,14 +164,32 @@ function search(s: RouteEnd, t: RouteEnd, bodies: Box[], r: { x0: number; y0: nu
   const xs = lines(r.x0, r.x1, [s.p.x, t.p.x, ...ends.map(x => x.c.x)])
   const ys = lines(r.y0, r.y1, [s.p.y, t.p.y, ...ends.map(x => x.c.y)])
   const nx = xs.length, ny = ys.length, n = nx * ny
-  // Neighbouring nodes are at most one lane (16px) apart and an inflated body is wider than that, so a leg between two
-  // free nodes cannot pass through a body: testing nodes is enough.
+  // Neighbouring nodes are at most one lane apart and an inflated body is wider than that, so a leg between two free
+  // nodes cannot pass through a body: testing nodes is enough.
   const blocked = new Uint8Array(n)
   for (const b of bodies) {
-    const ix = xs.flatMap((x, i) => (x > b.x - clear && x < b.x + b.w + clear ? [i] : []))
+    const ix = xs.flatMap((x, i) => (x > b.x - CLEAR && x < b.x + b.w + CLEAR ? [i] : []))
     for (let j = 0; j < ny; j++) {
-      if (ys[j]! <= b.y - clear || ys[j]! >= b.y + b.h + clear) continue
+      if (ys[j]! <= b.y - CLEAR || ys[j]! >= b.y + b.h + CLEAR) continue
       for (const i of ix) blocked[j * nx + i] = 1
+    }
+  }
+  // Other wires on the grid: per node "lies on a horizontal / vertical run", per edge "this step runs along one".
+  const hOn = new Uint8Array(n), vOn = new Uint8Array(n), hRun = new Uint8Array(n), vRun = new Uint8Array(n)
+  const xi = new Map(xs.map((x, i) => [x, i])), yi = new Map(ys.map((y, j) => [y, j]))
+  for (const line of taken) {
+    for (let k = 1; k < line.length; k++) {
+      const a = line[k - 1]!, b = line[k]!
+      const horiz = a.y === b.y
+      const fixed = horiz ? yi.get(a.y) : xi.get(a.x)
+      if (fixed === undefined || (horiz && a.x === b.x)) continue
+      const along = horiz ? xs : ys, lo = Math.min(horiz ? a.x : a.y, horiz ? b.x : b.y), hi = Math.max(horiz ? a.x : a.y, horiz ? b.x : b.y)
+      for (let m = 0; m < along.length && along[m]! <= hi; m++) {
+        if (along[m]! < lo) continue
+        const id = horiz ? fixed * nx + m : m * nx + fixed
+        ;(horiz ? hOn : vOn)[id] = 1
+        if (m + 1 < along.length && along[m + 1]! <= hi) (horiz ? hRun : vRun)[id] = 1
+      }
     }
   }
   const node = (p: Pt) => {
@@ -207,7 +247,7 @@ function search(s: RouteEnd, t: RouteEnd, bodies: Box[], r: { x0: number; y0: nu
   }
   for (const x of xo) {
     const id = node(x.c)
-    if (id >= 0 && x.cost < g[id * 4 + x.d]!) push(id * 4 + x.d, x.cost, x.cost + h(id))
+    if (id >= 0 && x.cost < g[id * 4 + x.d]!) push(id * 4 + x.d, x.cost, x.cost + GREED * h(id))
   }
   while (hf.length) {
     const st = pop()
@@ -226,9 +266,12 @@ function search(s: RouteEnd, t: RouteEnd, bodies: Box[], r: { x0: number; y0: nu
       if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue
       const nid = nj * nx + ni
       if (blocked[nid]) continue
-      const c = cost + Math.abs(xs[ni]! - xs[i]!) + Math.abs(ys[nj]! - ys[j]!) + (nd === dir ? 0 : BEND)
+      const len = Math.abs(xs[ni]! - xs[i]!) + Math.abs(ys[nj]! - ys[j]!)
+      const horiz = nd < 2, edge = horiz ? j * nx + Math.min(i, ni) : Math.min(j, nj) * nx + i
+      const on = (horiz ? hRun : vRun)[edge]
+      const c = cost + len * (on ? OVERLAP : 1) + (nd === dir ? 0 : BEND) + (!on && (horiz ? vOn : hOn)[nid] ? CROSS : 0)
       const ns = nid * 4 + nd
-      if (c < g[ns]!) { from[ns] = st; push(ns, c, c + h(nid)) }
+      if (c < g[ns]!) { from[ns] = st; push(ns, c, c + GREED * h(nid)) }
     }
   }
   return null

@@ -1,0 +1,102 @@
+import type { GraphNode } from '@vue-flow/core'
+import type { Ref } from 'vue'
+import { portPosition } from '../../shared/project'
+import type { Project } from '../../shared/project'
+import { autoRoute, portDir, route } from '../../shared/route'
+import type { Box, Pt, RouteEnd } from '../../shared/route'
+import type { DeviceData } from '../components/DeviceNode.vue'
+
+export const CELL = 16
+export type WireEnd = RouteEnd & { dir: Pt }
+export type BoxOf = Box & { id: string }
+
+/**
+ * Live port centre, outward direction, body box and the part's other pins of a node Vue Flow is showing: follows the
+ * node while it is dragged, before the store hears about the move.
+ */
+export function wireEnd(n: GraphNode, portId: string): WireEnd {
+  const { node, def } = n.data as DeviceData
+  const turned = node.rotation === 90 || node.rotation === 270
+  const [w, h] = turned ? [def.height, def.width] : [def.width, def.height]
+  const { x, y } = n.computedPosition
+  const at = (id: string) => {
+    const r = portPosition({ ...node, x: 0, y: 0 }, def, id)
+    return { x: x + r.x * CELL, y: y + r.y * CELL }
+  }
+  const rel = portPosition({ ...node, x: 0, y: 0 }, def, portId)
+  return { p: at(portId), dir: portDir(rel, w, h), box: { x, y, w: w * CELL, h: h * CELL }, pins: def.ports.filter(q => q.id !== portId).map(q => at(q.id)) }
+}
+
+const BUDGET = 12 // ms of routing per task, so a drag or a drop never freezes the page
+
+/**
+ * Routes every wire without corners around the parts, in project order: each one pays to run on top of or across the
+ * routes before it (wires with corners count first), so parallel wires take neighbouring lanes. Work is split into
+ * tasks of about BUDGET ms; while it runs, a wire keeps its previous route. While parts are dragged only the wires
+ * touching a moved part are re-routed (against everyone else's current route); a full pass follows the drop.
+ */
+export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNode: (id: string) => GraphNode | undefined) {
+  const routes = shallowRef(new Map<string, Pt[]>())
+  let gen = 0
+
+  /** Ends of every wire at the nodes' live positions, keyed by wire id; undefined while a node is not rendered yet. */
+  const ends = computed(() => new Map(project.value.wires.map((w) => {
+    const a = findNode(w.from[0]), b = findNode(w.to[0])
+    return [w.id, a && b ? [wireEnd(a, w.from[1]), wireEnd(b, w.to[1])] as const : undefined]
+  })))
+
+  const fixed = (w: Project['wires'][number], e: readonly [WireEnd, WireEnd]) =>
+    route(e[0].p, e[0].dir, e[1].p, e[1].dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
+
+  function run(only?: Set<string>) {
+    const my = ++gen
+    const wires = project.value.wires
+    const e = ends.value
+    const next = new Map(routes.value)
+    const taken: Pt[][] = []
+    for (const w of wires) {
+      const we = e.get(w.id)
+      if (we && w.waypoints.length) { const r = fixed(w, we); next.set(w.id, r); taken.push(r) }
+    }
+    // A partial pass routes the moved wires against everyone else's current route; a full pass rebuilds in order.
+    const todo = wires.filter(w => !w.waypoints.length && e.get(w.id) && (!only || only.has(w.id)))
+    if (only) for (const w of wires) if (!w.waypoints.length && !only.has(w.id) && next.get(w.id)) taken.push(next.get(w.id)!)
+    let i = 0
+    const step = () => {
+      if (my !== gen) return
+      const t0 = performance.now()
+      while (i < todo.length && performance.now() - t0 < BUDGET) {
+        const w = todo[i++]!
+        const [s, t] = e.get(w.id)!
+        const others = boxes.value.filter(b => b.id !== w.from[0] && b.id !== w.to[0])
+        const r = autoRoute(s, t, others, taken) ?? route(s.p, s.dir, t.p, t.dir)
+        next.set(w.id, r)
+        taken.push(r)
+      }
+      for (const id of [...next.keys()]) if (!e.has(id)) next.delete(id)
+      routes.value = new Map(next)
+      if (i < todo.length) setTimeout(step)
+    }
+    step()
+  }
+
+  // Store-level change (a drop, a new wire, an undo): full pass. Live drag step: only the wires of the moved parts.
+  watch([() => project.value.wires, boxes], () => nextTick(() => run()), { immediate: true })
+  let last = new Map<string, string>()
+  watch(ends, (e) => {
+    const moved = new Set<string>()
+    const now = new Map<string, string>()
+    for (const [id, we] of e) {
+      const key = we ? `${we[0].p.x},${we[0].p.y},${we[1].p.x},${we[1].p.y}` : ''
+      now.set(id, key)
+      if (last.get(id) !== key) moved.add(id)
+    }
+    // A wire that just got its ends (nodes rendered, a part added) needs the full pass.
+    const appeared = [...moved].some(id => !last.get(id))
+    last = now
+    if (appeared) run()
+    else if (moved.size) run(moved)
+  })
+
+  return routes
+}
