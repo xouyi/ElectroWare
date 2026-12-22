@@ -58,7 +58,7 @@ function finish(n: Note, e: Event, keep: boolean) {
 </script>
 
 <template>
-  <!-- Above zones, below parts and wires. -->
+  <!-- Box (fill and border) above zones, below parts and wires. -->
   <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: -1" :style="{ '--k': k }">
     <div
       v-for="n in shown"
@@ -79,27 +79,6 @@ function finish(n: Note, e: Event, keep: boolean) {
       @dblclick.stop="editing = { kind: 'note', id: n.id }"
     >
       <div v-if="selection.noteId === n.id" data-export-skip class="pointer-events-none absolute -inset-[3px] border-2" style="border-color: var(--zone)" />
-      <textarea
-        v-if="open(n.id)"
-        ref="editor"
-        :value="n.text"
-        maxlength="500"
-        aria-label="Not metni"
-        class="absolute inset-0 size-full resize-none cursor-text bg-background p-1.5 text-xs leading-snug text-foreground outline-none"
-        @keydown.esc="finish(n, $event, true)"
-        @blur="finish(n, $event, true)"
-        @pointerdown.stop
-        @keydown.stop
-      />
-      <!-- Counter-scaled to a readable size; what does not fit is clipped with a fade (full text on hover and in the inspector). -->
-      <div
-        v-else
-        class="sim-note-text absolute top-0 left-0 overflow-hidden px-1.5 pt-1.5 pb-2 text-xs leading-snug break-words whitespace-pre-wrap text-foreground"
-        :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
-      >
-        <span v-if="n.text">{{ n.text }}</span>
-        <span v-else data-export-skip class="text-muted-foreground">Not yazmak için çift tıkla</span>
-      </div>
       <div
         v-if="selection.noteId === n.id && !open(n.id)"
         data-export-skip
@@ -108,6 +87,37 @@ function finish(n: Note, e: Event, keep: boolean) {
         title="Boyutlandır"
         @pointerdown.stop="startResize(n, $event)"
       />
+    </div>
+  </div>
+  <!-- Text above wires: each line sits on an opaque token background, so a wire crossing a note never runs through letters. -->
+  <div class="sim-k pointer-events-none absolute top-0 left-0" style="z-index: 2400" :style="{ '--k': k }">
+    <div
+      v-for="n in shown"
+      :key="n.id"
+      class="sim-note-head absolute"
+      :style="{ left: `${n.x * CELL}px`, top: `${n.y * CELL}px`, width: `${n.w * CELL}px`, height: `${n.h * CELL}px`, '--zone': `var(--color-zone-${n.color ?? 'amber'})` }"
+    >
+    <textarea
+      v-if="open(n.id)"
+      ref="editor"
+      :value="n.text"
+      maxlength="500"
+      aria-label="Not metni"
+      class="pointer-events-auto absolute inset-0 size-full resize-none cursor-text bg-background p-1.5 text-xs leading-snug text-foreground outline-none"
+      @keydown.esc="finish(n, $event, true)"
+      @blur="finish(n, $event, true)"
+      @pointerdown.stop
+      @keydown.stop
+    />
+    <!-- Counter-scaled to a readable size; what does not fit is clipped with a fade (full text on hover and in the inspector). -->
+    <div
+      v-else
+      class="sim-note-text absolute top-0 left-0 overflow-hidden px-1.5 pt-1.5 pb-2 text-xs leading-snug break-words whitespace-pre-wrap text-foreground"
+      :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
+    >
+      <span v-if="n.text" class="sim-note-line">{{ n.text }}</span>
+      <span v-else data-export-skip class="sim-note-line text-muted-foreground">Not yazmak için çift tıkla</span>
+    </div>
     </div>
   </div>
 </template>
