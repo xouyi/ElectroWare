@@ -97,8 +97,8 @@ const FACTS: Row[] = [
   { dev: /^radio$/, port: /^(pos|neg)$/, terminal: 'Radyo 12V güç terminali', note: NO_LENGTH },
   { dev: /^radio$/, terminal: 'Ethernet kablosu', note: READY },
   { dev: /^rsl$/, terminal: 'RSL vidalı terminal', note: NO_LENGTH },
-  { dev: /^kraken_/, port: /^(pos|neg)$/, terminal: 'Halka terminal, #6-32 vida (0,9 N·m)', note: 'kablo uçları hazır halka terminalli gelir; uzatırsan WAGO\'da 11 mm soy', src: 'wcp-kraken' },
-  { dev: /^kraken_/, terminal: 'Halka terminal, #4-40 vida (0,6 N·m)', note: 'CAN kabloları hazır halka terminalli (22 AWG bükümlü)', src: 'wcp-kraken' },
+  { dev: /^kraken_/, port: /^(pos|neg)$/, terminal: 'Halka terminal, #6-32 vida (0,9 N·m)', note: 'güç kabloları hazır halka terminalli gelir; uzatırsan WAGO\'da 11 mm soy', src: 'wcp-kraken' },
+  { dev: /^kraken_/, terminal: 'Halka terminal, #4-40 vida (0,6 N·m)', note: '22 AWG bükümlü CAN kabloları hazır halka terminalli gelir', src: 'wcp-kraken' },
   { dev: /^spark_max$/, port: /^(pos|neg)$/, terminal: 'SPARK MAX vidalı güç girişi', stripMm: 12, note: '1/2 in', src: 'wpilib-wiring' },
   { dev: /^spark_max$/, port: /^can_/, terminal: 'SPARK MAX CAN konnektörü', note: 'hazır kablo (tutma klipsli)', src: 'wpilib-wiring' },
   { dev: /^spark_max$/, terminal: 'SPARK MAX motor çıkışı (12 AWG)', note: NO_LENGTH, src: 'rev-spark-max' },
@@ -282,8 +282,14 @@ export function usedSources(steps: GuideStep[]): GuideSource[] {
   return GUIDE_SOURCES.filter(s => ids.has(s.id))
 }
 
-export const stripText = (e: GuideEnd) =>
-  e.stripMm !== undefined ? `${String(e.stripMm).replace('.', ',')} mm soy` : (e.note ?? '').includes(READY) ? 'soyma yok' : NO_LENGTH
+export const stripText = (e: GuideEnd) => e.stripMm !== undefined ? `${String(e.stripMm).replace('.', ',')} mm soy`
+  : /hazır/.test(e.note ?? '') ? 'soyma yok' : e.note?.includes(UNVERIFIED) ? UNVERIFIED : NO_LENGTH
+
+/** "terminal — strip length (extra note)" for one wire end. */
+export function endLine(e: GuideEnd): string {
+  const extra = (e.note ?? '').replaceAll(NO_LENGTH, '').replaceAll(UNVERIFIED, '').replaceAll(READY, '').replace(/^[;\s]+|[;\s]+$/g, '')
+  return `${e.terminal} — ${stripText(e)}${extra ? ` (${extra})` : ''}`
+}
 
 const fmt = (n: number) => String(n).replace('.', ',')
 
@@ -298,7 +304,7 @@ export function guideMarkdown(name: string, steps: GuideStep[], done: ReadonlySe
       const w = it.wire
       if (w) {
         out.push(`  - ${w.colorName}, ${w.awg} AWG (${fmt(w.mm2)} mm²)${w.lengthCm ? `, yaklaşık ${w.lengthCm} cm` : ''}`)
-        for (const e of [w.from, w.to]) out.push(`  - ${e.label}: ${e.terminal}; ${stripText(e)}${e.note ? ` (${e.note})` : ''}`)
+        for (const e of [w.from, w.to]) out.push(`  - ${e.label}: ${endLine(e)}`)
       }
     }
     out.push('')

@@ -69,3 +69,9 @@ describe('buildGuide', () => {
     expect(usedSources(g).every(s => s.url.startsWith('https://'))).toBe(true)
   })
 })
+
+test('an end line states a strip length once', async () => {
+  const { endLine } = await import('./guide')
+  expect(endLine({ label: 'x', terminal: 'T', note: 'üretici uzunluk vermiyor' })).toBe('T — üretici uzunluk vermiyor')
+  expect(endLine({ label: 'x', terminal: 'T', stripMm: 12, note: '24-8 AWG' })).toBe('T — 12 mm soy (24-8 AWG)')
+})

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { downloadUrl, slug } from '../utils/exportDiagram'
-import { guideMarkdown, stripText, usedSources } from '../../shared/guide'
-import type { GuideEnd } from '../../shared/guide'
+import { endLine, guideMarkdown, usedSources } from '../../shared/guide'
 
 const emit = defineEmits<{ print: [] }>()
 const { project, findings } = useProject()
@@ -22,7 +21,6 @@ onBeforeUnmount(() => { if (findings.value?.[0]?.rule === 'rehber') findings.val
 
 const go = (d: number) => { index.value = Math.max(0, Math.min(steps.value.length - 1, at.value + d)) }
 const mm2 = (n: number) => String(n).replace('.', ',')
-const endLine = (e: GuideEnd) => `${e.terminal} — ${stripText(e)}${e.note ? ` (${e.note})` : ''}`
 
 function download() {
   const url = URL.createObjectURL(new Blob([guideMarkdown(project.value.name, steps.value, done.value)], { type: 'text/markdown' }))

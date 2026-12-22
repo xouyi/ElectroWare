@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { buildBom } from '../../shared/bom'
 import { catalog } from '../../shared/catalog'
-import { stripText } from '../../shared/guide'
+import { endLine } from '../../shared/guide'
 import { nodesInZone } from '../../shared/project'
 
 defineProps<{ image: string }>()
@@ -94,7 +94,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
             {{ done.has(it.id) ? '☑' : '☐' }} {{ it.text }}
             <span v-if="it.wire" class="block pl-5 text-xs">
               {{ it.wire.colorName }}, {{ it.wire.awg }} AWG<template v-if="it.wire.lengthCm">, yaklaşık {{ it.wire.lengthCm }} cm</template>
-              — {{ it.wire.from.terminal }}: {{ stripText(it.wire.from) }}; {{ it.wire.to.terminal }}: {{ stripText(it.wire.to) }}
+              — {{ endLine(it.wire.from) }}; {{ endLine(it.wire.to) }}
             </span>
           </li>
         </ul>
