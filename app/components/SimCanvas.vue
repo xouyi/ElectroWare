@@ -257,6 +257,7 @@ function onPointerMove(e: PointerEvent) {
   if (!d) {
     const q = e.buttons ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
     if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
+    hoverClient.value = { x: e.clientX, y: e.clientY }
     return
   }
   d.cursor = flowAt(e)
@@ -294,12 +295,19 @@ const draw = computed(() => {
   return { pts: route(s.p, s.dir, c, { x: 0, y: 0 }, [...d.corners, ...(el ? [el] : []), c], 0), last, pending: c }
 })
 const drawPath = computed(() => (draw.value ? toPath(draw.value.pts) : ''))
+// Before a wire starts, the tag names the pin a click would start from (pins are too small to read when zoomed out).
+const hoverClient = ref<Pt>({ x: 0, y: 0 })
 const drawTag = computed(() => {
   const d = drawing.value
-  const q = d?.target ?? d?.near
-  const name = d && q && portName(project.value, q)
   const r = root.value?.getBoundingClientRect()
-  return d && q && name && r ? { text: d.target ? name : `${name} · ${refusal(d.from, q)}`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
+  if (!d) {
+    const h = hoverPin.value
+    const name = h && portName(project.value, h)
+    return name && r ? { text: `${name} · tıkla: kablo başlat`, ok: true, x: hoverClient.value.x - r.left + 14, y: hoverClient.value.y - r.top + 14 } : null
+  }
+  const q = d.target ?? d.near
+  const name = q && portName(project.value, q)
+  return q && name && r ? { text: d.target ? name : `${name} · ${refusal(d.from, q)}`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
 })
 
 // The tag next to the wire that was clicked, in flow coordinates so it follows pan and zoom.

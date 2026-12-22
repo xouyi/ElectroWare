@@ -205,6 +205,15 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :style="{ bottom: 'calc(100% + 14px)', transform: `translateX(-50%) scale(${1 / viewport.zoom})`, transformOrigin: 'bottom center' }"
     >{{ data.callout }}</div>
 
+    <!-- The pin a click would take, ringed at a size that stays visible at any zoom (at least 18 screen px). -->
+    <template v-for="pin in pins" :key="`r${pin.port.id}`">
+      <span
+        v-if="pinState(pin.port) === 'is-target'"
+        data-export-skip
+        class="pointer-events-none absolute z-20 border-2 border-primary"
+        :style="{ left: `${pin.p.x}px`, top: `${pin.p.y}px`, width: `${Math.max(pin.size + 8, 18 / viewport.zoom)}px`, height: `${Math.max(pin.size + 8, 18 / viewport.zoom)}px`, transform: 'translate(-50%, -50%)' }"
+      />
+    </template>
     <Handle
       v-for="(pin, i) in pins"
       :id="pin.port.id"
