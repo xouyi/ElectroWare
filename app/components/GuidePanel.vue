@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { downloadUrl, slug } from '../utils/exportDiagram'
-import { endLine, guideMarkdown, usedSources } from '../../shared/guide'
+import { endLine, guideMarkdown, usedSources, wireLine } from '../../shared/guide'
 
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
@@ -13,7 +13,6 @@ const sources = computed(() => usedSources(steps.value))
 const ticked = computed(() => step.value.items.filter(i => done.value.has(i.id)).length)
 
 const go = (d: number) => { index.value = Math.max(0, Math.min(steps.value.length - 1, at.value + d)) }
-const mm2 = (n: number) => String(n).replace('.', ',')
 
 function download() {
   const url = URL.createObjectURL(new Blob([guideMarkdown(project.value.name, steps.value, done.value)], { type: 'text/markdown' }))
@@ -48,8 +47,8 @@ function printNow() {
             </p>
             <template v-if="it.wire">
               <p class="mt-1 flex items-center gap-2 text-xs">
-                <span class="inline-block h-2 w-5 border border-border" :style="{ background: `var(--color-wire-${it.wire.color}, ${it.wire.color})` }" />
-                {{ it.wire.colorName }}, {{ it.wire.awg }} AWG ({{ mm2(it.wire.mm2) }} mm²)<template v-if="it.wire.lengthCm">, yaklaşık {{ it.wire.lengthCm }} cm</template>
+                <span v-if="!it.wire.cable" class="inline-block h-2 w-5 shrink-0 border border-border" :style="{ background: `var(--color-wire-${it.wire.color}, ${it.wire.color})` }" />
+                {{ wireLine(it.wire) }}
               </p>
               <p class="mt-1 text-xs text-muted-foreground"><span class="font-medium text-foreground">Başlangıç ucu:</span> {{ endLine(it.wire.from) }}</p>
               <p class="mt-1 text-xs text-muted-foreground"><span class="font-medium text-foreground">Bitiş ucu:</span> {{ endLine(it.wire.to) }}</p>
