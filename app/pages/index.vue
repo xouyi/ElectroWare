@@ -44,7 +44,11 @@ async function onFile(e: Event) {
   const el = e.target as HTMLInputElement
   const file = el.files?.[0]
   el.value = ''
-  if (file) importJson(await file.text())
+  if (!file) return
+  importJson(await file.text())
+  // An opened project shows whole, like a new example.
+  await nextTick()
+  canvas.value?.fitView()
 }
 
 let start: () => Project = emptyProject
