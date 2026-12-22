@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { portPosition } from '../../shared/project'
 import type { Project } from '../../shared/project'
 import { autoRoute, crosses, portDir, route } from '../../shared/route'
+import { layoutOrder } from '../../shared/routeAll'
 import type { Box, Pt, RouteEnd } from '../../shared/route'
 import type { DeviceData } from '../components/DeviceNode.vue'
 
@@ -73,7 +74,8 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
       if (we && w.waypoints.length) { const r = fixed(w, we); next.set(w.id, r); taken.push(r) }
     }
     // A partial pass routes the moved wires against everyone else's current route; a full pass rebuilds in order.
-    const todo = wires.filter(w => !w.waypoints.length && e.get(w.id) && (!only || only.has(w.id)))
+    // Wires leaving a part by one edge go in the order that nests them (see layoutOrder).
+    const todo = layoutOrder(wires.filter(w => !w.waypoints.length && e.get(w.id) && (!only || only.has(w.id))), w => e.get(w.id)!, w => w.from[0])
     if (only) for (const w of wires) if (!w.waypoints.length && !only.has(w.id) && next.get(w.id)) taken.push(next.get(w.id)!)
     let i = 0
     const step = () => {

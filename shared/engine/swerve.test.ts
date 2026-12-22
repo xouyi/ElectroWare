@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { catalog } from '../catalog'
 import { addWire, parseProject, portPosition } from '../project'
-import { portDir, route } from '../route'
+import { routeAll } from '../routeAll'
 import type { PortRef, Project, ProjectNode } from '../project'
 import { buildBom } from '../bom'
 import { dropWire, referenceRobot, setSlot, setWire, subsystemRobot, swerveRobot } from './fixtures'
@@ -265,15 +265,10 @@ test('the swerve wiring keeps every wire on its own lane and no corner inside a 
     const n = p.nodes.find(x => x.id === id)!, d = catalog[n.device]!, t = n.rotation % 180 !== 0
     return { x: n.x, y: n.y, w: t ? d.height : d.width, h: t ? d.width : d.height }
   }
-  const end = (r: PortRef) => {
-    const n = p.nodes.find(x => x.id === r[0])!, b = box(r[0])
-    const rel = portPosition({ ...n, x: 0, y: 0 }, catalog[n.device]!, r[1])
-    return { p: { x: (n.x + rel.x) * CELL, y: (n.y + rel.y) * CELL }, dir: portDir(rel, b.w, b.h) }
-  }
   // Inner segments (pin stubs dropped): two wires on one terminal share their stub by design.
+  const routes = routeAll(p)
   const segs = p.wires.map((w) => {
-    const s = end(w.from), t = end(w.to)
-    const pts = route(s.p, s.dir, t.p, t.dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
+    const pts = routes.get(w.id)!
     return pts.slice(1).map((q, i) => [pts[i]!, q] as const).filter(([a, b]) => a.x !== b.x || a.y !== b.y).slice(1, -1)
   })
   const inside = (id: string, x: number, y: number, edge = false) => {
