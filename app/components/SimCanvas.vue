@@ -132,7 +132,7 @@ provide('sim-draw', drawing)
 const hoverPin = ref<PortRef | null>(null)
 provide('sim-hover', hoverPin)
 // Set when a press landed within reach of a pin: the click that follows starts a wire and must not select the part.
-let pressedPin = false
+let pressedPin: PortRef | undefined
 let down: { x: number; y: number } | undefined
 const snapHalf = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
 const flowAt = (e: { clientX: number; clientY: number }) => screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
@@ -166,16 +166,21 @@ function pinAt(at: Pt): PortRef | undefined {
 }
 function onPointerDownCapture(e: PointerEvent) {
   down = { x: e.clientX, y: e.clientY }
-  pressedPin = !drawing.value && !!(handleAt(e.target) ?? pinAt(flowAt(e)))
+  pressedPin = drawing.value ? undefined : handleAt(e.target) ?? pinAt(flowAt(e))
+  // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
+  // starts a part drag from, so the click that follows starts the wire and the part stays put.
+  if (pressedPin && !handleAt(e.target) && e.button === 0) e.preventDefault()
   // While drawing, a pin press must not start Vue Flow's own drag connection.
   if (drawing.value && handleAt(e.target)) e.stopPropagation()
 }
 function onClickCapture(e: MouseEvent) {
-  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
+  // A press near a pin tolerates a slightly longer slip than a plain click.
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (pressedPin ? 10 : 4)) return
   const h = handleAt(e.target)
   const d = drawing.value
   if (!d) {
-    const from = h ?? pinAt(flowAt(e))
+    // The pin found at the press wins, so a slip of a few px before release still starts the wire from it.
+    const from = h ?? pressedPin ?? pinAt(flowAt(e))
     if (!from) return
     e.stopPropagation()
     e.preventDefault()
