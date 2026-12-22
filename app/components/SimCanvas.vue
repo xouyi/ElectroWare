@@ -114,7 +114,8 @@ function onConnect(c: Connection) {
 // The pin nearest the cursor (within SNAP px on screen) is taken when it is compatible. Esc or right-click cancels,
 // Backspace drops the last corner. Dragging from pin to pin still makes an automatically routed wire.
 const SNAP = 12
-interface Drawing { from: PortRef; corners: Pt[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef }
+// `steps` counts the points each click added (a click may add an elbow plus the corner), so Backspace undoes a whole click.
+interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef }
 const drawing = ref<Drawing | null>(null)
 // DeviceNode dims incompatible pins and lights the one a click would take.
 provide('sim-draw', drawing)
@@ -149,7 +150,7 @@ function onClickCapture(e: MouseEvent) {
   const h = handleAt(e.target)
   const d = drawing.value
   if (!d) {
-    if (h) drawing.value = { from: h, corners: [], cursor: flowAt(e), client: { x: e.clientX, y: e.clientY } }
+    if (h) drawing.value = { from: h, corners: [], steps: [], cursor: flowAt(e), client: { x: e.clientX, y: e.clientY } }
     return
   }
   e.stopPropagation()
@@ -167,6 +168,7 @@ function onClickCapture(e: MouseEvent) {
   if (!l || (l.x === c.x && l.y === c.y)) return
   const el = elbow(l, c)
   d.corners.push(...(el ? [el] : []), c)
+  d.steps.push(el ? 2 : 1)
 }
 function onPointerMove(e: PointerEvent) {
   const d = drawing.value
@@ -252,7 +254,7 @@ function onKey(e: KeyboardEvent) {
   if (drawing.value && (e.key === 'Escape' || e.key === 'Backspace')) {
     e.preventDefault()
     if (e.key === 'Escape' || !drawing.value.corners.length) drawing.value = null
-    else drawing.value.corners.pop()
+    else drawing.value.corners.splice(-(drawing.value.steps.pop() ?? 1))
     return
   }
   const mod = e.ctrlKey || e.metaKey
