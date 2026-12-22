@@ -24,6 +24,12 @@ onMounted(() => {
 const { open: guideOpen } = useGuide()
 const { armed, armZone, armNote } = useDraw()
 const { unit } = useSettings()
+// Below lg only the guide is offered. Printing narrows the page: that must not swap the views mid-print.
+const lg = window.matchMedia('(min-width: 64rem)')
+const wide = ref(lg.matches)
+const onWidth = () => { if (!window.matchMedia('print').matches) wide.value = lg.matches }
+onMounted(() => lg.addEventListener('change', onWidth))
+onUnmounted(() => lg.removeEventListener('change', onWidth))
 const { incoming, manualLink, answer, dismiss, copyLink } = useShare(() => canvas.value?.fitView())
 
 const onRename = (e: Event) => {
@@ -79,14 +85,9 @@ function askNew(next: () => Project) {
 </script>
 
 <template>
-  <ElfEmpty class="h-dvh lg:hidden print:hidden">
-    <ElfEmptyHeader>
-      <ElfEmptyTitle>Bu araç masaüstü için tasarlandı</ElfEmptyTitle>
-      <ElfEmptyDescription>Devre tasarlamak için en az 1024 piksel genişliğinde bir ekran kullan.</ElfEmptyDescription>
-    </ElfEmptyHeader>
-  </ElfEmpty>
+  <MobileGuide v-if="!wide" class="print:hidden" />
 
-  <div class="flex h-dvh flex-col max-lg:hidden print:hidden">
+  <div v-else class="flex h-dvh flex-col print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
       <span class="flex flex-col leading-none">
         <span class="font-semibold text-primary">ElectroWare</span>

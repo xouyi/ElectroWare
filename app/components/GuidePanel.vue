@@ -3,6 +3,8 @@ import { downloadUrl, slug } from '../utils/exportDiagram'
 import { guideMarkdown, stepLines, usedSources, wireLine } from '../../shared/guide'
 import { currentItem, hasFocus } from '../../shared/guideFocus'
 
+// `touch` is the phone view: finger-sized targets, and no print, download or close.
+const props = defineProps<{ touch?: boolean }>()
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
 const { open, printGuide, index, steps, done, toggle, current, setCurrent, step: move, ordinal } = useGuide()
@@ -44,15 +46,15 @@ function printNow() {
       <template v-if="real">
         <ElfPopover v-model:open="jumpOpen">
           <ElfPopoverTrigger as-child>
-            <ElfButton variant="ghost" size="sm" class="ml-auto h-6 px-1.5 font-mono text-xs" title="Adıma git" aria-label="Adıma git">Adım {{ at + 1 }} / {{ steps.length }}</ElfButton>
+            <ElfButton variant="ghost" size="sm" :class="touch ? 'h-11' : 'h-6'" class="ml-auto px-1.5 font-mono text-xs" title="Adıma git" aria-label="Adıma git">Adım {{ at + 1 }} / {{ steps.length }}</ElfButton>
           </ElfPopoverTrigger>
           <ElfPopoverContent align="end" class="max-h-80 w-72 overflow-y-auto p-1">
             <button
               v-for="(s, i) in steps"
               :key="s.id"
               type="button"
-              class="flex w-full gap-2 px-2 py-1 text-left text-xs hover:bg-muted"
-              :class="i === at ? 'bg-primary/10 font-semibold' : ''"
+              class="flex w-full items-center gap-2 px-2 py-1 text-left text-xs hover:bg-muted"
+              :class="[i === at && 'bg-primary/10 font-semibold', touch && 'min-h-11']"
               @click="jump(i)"
             >
               <span class="w-5 shrink-0 font-mono text-muted-foreground">{{ i + 1 }}</span>{{ s.title }}
@@ -61,11 +63,11 @@ function printNow() {
         </ElfPopover>
         <span class="font-mono text-xs text-muted-foreground" aria-live="polite">Madde {{ ordinal.n }} / {{ ordinal.total }}</span>
       </template>
-      <ElfButton variant="ghost" size="sm" :class="real ? '' : 'ml-auto'" @click="open = false">Kapat</ElfButton>
+      <ElfButton v-if="!touch" variant="ghost" size="sm" :class="real ? '' : 'ml-auto'" @click="open = false">Kapat</ElfButton>
     </div>
 
     <!-- Asked once: every length in the guide follows this (also under "Ayarlar"). -->
-    <div v-if="real && !chosen" class="flex flex-col gap-2 border-b border-border bg-muted p-3 text-xs">
+    <div v-if="!touch && real && !chosen" class="flex flex-col gap-2 border-b border-border bg-muted p-3 text-xs">
       <span>Uzunluklar hangi birimde gösterilsin?</span>
       <div class="flex gap-2">
         <ElfButton size="sm" variant="outline" @click="unit = 'metric'">Metrik (mm / cm)</ElfButton>
@@ -88,11 +90,14 @@ function printNow() {
           :data-current="current?.id === it.id ? '' : undefined"
           @click="setCurrent(it.id)"
         >
-          <ElfCheckbox class="mt-0.5" @click.stop :model-value="done.has(it.id)" :aria-label="`Yaptım: ${it.text}`" @update:model-value="toggle(it.id, $event === true)" />
+          <!-- The label makes the whole 44px square tick on a phone. -->
+          <label class="flex shrink-0 justify-center" :class="touch ? '-m-2 size-11 items-center' : 'mt-0.5 self-start'" @click.stop>
+            <ElfCheckbox :model-value="done.has(it.id)" :aria-label="`Yaptım: ${it.text}`" @update:model-value="toggle(it.id, $event === true)" />
+          </label>
           <div class="min-w-0 flex-1">
             <div v-if="current?.id === it.id" class="mb-1 flex items-center gap-2">
               <span class="bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">Şimdi</span>
-              <ElfButton v-if="hasFocus(it)" variant="outline" size="sm" class="ml-auto h-6 px-2 text-xs" title="Tuvalde bu adımın parçasına ya da kablosuna yakınlaş" @click.stop="setCurrent(it.id, true)">Göster</ElfButton>
+              <ElfButton v-if="!touch && hasFocus(it)" variant="outline" size="sm" class="ml-auto h-6 px-2 text-xs" title="Tuvalde bu adımın parçasına ya da kablosuna yakınlaş" @click.stop="setCurrent(it.id, true)">Göster</ElfButton>
             </div>
             <p :class="done.has(it.id) ? 'text-muted-foreground line-through' : ''">
               <span v-for="z in it.zones" :key="z" class="mr-1 border border-border bg-muted px-1 py-px text-[10px] font-semibold text-foreground">{{ z }}</span>{{ it.text }}
@@ -118,10 +123,10 @@ function printNow() {
 
     <div class="flex flex-col gap-2 border-t border-border p-3">
       <div v-if="real" class="flex gap-2">
-        <ElfButton variant="outline" size="sm" class="flex-1" :disabled="ordinal.n <= 1" title="Önceki madde (←)" @click="move(-1)">Önceki</ElfButton>
-        <ElfButton size="sm" class="flex-1" :disabled="ordinal.n >= ordinal.total" title="Sonraki madde (→)" @click="move(1)">Sonraki</ElfButton>
+        <ElfButton variant="outline" size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n <= 1" title="Önceki madde (←)" @click="move(-1)">Önceki</ElfButton>
+        <ElfButton size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n >= ordinal.total" title="Sonraki madde (→)" @click="move(1)">Sonraki</ElfButton>
       </div>
-      <div v-if="real" class="flex items-center gap-2">
+      <div v-if="!touch && real" class="flex items-center gap-2">
         <label class="flex items-center gap-2 text-xs text-muted-foreground"><ElfSwitch v-model="printGuide" size="sm" />Yazdırmaya ekle</label>
         <ElfButton variant="outline" size="sm" class="ml-auto" @click="printNow">Yazdır</ElfButton>
         <ElfButton variant="outline" size="sm" @click="download">Rehberi indir (.md)</ElfButton>

@@ -29,6 +29,8 @@ import SimMenu from './SimMenu.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
+// Read only (the phone's guide thumbnail): nothing on it can be touched or typed at; it only follows the guide.
+const props = defineProps<{ readonly?: boolean }>()
 const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, copySelection, paste, duplicate } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
@@ -74,9 +76,18 @@ async function settled() {
 watch([() => (guideOpen.value ? guideCurrent.value?.id : undefined), focusTick, guideOpen], async ([, tick, open], [, oldTick]) => {
   if (!open || (tick === oldTick && Date.now() - lastUserMove < 2000)) return
   await settled()
-  const ids = highlight.value.current.nodeIds
-  if (ids.length) fitView({ nodes: ids, padding: 0.4, maxZoom: 1.5, duration: 400 })
+  showCurrent()
 }, { flush: 'post' })
+function showCurrent() {
+  const ids = highlight.value.current.nodeIds
+  if (ids.length) fitView({ nodes: ids, padding: props.readonly ? 0.15 : 0.4, maxZoom: 1.5, duration: 400 })
+  else if (props.readonly) fitAll()
+}
+// The thumbnail has no first change to react to, and a project opened from a link replaces what it shows.
+if (props.readonly) {
+  onMounted(() => setTimeout(showCurrent, 300))
+  watch(() => project.value.name, async () => { await nextTick(); await settled(); showCurrent() })
+}
 
 // Parts inside a zone being moved ride along until the drop commits the move.
 const zoneDrag = ref<ZoneDrag | null>(null)
@@ -115,7 +126,7 @@ const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.no
     current: highlight.value.curNodes.has(n.id),
     dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
-    callout: guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
+    callout: !props.readonly && guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
   }),
 }))))
 
@@ -155,7 +166,7 @@ const edges = computed<Edge<WireData>[]>((old) => {
       data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
-        callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
+        callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
     })
   }))
 })
@@ -596,7 +607,7 @@ const shiftHeld = ref(false)
 const onShift = (e: KeyboardEvent) => { shiftHeld.value = e.shiftKey }
 const offShift = () => { shiftHeld.value = false }
 const LISTENERS = [['keydown', onKey], ['keydown', onShift], ['keyup', onShift], ['blur', offShift], ['paste', onPaste]] as const
-onMounted(() => { for (const [k, f] of LISTENERS) window.addEventListener(k, f as EventListener) })
+onMounted(() => { if (!props.readonly) for (const [k, f] of LISTENERS) window.addEventListener(k, f as EventListener) })
 onBeforeUnmount(() => { for (const [k, f] of LISTENERS) window.removeEventListener(k, f as EventListener) })
 
 // Shift+drag on empty canvas: a selection box (flow px). Parts and notes it touches join the selection on release.
@@ -749,9 +760,10 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
 
 <template>
   <ElfContextMenu @update:open="menuOpen = $event">
-    <ElfContextMenuTrigger as-child :disabled="!!drawing || !!armed">
+    <ElfContextMenuTrigger as-child :disabled="readonly || !!drawing || !!armed">
       <div
         ref="root"
+        :inert="readonly || undefined"
         class="relative size-full"
         :class="shiftHeld && !drawing && '[&_.vue-flow__pane]:cursor-crosshair!'"
         @dragover.prevent
@@ -836,6 +848,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
           <Background id="major" variant="dots" :gap="CELL * 5" :size="2.5" :offset="1.25" color="var(--color-grid-dot-major)" />
           <MiniMap
+            v-if="!readonly"
             pannable
             zoomable
             node-color="var(--elf-input)"
@@ -875,7 +888,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           </button>
         </div>
         <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
-        <div data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
+        <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
           <button type="button" class="px-2 py-1 hover:bg-accent" title="Uzaklaş (−)" aria-label="Uzaklaş" @click="zoomOut({ duration: 150 })">−</button>
           <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" aria-label="Yakınlık">{{ Math.round(viewport.zoom * 100) }}%</span>
           <button type="button" class="px-2 py-1 hover:bg-accent" title="Yakınlaş (+)" aria-label="Yakınlaş" @click="zoomIn({ duration: 150 })">+</button>
@@ -903,7 +916,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           </ElfPopover>
         </div>
         <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
-        <div v-if="!project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+        <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
             <h2 class="mb-2 font-semibold">Tuval boş</h2>
             <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
