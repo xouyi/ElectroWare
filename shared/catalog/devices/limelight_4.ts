@@ -3,8 +3,10 @@
 //   ("Buck-Boost with 5V-26V Operation"; Weidmuller power input port; "Run two 18-20AWG wires" to a PDP/PDH/Mini PDP
 //   slot with a 5A or 10A breaker; Gigabit Ethernet RJ45 port, "POE is no longer supported"; "Run an ethernet cable from
 //   your Limelight to your robot radio"; footprint 80.11 x 48.11 mm)
-// No image: the body is drawn with captions. The pins are placed on the body edges for wiring; the docs give no
-// connector positions, so they do not mark where the ports sit on the real camera.
+// https://docs.limelightvision.io/assets/images/LL4DrawingSmall-77204dc41050ce0bebb1d0bca3921930.png (drawing: the
+//   Weidmuller power plug is on the right end face, + above -, near the top, as marked beside it on the front face; the
+//   RJ45 Ethernet jack is on the bottom face, about 78% of the way from the left; USB-C on the top face)
+// Front-face view (camera side). No image yet; pins sit on the body edges where the drawing puts the connectors.
 import type { DeviceDef } from '../types'
 
 export const limelight4: DeviceDef = {
@@ -18,8 +20,8 @@ export const limelight4: DeviceDef = {
   height: 6, // 48.11 mm
   supply: [5, 26],
   ports: [
-    { id: 'pos', label: '+', kind: 'power_pos', x: 0, y: 2.5, awg: [18, 20] },
-    { id: 'neg', label: '-', kind: 'power_neg', x: 0, y: 3.5, awg: [18, 20] },
-    { id: 'ethernet', label: 'Ethernet', kind: 'ethernet', x: 10, y: 3 },
+    { id: 'pos', label: '+', kind: 'power_pos', x: 10, y: 1.3, awg: [18, 20] },
+    { id: 'neg', label: '-', kind: 'power_neg', x: 10, y: 1.8, awg: [18, 20] },
+    { id: 'ethernet', label: 'Ethernet', kind: 'ethernet', x: 7.8, y: 6 },
   ],
 }
