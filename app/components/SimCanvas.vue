@@ -19,7 +19,7 @@ import type { BoxOf } from '../utils/wireRouter'
 import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
 import WireEdge from './WireEdge.vue'
-import type { WireData } from './WireEdge.vue'
+import type { WireData } from './WireBody.vue'
 import NoteLayer from './NoteLayer.vue'
 import ZoneLayer from './ZoneLayer.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
@@ -89,13 +89,20 @@ function stable<T extends object>(cache: Map<string, T>, id: string, next: T): T
   return next
 }
 const nodeData = new Map<string, DeviceData>()
+// Vue Flow copies each node object onto its own (Object.assign): a fresh but equal position object would still count as a
+// change on every part and redraw every part and wire.
+const nodePos = new Map<string, { x: number; y: number }>()
+const nodeObjs = new Map<string, Node<DeviceData> & { selected: boolean }>()
+const edgeObjs = new Map<string, Edge<WireData> & { selected: boolean }>()
+/** The previous list when every item is the same object: Vue Flow then gets no new nodes or edges and redraws nothing. */
+const sameList = <T>(old: T[] | undefined, next: T[]) => (old && old.length === next.length && old.every((x, i) => x === next[i]) ? old : next)
 const wireData = new Map<string, WireData>()
-const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
+const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.nodes.map(n => stable(nodeObjs, n.id, {
   id: n.id,
   type: 'device',
-  position: zoneDrag.value?.nodes.has(n.id)
+  position: stable(nodePos, n.id, zoneDrag.value?.nodes.has(n.id)
     ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
-    : { x: n.x * CELL, y: n.y * CELL },
+    : { x: n.x * CELL, y: n.y * CELL }),
   selected: selection.value.nodeId === n.id,
   data: stable(nodeData, n.id, {
     node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id),
@@ -104,7 +111,7 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
     callout: guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
   }),
-})))
+}))))
 
 // Part bodies for wire routing, kept as the same array until a part moves, turns, appears or goes.
 const boxes = computed((old?: BoxOf[]) => {
@@ -120,16 +127,16 @@ const boxes = computed((old?: BoxOf[]) => {
 const routes = useWireRouter(project, boxes, findNode)
 provide('sim-routes', routes)
 
-const edges = computed<Edge<WireData>[]>(() => {
+const edges = computed<Edge<WireData>[]>((old) => {
   const pairCount = new Map<string, number>()
   const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
   for (const w of project.value.wires) pairCount.set(key(w.from[0], w.to[0]), (pairCount.get(key(w.from[0], w.to[0])) ?? 0) + 1)
   const seen = new Map<string, number>()
-  return project.value.wires.map((w) => {
+  return sameList(old, project.value.wires.map((w) => {
     const k = key(w.from[0], w.to[0])
     const i = seen.get(k) ?? 0
     seen.set(k, i + 1)
-    return {
+    return stable(edgeObjs, w.id, {
       id: w.id,
       type: 'wire',
       source: w.from[0],
@@ -143,8 +150,8 @@ const edges = computed<Edge<WireData>[]>(() => {
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
         callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
-    }
-  })
+    })
+  }))
 })
 
 // Clip for every wire's hit path: the plane minus a disc at each pin (see WireEdge).
@@ -382,8 +389,9 @@ function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
     const n = project.value.nodes.find(p => p.id === d.id)
     if (n && (n.x !== x || n.y !== y)) { moveNode(d.id, x, y); moved = true }
   }
-  // A press on a pin that did not move the part is the start of a wire, not a selection.
-  if (moved || !pressedPin) select({ nodeId: node.id })
+  // A press on a pin that did not move the part is the start of a wire, not a selection. Selecting mounts the inspector
+  // (dozens of dropdowns for a PDH): done in the next task, so the dropped part and its wires paint first.
+  if ((moved || !pressedPin) && selection.value.nodeId !== node.id) setTimeout(() => select({ nodeId: node.id }))
 }
 
 function select(next: { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string }) {

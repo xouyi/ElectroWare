@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { catalog } from '../../shared/catalog'
+import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
 import { ZONE_COLORS, nodesInZone } from '../../shared/project'
-import type { ZoneColor } from '../../shared/project'
+import type { ProjectNode, ZoneColor } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
-import { FUSE_OPTIONS, suggestFuses as suggested } from '../../shared/engine/fuses'
+import { FUSE_OPTIONS } from '../../shared/engine/fuses'
 
 const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText } = useProject()
 const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
@@ -16,21 +17,32 @@ const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.valu
 }))
 const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor', orange: 'Turuncu', cyan: 'Turkuaz' }
 
-const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
+// Moving the part changes only x and y, which the inspector does not show: keep the old object so it does not re-render.
+const node = computed<ProjectNode | undefined>((old) => {
+  const n = project.value.nodes.find(x => x.id === selection.value.nodeId)
+  const same = old && n && (Object.keys({ ...old, ...n }) as (keyof ProjectNode)[]).every(k => k === 'x' || k === 'y' || old[k] === n[k])
+  return same ? old : n
+})
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
 const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
 const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id) : undefined))
 // A PDH has 24 slots: list the ones in use (fused or wired) unless the user asks for all of them.
 const allSlots = ref(false)
-const usedSlots = computed(() => {
+const wiredGroups = computed(() => {
   const n = node.value, d = def.value
-  if (!n || !d?.slots) return []
-  const wired = new Set(project.value.wires.flatMap(w => [w.from, w.to]).filter(r => r[0] === n.id).map(r => d.ports.find(p => p.id === r[1])?.group))
-  return d.slots.filter(s => allSlots.value || n.slots?.[s.id] !== undefined || wired.has(s.group))
+  return new Set(n && d ? project.value.wires.flatMap(w => [w.from, w.to]).filter(r => r[0] === n.id).map(r => d.ports.find(p => p.id === r[1])?.group) : [])
 })
-watch(() => selection.value.nodeId, () => { allSlots.value = false })
-// Only offered while some wired channel of the project is still empty and a rating fits it.
-const canSuggest = computed(() => !!def.value?.slots && suggested(project.value) !== project.value)
+const usedSlots = computed((old?: SlotDef[]) => {
+  const n = node.value, d = def.value
+  const v = !n || !d?.slots ? [] : d.slots.filter(s => allSlots.value || n.slots?.[s.id] !== undefined || wiredGroups.value.has(s.group))
+  return old && old.length === v.length && old.every((s, i) => s === v[i]) ? old : v
+})
+const openSlot = ref<string>()
+// The list closes before it reports the picked value: unmount it a task later so the pick still lands.
+const closeSlot = () => setTimeout(() => { openSlot.value = undefined })
+watch(() => selection.value.nodeId, () => { allSlots.value = false; openSlot.value = undefined })
+// Offered while one of this part's wired channels has no fuse (cheap to see; tracing the whole project on every edit is not).
+const canSuggest = computed(() => !!def.value?.slots?.some(s => wiredGroups.value.has(s.group) && node.value?.slots?.[s.id] === undefined))
 const hasCan = computed(() => def.value?.ports.some(p => p.kind === 'can_h' || p.kind === 'can_l') ?? false)
 
 const OPTIONS = FUSE_OPTIONS
@@ -94,21 +106,33 @@ const onSlot = (slotId: string, v: unknown) => {
       <div v-if="def.slots?.length" class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase text-muted-foreground">Yuvalar</div>
         <p v-if="!usedSlots.length" class="text-xs text-muted-foreground">Kablolu kanal yok.</p>
-        <ElfField
-          v-for="s in usedSlots"
-          :key="s.id"
-          :label="`${s.id.toUpperCase()} · ${s.type === 'ato' ? 'Şalter' : 'Sigorta'}${s.switched ? ' · anahtarlı' : ''}`"
-        >
-          <ElfSelect :model-value="String(node.slots?.[s.id] ?? NONE)" @update:model-value="onSlot(s.id, $event)">
-            <ElfFieldControl>
-              <ElfSelectTrigger class="w-full" :aria-label="`${s.id} ${s.type === 'ato' ? 'şalter' : 'sigorta'}`"><ElfSelectValue /></ElfSelectTrigger>
-            </ElfFieldControl>
+        <!-- A row per slot; its dropdown mounts only when opened (a PDH lists up to 24 and mounting them all took ~200 ms). -->
+        <div v-for="s in usedSlots" :key="s.id" class="flex flex-col gap-1">
+          <span class="text-sm">{{ s.id.toUpperCase() }} · {{ s.type === 'ato' ? 'Şalter' : 'Sigorta' }}{{ s.switched ? ' · anahtarlı' : '' }}</span>
+          <ElfSelect
+            v-if="openSlot === s.id"
+            :model-value="String(node.slots?.[s.id] ?? NONE)"
+            :default-open="true"
+            @update:model-value="onSlot(s.id, $event)"
+            @update:open="!$event && closeSlot()"
+          >
+            <ElfSelectTrigger class="w-full" :aria-label="`${s.id} ${s.type === 'ato' ? 'şalter' : 'sigorta'}`"><ElfSelectValue /></ElfSelectTrigger>
             <ElfSelectContent>
               <ElfSelectItem :value="NONE">Yok</ElfSelectItem>
               <ElfSelectItem v-for="a in ampOptions(s.type, node.slots?.[s.id])" :key="a" :value="String(a)">{{ a }} A</ElfSelectItem>
             </ElfSelectContent>
           </ElfSelect>
-        </ElfField>
+          <button
+            v-else
+            type="button"
+            class="flex h-9 w-full items-center justify-between border border-input bg-transparent px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :aria-label="`${s.id} ${s.type === 'ato' ? 'şalter' : 'sigorta'}: ${node.slots?.[s.id] ? `${node.slots[s.id]} A` : 'yok'}`"
+            @click="openSlot = s.id"
+          >
+            <span :class="node.slots?.[s.id] ? '' : 'text-muted-foreground'">{{ node.slots?.[s.id] ? `${node.slots[s.id]} A` : 'Yok' }}</span>
+            <span aria-hidden="true" class="text-muted-foreground">▾</span>
+          </button>
+        </div>
         <ElfButton v-if="canSuggest" variant="outline" size="sm" class="self-start" title="Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar" @click="suggestFuses">Önerilen sigortaları tak</ElfButton>
         <ElfButton v-if="usedSlots.length < def.slots.length" variant="ghost" size="sm" class="self-start" @click="allSlots = true">Tüm yuvaları göster ({{ def.slots.length }})</ElfButton>
       </div>

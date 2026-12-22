@@ -12,6 +12,13 @@ const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
+// The print sheet (parts list, channel table, guide) is built only while printing: kept mounted it recomputed the parts
+// list and power channels on every edit. Ctrl+P works too: Vue renders it in the beforeprint handler's microtasks.
+const printing = ref(false)
+onMounted(() => {
+  window.addEventListener('beforeprint', () => { printing.value = true })
+  window.addEventListener('afterprint', () => { printing.value = false })
+})
 const { open: guideOpen } = useGuide()
 const { armed, armZone, armNote } = useDraw()
 const { unit } = useSettings()
@@ -35,6 +42,7 @@ function saveProject() {
 const print = () => run(async () => {
   // An empty canvas still prints its (empty) sheet, just without a diagram.
   printImage.value = project.value.nodes.length ? await diagramImage('png', true) : ''
+  printing.value = true
   await nextTick()
   await document.querySelector<HTMLImageElement>('#print-sheet img')?.decode()
   window.print()
@@ -169,7 +177,7 @@ function askNew(next: () => Project) {
     </div>
   </div>
 
-  <PrintSheet :image="printImage" />
+  <PrintSheet v-if="printing" :image="printImage" />
 
   <ElfAlertDialog v-model:open="confirmNew">
     <ElfAlertDialogContent>
