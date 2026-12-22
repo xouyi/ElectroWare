@@ -1,0 +1,59 @@
+import { describe, expect, test } from 'bun:test'
+import { chain, elbow, moveCorner, moveSegment, simplify, turns } from './wireEdit'
+import type { Pt } from './route'
+
+const P = (x: number, y: number): Pt => ({ x, y })
+
+describe('simplify', () => {
+  test('drops repeated and collinear points but keeps both ends', () => {
+    expect(simplify([P(0, 0), P(0, 0), P(8, 0), P(16, 0), P(16, 8)])).toEqual([P(0, 0), P(16, 0), P(16, 8)])
+  })
+  test('cuts a run that doubles back at its turning point', () => {
+    expect(simplify([P(0, 0), P(16, 0), P(8, 0), P(8, 8)])).toEqual([P(0, 0), P(8, 0), P(8, 8)])
+  })
+})
+
+describe('chain', () => {
+  test('keeps the stub ends of a straight wire so its run can be grabbed', () => {
+    const f = chain([P(0, 0), P(16, 0), P(32, 0), P(48, 0), P(64, 0)])
+    expect(f).toEqual([P(0, 0), P(16, 0), P(48, 0), P(64, 0)])
+  })
+})
+
+describe('moveSegment', () => {
+  // s -> a -> (a.x, 40) -> (80, 40) -> (80, 0)=b -> t
+  const f = [P(0, 0), P(16, 0), P(16, 40), P(80, 40), P(80, 0), P(96, 0)]
+  test('moves a horizontal run up or down; neighbours follow and stay orthogonal', () => {
+    const w = moveSegment(f, 2, P(50, 24))
+    expect(w).toEqual([P(16, 0), P(16, 24), P(80, 24), P(80, 0)])
+  })
+  test('moves a vertical run sideways', () => {
+    const g = [P(0, 0), P(16, 0), P(16, 40), P(80, 40), P(80, 0), P(96, 0)]
+    expect(moveSegment(g, 1, P(32, 10))).toEqual([P(32, 0), P(32, 40), P(80, 40), P(80, 0)])
+  })
+  test('the run between two stub ends of a straight wire moves perpendicular', () => {
+    expect(moveSegment([P(0, 0), P(16, 0), P(48, 0), P(64, 0)], 1, P(30, 16))).toEqual([P(16, 16), P(48, 16)])
+  })
+})
+
+describe('moveCorner', () => {
+  const f = [P(0, 0), P(16, 0), P(16, 40), P(80, 40), P(80, 0), P(96, 0)]
+  test('keeps both adjoining runs orthogonal', () => {
+    expect(moveCorner(f, 3, P(88, 56))).toEqual([P(16, 0), P(16, 56), P(88, 56), P(88, 0)])
+  })
+  test('a neighbour that is a pin is left alone', () => {
+    expect(moveCorner(f, 1, P(24, 8)).at(0)).toEqual(P(24, 8))
+  })
+})
+
+describe('turns and elbow', () => {
+  test('turns lists only real corners', () => {
+    expect(turns([P(0, 0), P(16, 0), P(16, 40), P(80, 40), P(80, 0), P(96, 0)])).toEqual([1, 2, 3, 4])
+    expect(turns([P(0, 0), P(16, 0), P(48, 0), P(64, 0)])).toEqual([])
+  })
+  test('elbow is none when the move is straight, else leaves along the dominant axis', () => {
+    expect(elbow(P(0, 0), P(10, 0))).toBeUndefined()
+    expect(elbow(P(0, 0), P(40, 8))).toEqual(P(40, 0))
+    expect(elbow(P(0, 0), P(8, 40))).toEqual(P(0, 40))
+  })
+})

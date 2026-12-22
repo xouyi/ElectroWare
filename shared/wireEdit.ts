@@ -1,0 +1,58 @@
+// Pure helpers for reshaping a wire by hand. A wire's shown route is [pin, ...inner, pin]; the inner points are
+// what gets stored as its waypoints, and `route()` keeps every leg between them orthogonal.
+import type { Pt } from './route'
+
+const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y
+const collinear = (a: Pt, q: Pt, p: Pt) => (a.x === q.x && q.x === p.x) || (a.y === q.y && q.y === p.y)
+
+/** The polyline without repeated or collinear points; a run that doubles back is cut at its turning point. */
+export function simplify(points: Pt[]): Pt[] {
+  const out: Pt[] = []
+  for (const p of points) {
+    while (out.length >= 2 && collinear(out.at(-2)!, out.at(-1)!, p)) out.pop()
+    if (!out.length || !same(out.at(-1)!, p)) out.push(p)
+  }
+  return out
+}
+
+/** Pin, simplified inner points (the stub ends stay even on a straight run), pin. */
+export function chain(pts: Pt[]): Pt[] {
+  return [pts[0]!, ...simplify(pts.slice(1, -1)), pts.at(-1)!]
+}
+
+const inner = (f: Pt[]) => simplify(f.slice(1, -1))
+
+/** Runs [k, k+1] that can be moved sideways: not the two that leave the pins. */
+export const movable = (f: Pt[], k: number) => k >= 1 && k <= f.length - 3
+
+/** Waypoints after dragging run k to `to` (snapped by the caller): both its points take the pointer's coordinate across the run. */
+export function moveSegment(f: Pt[], k: number, to: Pt): Pt[] {
+  const horiz = f[k]!.y === f[k + 1]!.y
+  const next = f.map(p => ({ ...p }))
+  for (const j of [k, k + 1]) {
+    if (horiz) next[j]!.y = to.y
+    else next[j]!.x = to.x
+  }
+  return inner(next)
+}
+
+/** Indices of the points where the route really turns. */
+export const turns = (f: Pt[]) => f.flatMap((p, i) => (i && i < f.length - 1 && !collinear(f[i - 1]!, p, f[i + 1]!) ? [i] : []))
+
+/** Waypoints after dragging corner i to `to`: the two runs meeting there stay orthogonal; a pin end stays put. */
+export function moveCorner(f: Pt[], i: number, to: Pt): Pt[] {
+  const next = f.map(p => ({ ...p }))
+  for (const j of [i - 1, i + 1]) {
+    if (j === 0 || j === f.length - 1) continue
+    if (f[j]!.y === f[i]!.y) next[j]!.y = to.y
+    else next[j]!.x = to.x
+  }
+  next[i] = { ...to }
+  return inner(next)
+}
+
+/** The corner that makes a leg from `from` to `to` orthogonal, leaving along the longer axis; none when already straight. */
+export function elbow(from: Pt, to: Pt): Pt | undefined {
+  if (from.x === to.x || from.y === to.y) return undefined
+  return Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? { x: to.x, y: from.y } : { x: from.x, y: to.y }
+}
