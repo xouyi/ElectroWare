@@ -6,7 +6,10 @@ import { createHistory } from '../../shared/history'
 import { addNote, addWire, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
-const KEY = 'novatron-sim:project'
+import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
+
+const KEY = `${STORAGE_PREFIX}project`
+try { migrateStorage(localStorage) } catch { /* storage blocked */ }
 
 function load(): Project {
   let raw: string | null = null

@@ -1,7 +1,9 @@
 import { buildGuide } from '../../shared/guide'
+import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
 
 // Ticked guide items per project name, kept apart from the Project JSON.
-const KEY = 'novatron-sim:guide'
+const KEY = `${STORAGE_PREFIX}guide`
+try { migrateStorage(localStorage) } catch { /* storage blocked */ }
 
 function load(): Record<string, string[]> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} }
