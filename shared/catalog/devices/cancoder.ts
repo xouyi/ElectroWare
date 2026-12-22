@@ -14,6 +14,8 @@ export const cancoder: DeviceDef = {
   name: 'CANcoder',
   description: 'CTRE CANcoder: mutlak manyetik açı sensörü; swerve modülünün yönünü ölçüp CAN üzerinden bildirir.',
   hint: '12V ve GND uçlarını 6–16V veren bir çıkışa (PDH kanalı ya da VRM 12V) bağla. CAN zinciri bir CANH/CANL çiftinden girer, diğerinden çıkar.',
+  descriptionEn: 'CTRE CANcoder: absolute magnetic angle sensor; measures a swerve module\'s heading and reports it over CAN.',
+  hintEn: 'Connect 12V and GND to a 6–16V output (PDH channel or VRM 12V). The CAN chain comes in on one CANH/CANL pair and leaves on the other.',
   category: 'sensor',
   width: 4, // 21.7 mm housing, widened for the six pins
   height: 3, // 26.9 mm

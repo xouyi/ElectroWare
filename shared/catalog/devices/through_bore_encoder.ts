@@ -16,6 +16,8 @@ export const throughBoreEncoder: DeviceDef = {
   name: 'REV Through Bore Encoder',
   description: 'REV Through Bore Encoder: içinden mil geçen, dönüşü ve mutlak açıyı ölçen enkoder.',
   hint: "Üç kablo: ABS (ya da ENC A) ucunu roboRIO DIO başlığının S pinine, +V'yi aynı başlığın 5V pinine, GND'yi GND pinine bağla.",
+  descriptionEn: 'REV Through Bore Encoder: a shaft goes through it; measures rotation and absolute angle.',
+  hintEn: 'Three wires: ABS (or ENC A) to the S pin of a roboRIO DIO header, +V to the 5V pin of the same header, GND to GND.',
   category: 'sensor',
   width: 6, // 50.0 mm
   height: 7, // 57.5 mm

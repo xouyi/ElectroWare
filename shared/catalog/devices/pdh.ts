@@ -61,6 +61,8 @@ export const pdh: DeviceDef = {
   abbr: 'PDH',
   description: 'REV Power Distribution Hub: akünün gücünü sigortalı kanallarla her yüke dağıtır ve kanal akımlarını CAN üzerinden raporlar.',
   hint: 'Ana girişe ana şalter (+) ve akü (−) gelir. Her yükü kendi kanalının + ve − terminaline bağla, yuvasına uygun sigorta tak. CAN zincirinin ucundaysa sonlandırmayı aç.',
+  descriptionEn: 'REV Power Distribution Hub: splits battery power into fused channels for every load and reports channel currents over CAN.',
+  hintEn: 'The main input takes the main breaker (+) and battery (−). Wire each load to its channel\'s + and − and fit a matching fuse. Terminate if it ends the CAN chain.',
   category: 'power',
   width: 14, // 111.1 mm
   height: 28, // 227.1 mm

@@ -37,6 +37,9 @@ export interface DeviceDef {
   description?: string
   /** How the part is wired, in Turkish, 1-3 short sentences (shown in the inspector as "Nasıl bağlanır"). */
   hint?: string
+  /** The same two texts in English. */
+  descriptionEn?: string
+  hintEn?: string
   /** Short name drawn on the body on the canvas. */
   shortName?: string
   /** Abbreviation the FRC community really uses (PDH, RSL); wins over `shortName` where space is tight and shows as a chip in the palette. */

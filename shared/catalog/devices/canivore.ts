@@ -16,6 +16,8 @@ export const canivore: DeviceDef = {
   name: 'CTRE CANivore',
   description: "CTRE CANivore: roboRIO'ya USB ile takılan ikinci bir CAN hattı.",
   hint: "USB ucunu roboRIO'nun USB portuna tak; güç de buradan gelir. Kendi CAN zincirini H ve L uçlarından başlat; zincirin iki ucu da sonlandırılmalı.",
+  descriptionEn: 'CTRE CANivore: a second CAN bus, plugged into the roboRIO by USB.',
+  hintEn: 'Plug the USB lead into the roboRIO USB port; it also supplies power. Start its own CAN chain at H and L; both ends must be terminated.',
   shortName: 'CANivore',
   category: 'control',
   width: 5, // 39.4 mm

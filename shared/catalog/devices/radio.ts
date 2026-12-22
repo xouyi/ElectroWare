@@ -20,6 +20,8 @@ export const radio: DeviceDef = {
   shortName: 'VH-109 radio',
   description: 'Vivid-Hosting VH-109: robotu sahaya ve sürücü istasyonuna bağlayan Wi-Fi radyo.',
   hint: "12V girişini PDH'de 10A'lik kendi kanalına bağla. roboRIO'yu RIO portuna, kamera gibi cihazları AUX1 ya da AUX2 portuna Ethernet ile tak.",
+  descriptionEn: 'Vivid-Hosting VH-109: the Wi-Fi radio that links the robot to the field and the driver station.',
+  hintEn: 'Give the 12V input its own 10 A PDH channel. Run Ethernet from the roboRIO to the RIO port, and from devices such as cameras to AUX1 or AUX2.',
   category: 'control',
   width: 14, // 115 mm body; the image also carries the two unfolded end faces, so it is drawn at about 2/3 scale
   height: 7, // 54 mm

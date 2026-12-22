@@ -1,0 +1,81 @@
+// English output, checked on everything the builders can be made to say: nothing Turkish may show through.
+import { expect, test } from 'bun:test'
+import { bomCsv } from './bom'
+import { catalog } from './catalog'
+import { deviceRobot, linesOf } from './catalog/testProject'
+import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
+import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import { validate } from './engine/validate'
+import { buildGuide, guideMarkdown, stepLines } from './guide'
+import { calloutText } from './guideFocus'
+import { emptyProject, parseProject } from './project'
+import type { Project } from './project'
+import { spliceRefusal } from './splice'
+import { wireInfo } from './wireInfo'
+
+const TURKISH = /[çğışÇĞİÖŞÜ]|ö(?!tt)|\b(ve|bir|kablo|sigorta|yok|olmalı|kanal|adet)\b/
+
+/** User text (names, labels, zones, notes) stays as typed, so the Turkish-named test robots lose it. */
+const anonymous = (p: Project): Project => ({
+  ...p, name: 'Robot', nodes: p.nodes.map(({ label: _, ...n }) => n),
+  zones: p.zones?.map(z => ({ ...z, name: 'Area', description: undefined })), notes: [],
+})
+
+const robots = [
+  emptyProject('en'), referenceRobot('en'), subsystemRobot('en'), swerveRobot('en'),
+  ...[kitbotRobot(), mechanismRobot(), swervePairRobot()].map(anonymous),
+  ...Object.keys(catalog).filter(id => catalog[id]!.role !== 'motor').map(id => anonymous(deviceRobot(id))),
+]
+
+/** Broken copies, to make the rules speak. */
+const broken = (p: Project): Project[] => [
+  p,
+  { ...p, wires: [] },
+  { ...p, wires: p.wires.map(w => ({ ...w, awg: 22, color: 'green' })) },
+  { ...p, wires: p.wires.slice(0, p.wires.length / 2), nodes: p.nodes.map(n => ({ ...n, slots: undefined, canId: 1, termination: false })) },
+  { ...p, nodes: p.nodes.map(n => ({ ...n, termination: true, slots: n.slots && Object.fromEntries(Object.keys(n.slots).map(k => [k, 40])) })) },
+  { ...p, wires: p.wires.map((w, i) => ({ ...w, to: p.wires[(i + 1) % p.wires.length]!.to })) },
+  ...['battery', 'main_breaker', 'pdh', 'roborio', 'radio', 'rsl'].map(d => ({ ...p, nodes: p.nodes.filter(n => n.device !== d), wires: p.wires.filter(w => ![w.from, w.to].some(r => p.nodes.find(n => n.id === r[0])?.device === d)) })),
+]
+
+test('nothing Turkish in the English guide, findings, parts list or wire info', () => {
+  const leaks = new Set<string>()
+  const see = (t: string | undefined) => { for (const line of (t ?? '').replace(/https?:\S+/g, '').split('\n')) if (TURKISH.test(line)) leaks.add(line) }
+  for (const p of robots) {
+    const steps = buildGuide(p, 'en')
+    see(guideMarkdown(p.name, steps, new Set(), 'inch', 'en'))
+    for (const i of steps.flatMap(s => s.items)) see(calloutText(i, 'metric', 'en'))
+    see(bomCsv(p, linesOf(p), 'metric', 'en'))
+    for (const w of p.wires) { see(wireInfo(p, w.id, true, 'en')?.summary); see(wireInfo(p, w.id, true, 'en')?.fuse); see(spliceRefusal(p, w.id, 'en')) }
+    for (const q of broken(p)) for (const f of validate(q, 'en')) see(f.message)
+  }
+  expect([...leaks]).toEqual([])
+})
+
+test.each(['tr', 'en'] as const)('guide lines stay short in %s', (lang) => {
+  for (const p of [swervePairRobot(), kitbotRobot(), mechanismRobot()]) {
+    for (const s of buildGuide(p, lang)) {
+      const { common, items } = stepLines(s, 'metric', lang)
+      for (const l of [...common, ...[...items.values()].flat()]) expect(l.length, l).toBeLessThanOrEqual(90)
+      for (const it of s.items) {
+        expect(it.text.length, it.text).toBeLessThanOrEqual(90)
+        expect(calloutText(it, 'metric', lang).length, calloutText(it, 'metric', lang)).toBeLessThanOrEqual(130)
+      }
+    }
+  }
+})
+
+test('the leak detector sees Turkish', () => {
+  expect(guideMarkdown('Robot', buildGuide(swerveRobot())).split('\n').some(l => TURKISH.test(l))).toBe(true)
+})
+
+test('parse errors come in the asked language', () => {
+  expect(() => parseProject(null, 'en')).toThrow('Invalid project file.')
+  expect(() => parseProject(null)).toThrow('Geçersiz proje dosyası.')
+})
+
+test('Turkish stays the default', () => {
+  const p = swerveRobot()
+  expect(validate(p)).toEqual(validate(p, 'tr'))
+  expect(buildGuide(p)).toEqual(buildGuide(p, 'tr'))
+})

@@ -16,6 +16,8 @@ export const sparkMax: DeviceDef = {
   name: 'SPARK MAX',
   description: 'REV SPARK MAX: NEO ve NEO 550 gibi fırçasız motorları süren motor sürücüsü.',
   hint: "V+ ve V− uçlarını PDH'de kendi sigortalı kanalına bağla. Motorun A, B, C fazlarını aynı harfli uçlara bağla. CAN bir çiftten girer, diğerinden çıkar.",
+  descriptionEn: 'REV SPARK MAX: motor controller for brushless motors such as NEO and NEO 550.',
+  hintEn: 'Give V+ and V− their own fused PDH channel. Connect motor phases A, B, C to the same letters. CAN comes in on one pair and leaves on the other.',
   category: 'control',
   width: 9, // 70 mm
   height: 4, // 35 mm

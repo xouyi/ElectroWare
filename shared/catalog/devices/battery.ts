@@ -15,6 +15,8 @@ export const battery: DeviceDef = {
   shortName: '12V battery',
   description: 'Robotun tek enerji kaynağı: SB50 konnektörlü 12V kurşun-asit akü.',
   hint: "Akünün + ucunu ana şalterin BATT ucuna, − ucunu doğrudan PDH'nin ana − girişine 6 AWG kabloyla bağla.",
+  descriptionEn: 'The robot\'s only power source: a 12V lead-acid battery with an SB50 connector.',
+  hintEn: 'Run 6 AWG from battery + to the BATT stud of the main breaker, and from battery − straight to the PDH main − input.',
   category: 'power',
   width: 23, // 181 mm
   height: 10, // 76 mm

@@ -12,6 +12,8 @@ export const canTerminator: DeviceDef = {
   name: '120 Ω CAN Terminator',
   description: '120 Ω CAN sonlandırıcı: CAN zincirinin ucuna takılan direnç.',
   hint: "Zincirin son cihazından gelen CAN H'yi H'ye, CAN L'yi L'ye bağla. Zincirin iki ucunda da sonlandırma olmalı; roboRIO kendi ucunu sonlandırır.",
+  descriptionEn: '120 Ω CAN terminator: the resistor at the end of the CAN chain.',
+  hintEn: 'Connect CAN H from the last device to H and CAN L to L. Both ends of the chain need termination; the roboRIO terminates its own end.',
   category: 'control',
   width: 2, // 10 mm board, grid minimum
   height: 2,

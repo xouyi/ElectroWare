@@ -1,4 +1,6 @@
 import { catalog } from '../catalog'
+import { translator } from '../i18n'
+import type { Lang } from '../i18n'
 import { addNote, addWire, addZone, emptyProject, portPosition } from '../project'
 import type { PortRef, Project, ProjectNode, Wire } from '../project'
 
@@ -6,12 +8,13 @@ const same = (a: PortRef, b: PortRef) => a[0] === b[0] && a[1] === b[1]
 const matches = (w: Wire, a: PortRef, b: PortRef) => (same(w.from, a) && same(w.to, b)) || (same(w.from, b) && same(w.to, a))
 
 /** A complete, legal robot: battery, main breaker, PDH, roboRIO, radio, RSL, Kraken X60, SPARK MAX + NEO, CAN chain. */
-export function referenceRobot(): Project {
+export function referenceRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
   const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}): ProjectNode =>
     ({ id, device, x, y, rotation: 0, ...extra })
   let p: Project = {
-    ...emptyProject(),
-    name: 'Referans robot',
+    ...emptyProject(lang),
+    name: L('Referans robot', 'Reference robot'),
     nodes: [
       node('bat', 'battery', 0, 40),
       node('brk', 'main_breaker', 30, 40),
@@ -54,12 +57,13 @@ export function referenceRobot(): Project {
  * A small robot split into subsystems to show zones and notes: a two-Kraken shooter and a SPARK MAX + NEO intake,
  * each in its own zone, with the control and power parts in theirs. Wires carry no corners, so the router lays them out.
  */
-export function subsystemRobot(): Project {
+export function subsystemRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
   const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}): ProjectNode =>
     ({ id, device, x, y, rotation: 0, ...extra })
   let p: Project = {
-    ...emptyProject(),
-    name: 'Shooter ve intake',
+    ...emptyProject(lang),
+    name: L('Shooter ve intake', 'Shooter and intake'),
     nodes: [
       node('rio', 'roborio', 4, 6),
       node('radio', 'radio', 6, 30),
@@ -67,10 +71,10 @@ export function subsystemRobot(): Project {
       node('bat', 'battery', 4, 50),
       node('brk', 'main_breaker', 34, 50),
       node('pdh', 'pdh', 50, 16, { termination: true, canId: 1, slots: { ch00: 40, ch01: 40, ch02: 40, ch20: 10, ch21: 10 } }),
-      node('sh_top', 'kraken_x60', 80, 6, { canId: 10, label: 'Shooter üst' }),
-      node('sh_bot', 'kraken_x60', 96, 6, { canId: 11, label: 'Shooter alt' }),
-      node('in_sm', 'spark_max', 80, 36, { canId: 12, label: 'Intake sürücü' }),
-      node('in_neo', 'neo', 96, 34, { label: 'Intake motoru' }),
+      node('sh_top', 'kraken_x60', 80, 6, { canId: 10, label: L('Shooter üst', 'Shooter top') }),
+      node('sh_bot', 'kraken_x60', 96, 6, { canId: 11, label: L('Shooter alt', 'Shooter bottom') }),
+      node('in_sm', 'spark_max', 80, 36, { canId: 12, label: L('Intake sürücü', 'Intake controller') }),
+      node('in_neo', 'neo', 96, 34, { label: L('Intake motoru', 'Intake motor') }),
     ],
   }
   const wire = (a: PortRef, b: PortRef, paired = false) => { p = addWire(p, a, b, paired) }
@@ -94,13 +98,13 @@ export function subsystemRobot(): Project {
     wire(['sh_bot', `can_${s}_2`], ['in_sm', `can_${s}_1`])
     wire(['in_sm', `can_${s}_2`], ['pdh', `can_${s}_1`])
   }
-  p = addZone(p, { name: 'Kontrol', description: 'roboRIO, radyo ve RSL', x: 1, y: 2, w: 36, h: 40, color: 'cyan' })
-  p = addZone(p, { name: 'Güç', description: 'Akü ve 120 A ana şalter', x: 1, y: 46, w: 42, h: 18, color: 'orange' })
-  p = addZone(p, { name: 'Shooter', description: 'İki Kraken X60, ters yönde döner', x: 76, y: 2, w: 58, h: 24, color: 'red' })
+  p = addZone(p, { name: L('Kontrol', 'Control'), description: L('roboRIO, radyo ve RSL', 'roboRIO, radio and RSL'), x: 1, y: 2, w: 36, h: 40, color: 'cyan' })
+  p = addZone(p, { name: L('Güç', 'Power'), description: L('Akü ve 120 A ana şalter', 'Battery and 120 A main breaker'), x: 1, y: 46, w: 42, h: 18, color: 'orange' })
+  p = addZone(p, { name: 'Shooter', description: L('İki Kraken X60, ters yönde döner', 'Two Kraken X60 spinning opposite ways'), x: 76, y: 2, w: 58, h: 24, color: 'red' })
   p = addZone(p, { name: 'Intake', description: 'SPARK MAX + NEO', x: 76, y: 30, w: 58, h: 24, color: 'green' })
-  p = addNote(p, { text: 'Shooter motorları 40 A şalter ve 12 AWG kabloyla beslenir. CAN ID: 10 ve 11.', x: 114, y: 6, w: 18, h: 12, color: 'red' })
-  p = addNote(p, { text: 'Intake NEO faz kabloları A-B-C sırasıyla SPARK MAX çıkışlarına gider. CAN ID: 12.', x: 114, y: 34, w: 18, h: 12, color: 'green' })
-  p = addNote(p, { text: 'CAN zinciri roboRIO\'dan başlar, PDH\'de biter. PDH sonlandırması açık.', x: 50, y: 48, w: 22, h: 8 })
+  p = addNote(p, { text: L('Shooter motorları 40 A şalter ve 12 AWG kabloyla beslenir. CAN ID: 10 ve 11.', 'Shooter motors are fed by 40 A breakers and 12 AWG wire. CAN ID: 10 and 11.'), x: 114, y: 6, w: 18, h: 12, color: 'red' })
+  p = addNote(p, { text: L('Intake NEO faz kabloları A-B-C sırasıyla SPARK MAX çıkışlarına gider. CAN ID: 12.', 'Intake NEO phase wires go to the SPARK MAX outputs in A-B-C order. CAN ID: 12.'), x: 114, y: 34, w: 18, h: 12, color: 'green' })
+  p = addNote(p, { text: L('CAN zinciri roboRIO\'dan başlar, PDH\'de biter. PDH sonlandırması açık.', 'The CAN chain starts at the roboRIO and ends at the PDH. PDH termination is on.'), x: 50, y: 48, w: 22, h: 8 })
   return p
 }
 
@@ -112,7 +116,8 @@ export function subsystemRobot(): Project {
  * Every wire has explicit waypoints (grid cells) so each run keeps its own lane; lanes are computed from catalog pin
  * positions and part sizes, so they follow recalibrated pins.
  */
-export function swerveRobot(): Project {
+export function swerveRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
   type Pt = [number, number]
   const K = catalog.kraken_x60!
   const GAP = 4 // cells between the two Krakens of a module
@@ -120,33 +125,33 @@ export function swerveRobot(): Project {
     ({ id, device, x, y, rotation: 0, ...extra })
   // X, Y: top-left of the module's drive Kraken; the steer Kraken sits GAP cells to its right, the CANcoder beyond.
   const modules = [
-    { key: 'fl', name: 'Ön Sol', X: 4, Y: 14, left: true, id: 10, ch: ['ch10', 'ch11'] },
-    { key: 'bl', name: 'Arka Sol', X: 4, Y: 48, left: true, id: 40, ch: ['ch18', 'ch19'] },
-    { key: 'fr', name: 'Ön Sağ', X: 102, Y: 14, left: false, id: 20, ch: ['ch09', 'ch08'] },
-    { key: 'br', name: 'Arka Sağ', X: 102, Y: 48, left: false, id: 30, ch: ['ch01', 'ch00'] },
+    { key: 'fl', name: L('Ön Sol', 'Front left'), X: 4, Y: 14, left: true, id: 10, ch: ['ch10', 'ch11'] },
+    { key: 'bl', name: L('Arka Sol', 'Back left'), X: 4, Y: 48, left: true, id: 40, ch: ['ch18', 'ch19'] },
+    { key: 'fr', name: L('Ön Sağ', 'Front right'), X: 102, Y: 14, left: false, id: 20, ch: ['ch09', 'ch08'] },
+    { key: 'br', name: L('Arka Sağ', 'Back right'), X: 102, Y: 48, left: false, id: 30, ch: ['ch01', 'ch00'] },
   ] as const
   const steerX = (X: number) => X + K.width + GAP
   const ccX = (X: number) => steerX(X) + K.width + 4
   const amps: Record<string, number> = { ch03: 10, ch05: 10, ch07: 10, ch12: 10, ch20: 10, ch21: 10, ch22: 10, ch23: 10 }
   for (const m of modules) for (const c of m.ch) amps[c] = 40
   let p: Project = {
-    ...emptyProject(),
-    name: 'Swerve şasi',
+    ...emptyProject(lang),
+    name: L('Swerve şasi', 'Swerve chassis'),
     nodes: [
       node('pdh', 'pdh', 80, 30, { termination: true, canId: 1, slots: amps }),
-      node('bat', 'battery', 56, 76, { label: 'Akü' }),
-      node('brk', 'main_breaker', 80, 62, { label: 'Ana şalter' }),
+      node('bat', 'battery', 56, 76, { label: L('Akü', 'Battery') }),
+      node('brk', 'main_breaker', 80, 62, { label: L('Ana şalter', 'Main breaker') }),
       node('rio', 'roborio', 30, 64),
       node('radio', 'radio', 50, 56),
       node('rsl', 'rsl', 36, 86),
-      node('enc', 'through_bore_encoder', 20, 86, { label: 'Yardımcı Enkoder' }),
+      node('enc', 'through_bore_encoder', 20, 86, { label: L('Yardımcı Enkoder', 'Spare encoder') }),
       node('ll', 'limelight_4', 104, 37.2, { label: 'Limelight' }),
       node('vrm', 'vrm', 67, 55),
-      node('pg', 'pigeon2', 67, 64, { canId: 50, label: 'Jiroskop' }),
+      node('pg', 'pigeon2', 67, 64, { canId: 50, label: L('Jiroskop', 'Gyro') }),
       ...modules.flatMap(m => [
-        node(`${m.key}_drive`, 'kraken_x60', m.X, m.Y, { canId: m.id + 1, label: `${m.name} Sürüş` }),
-        node(`${m.key}_steer`, 'kraken_x60', steerX(m.X), m.Y, { canId: m.id + 2, label: `${m.name} Dönüş` }),
-        node(`${m.key}_cc`, 'cancoder', ccX(m.X), m.Y + 4, { canId: m.id + 3, label: `${m.name} Enkoder` }),
+        node(`${m.key}_drive`, 'kraken_x60', m.X, m.Y, { canId: m.id + 1, label: L(`${m.name} Sürüş`, `${m.name} drive`) }),
+        node(`${m.key}_steer`, 'kraken_x60', steerX(m.X), m.Y, { canId: m.id + 2, label: L(`${m.name} Dönüş`, `${m.name} steer`) }),
+        node(`${m.key}_cc`, 'cancoder', ccX(m.X), m.Y + 4, { canId: m.id + 3, label: L(`${m.name} Enkoder`, `${m.name} encoder`) }),
       ]),
     ],
   }
@@ -264,9 +269,9 @@ export function swerveRobot(): Project {
   p = {
     ...p,
     zones: [
-      { id: 'z1', name: 'Sol sürüş', x: 1, y: 8.5, w: 33, h: 57, color: 'blue' },
-      { id: 'z2', name: 'Sağ sürüş', x: 99, y: 8.5, w: 33, h: 57, color: 'blue' },
-      { id: 'z3', name: 'Kontrol', x: 18, y: 54.5, w: 48, h: 42, color: 'cyan' },
+      { id: 'z1', name: L('Sol sürüş', 'Left drive'), x: 1, y: 8.5, w: 33, h: 57, color: 'blue' },
+      { id: 'z2', name: L('Sağ sürüş', 'Right drive'), x: 99, y: 8.5, w: 33, h: 57, color: 'blue' },
+      { id: 'z3', name: L('Kontrol', 'Control'), x: 18, y: 54.5, w: 48, h: 42, color: 'cyan' },
     ],
   }
   return p

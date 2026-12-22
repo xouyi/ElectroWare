@@ -16,6 +16,8 @@ export const rsl: DeviceDef = {
   abbr: 'RSL',
   description: 'Robot Signal Light: robotun açık ve etkin olduğunu gösteren, kurallarca zorunlu turuncu uyarı lambası.',
   hint: "roboRIO'nun RSL çıkışından S ucunu Lb'ye, GND ucunu N'ye bağla. La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.",
+  descriptionEn: 'Robot Signal Light: the orange warning lamp the rules require, showing the robot is on and enabled.',
+  hintEn: 'From the roboRIO RSL output connect S to Lb and GND to N. Put a short jumper between La and Lb; R709 needs it for the light to stay solid.',
   category: 'control',
   width: 6, // 45 mm
   height: 6,

@@ -17,6 +17,8 @@ export const limelight4: DeviceDef = {
   name: 'Limelight 4',
   description: "Limelight 4: hedefleri ve AprilTag'leri tanıyan akıllı kamera; sonuçları ağ üzerinden robota gönderir.",
   hint: "Güç uçlarını PDH'de 5A ya da 10A korumalı bir kanala 18–20 AWG kabloyla bağla. Ethernet'i radyonun AUX portuna ya da radyoya bağlı bir switch'e tak; PoE desteklenmez.",
+  descriptionEn: 'Limelight 4: a smart camera that finds targets and AprilTags and sends the results to the robot over the network.',
+  hintEn: 'Power it from a PDH channel protected at 5 A or 10 A with 18–20 AWG wire. Plug Ethernet into a radio AUX port or a switch on the radio; PoE is not supported.',
   shortName: 'Limelight 4',
   category: 'sensor',
   width: 10, // 80.11 mm

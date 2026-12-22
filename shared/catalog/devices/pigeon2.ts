@@ -13,6 +13,8 @@ export const pigeon2: DeviceDef = {
   name: 'Pigeon 2.0',
   description: 'CTRE Pigeon 2.0: robotun yönünü ve dönüşünü ölçen jiroskop (IMU); CAN üzerinden bildirir.',
   hint: 'Gücü 6–28V veren bir çıkıştan (PDH kanalı ya da VRM 12V) al. CAN zinciri bir CANH/CANL çiftinden girer, diğerinden çıkar.',
+  descriptionEn: 'CTRE Pigeon 2.0: the gyro (IMU) that measures the robot\'s heading and rotation and reports over CAN.',
+  hintEn: 'Power it from a 6–28V output (PDH channel or VRM 12V). The CAN chain comes in on one CANH/CANL pair and leaves on the other.',
   category: 'sensor',
   width: 6, // 45 mm
   height: 6,

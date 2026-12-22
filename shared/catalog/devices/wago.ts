@@ -32,7 +32,9 @@ function splice(id: string, model: string, w: number, h: number, n: number, awg:
     id, name: `WAGO ${model} Splicing Connector`, shortName: id === 'wago' ? 'WAGO' : model, category: 'power', width: w, height: h, role: 'junction',
     image: `/devices/${id}.png`,
     description: `WAGO ${model}: kabloları vidasız birleştiren ${n} girişli, kollu ek klemensi (${awg[1]}–${awg[0]} AWG, en çok ${maxAmps} A).`,
+    descriptionEn: `WAGO ${model}: a ${n}-port lever connector that joins wires without screws (${awg[1]}–${awg[0]} AWG, ${maxAmps} A max).`,
     hint: "Kolu kaldır, soyulmuş kabloyu sonuna kadar it, kolu kapat. İçeride bütün girişler birbirine bağlıdır; PDH'de terminal başına tek kablo kuralı için bununla ek yap.",
+    hintEn: "Lift the lever, push the stripped wire all the way in, close the lever. All ports are connected inside; use it to splice, because a PDH terminal takes only one wire.",
     ports, internal: [ports.map(p => p.id)], maxAmps,
   }
 }
@@ -48,7 +50,9 @@ export const wagoFamily: DeviceDef[] = [
     id: 'wago_221_2411', name: 'WAGO 221-2411 Inline Splicing Connector', shortName: '221-2411', category: 'power',
     width: 4, height: 2, role: 'junction', maxAmps: 32, // 35.5 x 8.1 mm
     image: '/devices/wago_221_2411.png',
+    descriptionEn: 'WAGO 221-2411: an inline lever connector that joins two wires end to end (32 A max).',
     description: 'WAGO 221-2411: iki kabloyu uç uca birleştiren hat içi kollu ek klemensi (en çok 32 A).',
+    hintEn: 'Lift the levers, push a wire fully into each end, close them. Used to extend a wire or to join motor leads to controller leads.',
     hint: 'Kolları kaldır, kabloları iki uçtan sonuna kadar it, kolları kapat. Bir kabloyu uzatmak ya da motor ucunu sürücü kablosuna eklemek için kullanılır.',
     ports: [
       // Wire entries at the two ends of the body in public/devices/wago_221_2411.png.

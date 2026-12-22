@@ -35,6 +35,8 @@ export const mpm: DeviceDef = {
   name: 'REV Mini Power Module',
   description: "REV Mini Power Module: PDH'nin bir kanalından beslenip altı küçük sigortalı çıkış verir (toplam en çok 40A).",
   hint: "Girişini PDH'nin bir kanalına bağla, sensör gibi küçük yükleri çıkışlara bağla. Motor sürücüleri buraya değil, doğrudan PDH'ye bağlanır.",
+  descriptionEn: 'REV Mini Power Module: fed from one PDH channel, gives six small fused outputs (40 A total at most).',
+  hintEn: 'Connect the input to a PDH channel and small loads such as sensors to the outputs. Motor controllers go straight to the PDH, never here.',
   abbr: 'MPM',
   category: 'power',
   width: 6, // 47.6 mm

@@ -17,6 +17,8 @@ export const mainBreaker: DeviceDef = {
   shortName: 'Main breaker',
   description: '120A ana şalter: robotun bütün gücünü açıp kesen tek devre kesici.',
   hint: "Kutupsuzdur: akünün + kablosunu bir saplamaya, PDH'nin ana + girişine giden 6 AWG kabloyu öbür saplamaya bağla.",
+  descriptionEn: '120 A main breaker: the single switch that connects and cuts all robot power.',
+  hintEn: 'It has no polarity: battery + goes to one stud, the 6 AWG wire to the PDH main + input to the other.',
   category: 'power',
   width: 6, // 48.3 mm
   height: 9, // 73.4 mm

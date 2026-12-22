@@ -19,6 +19,8 @@ export const roborio: DeviceDef = {
   abbr: 'RIO',
   description: 'NI roboRIO 2.0: robotun ana bilgisayarı. Kodu çalıştırır; CAN, DIO ve Ethernet üzerinden robotu yönetir.',
   hint: "V/C girişini PDH'de 10A'lik kendi kanalına bağla. Ethernet'i radyonun RIO portuna, CAN H/L'yi zincire, RSL'yi lambaya bağla. Her DIO başlığında S, 5V ve GND pini var.",
+  descriptionEn: 'NI roboRIO 2.0: the robot\'s main computer. It runs your code and controls the robot over CAN, DIO and Ethernet.',
+  hintEn: 'Give V/C its own 10 A PDH channel. Ethernet goes to the radio RIO port, CAN H/L to the chain, RSL to the lamp. Each DIO header has S, 5V and GND.',
   category: 'control',
   // Square box to match the 1:1 image; the body (146 x 143 mm) fills ~92% of it, the rest is the image margin.
   width: 18,
