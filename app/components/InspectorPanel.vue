@@ -48,7 +48,15 @@ const onSlot = (slotId: string, v: unknown) => {
 <template>
   <div class="flex flex-col gap-3 text-sm">
     <template v-if="node && def">
+      <div v-if="def.image" class="flex h-[120px] items-center justify-center bg-muted p-2">
+        <img :src="def.image" :alt="def.name" class="size-full object-contain">
+      </div>
       <div class="font-semibold">{{ def.name }}</div>
+      <p v-if="def.description" class="text-xs text-muted-foreground">{{ def.description }}</p>
+      <div v-if="def.hint" class="flex flex-col gap-1">
+        <div class="text-xs font-semibold uppercase text-muted-foreground">Nasıl bağlanır</div>
+        <p class="text-xs">{{ def.hint }}</p>
+      </div>
       <ElfField label="Etiket">
         <ElfFieldControl>
           <ElfInput :model-value="node.label ?? ''" maxlength="40" placeholder="Örn. Sol sürüş" @change="onLabel" />

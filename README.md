@@ -41,6 +41,8 @@ Code under `shared/` uses relative imports only, so `bun test` runs it without N
 1. Create `shared/catalog/devices/<id>.ts` exporting a `DeviceDef`, and register it in `shared/catalog/index.ts`.
    Start the file with comments listing the official source URLs (manufacturer documentation or the FRC manual)
    that confirm every port, its position and polarity. Leave out pins and devices that no official source confirms.
+   Give it a Turkish `description` (what it is) and `hint` (how it is wired), each at most 240 characters; the
+   inspector shows both.
 2. Add the image: `scripts/device-image.sh <render.png> <id> [W H]` writes `public/devices/<id>.png` (cut out onto
    a transparent background, long side capped at 1024px). With the catalog width and height in cells (`W H`) it also
    trims the device and pads it to that aspect ratio. Point the device's `image` field at it. Without an image the
