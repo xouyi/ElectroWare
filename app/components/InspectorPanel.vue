@@ -3,10 +3,13 @@ import { catalog, shortOf } from '../../shared/catalog'
 import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
 import { ZONE_COLORS, nodesInZone } from '../../shared/project'
-import type { ProjectNode, ZoneColor } from '../../shared/project'
+import type { ProjectNode } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 import { FUSE_OPTIONS } from '../../shared/engine/fuses'
+import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/splice'
+
+const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
 
 const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, align, distribute, copySelection, duplicate } = useProject()
 const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
@@ -19,7 +22,6 @@ const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.valu
   const n = project.value.nodes.find(x => x.id === id)!
   return { id, text: n.label ?? shortOf(catalog[n.device]) ?? n.device }
 }))
-const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor', orange: 'Turuncu', cyan: 'Turkuaz' }
 
 // Moving the part changes only x and y, which the inspector does not show: keep the old object so it does not re-render.
 const node = computed<ProjectNode | undefined>((old) => {
@@ -29,6 +31,13 @@ const node = computed<ProjectNode | undefined>((old) => {
 })
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
 const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
+// "Ek yap" in the wire inspector: what a splice would use, or why it cannot be made.
+const splicing = computed(() => {
+  const w = wire.value
+  if (!w) return undefined
+  const dev = spliceDevice(project.value, w), mate = pairOf(project.value, w)
+  return { why: spliceRefusal(project.value, w.id), name: dev ? spliceName(dev) : '', pair: !!mate && !spliceRefusal(project.value, mate.id) }
+})
 const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id) : undefined))
 // A PDH has 24 slots: list the ones in use (fused or wired) unless the user asks for all of them.
 const allSlots = ref(false)
@@ -178,6 +187,13 @@ const onSlot = (slotId: string, v: unknown) => {
         </ElfSelect>
       </ElfField>
       <ElfButton v-if="wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">Rotayı sıfırla</ElfButton>
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap gap-2">
+          <ElfButton variant="outline" size="sm" :disabled="!!splicing?.why" :title="splicing?.why ?? `Kabloyu ortasından kesip ${splicing?.name} takar; üçüncü giriş dal için boş kalır`" @click="emit('splice', wire.id, false)">Ek yap</ElfButton>
+          <ElfButton v-if="splicing?.pair" variant="outline" size="sm" title="Çiftin iki kablosuna da ek yapar" @click="emit('splice', wire.id, true)">Çifte ek yap</ElfButton>
+        </div>
+        <p v-if="splicing?.why" class="text-xs text-muted-foreground">Ek yapılamaz: {{ splicing.why }}</p>
+      </div>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Sil</ElfButton>
     </template>
 

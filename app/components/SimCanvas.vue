@@ -10,10 +10,12 @@ import { autoRoute, route, toPath } from '../../shared/route'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
 import type { Project } from '../../shared/project'
-import { elbow } from '../../shared/wireEdit'
+import { spliceCompatible, spliceDevice, spliceName, spliceRefusal, wireKind } from '../../shared/splice'
+import { elbow, simplify } from '../../shared/wireEdit'
 import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { pinSizes } from '../utils/pins'
+import type { MenuTarget } from '../utils/menuTarget'
 import { useWireRouter, wireEnd } from '../utils/wireRouter'
 import { useFlowPoint } from '../utils/flowPoint'
 import type { BoxOf } from '../utils/wireRouter'
@@ -23,10 +25,11 @@ import WireEdge from './WireEdge.vue'
 import type { WireData } from './WireBody.vue'
 import NoteLayer from './NoteLayer.vue'
 import ZoneLayer from './ZoneLayer.vue'
+import SimMenu from './SimMenu.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
-const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, copySelection, paste, duplicate } = useProject()
+const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, copySelection, paste, duplicate } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
@@ -149,7 +152,7 @@ const edges = computed<Edge<WireData>[]>((old) => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
-      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
+      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
         callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
@@ -191,7 +194,9 @@ function onConnect(c: Connection) {
 // Backspace drops the last corner. Dragging from pin to pin still makes an automatically routed wire.
 const SNAP = 12
 // `steps` counts the points each click added (a click may add an elbow plus the corner), so Backspace undoes a whole click.
-interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef }
+// `wire` is a wire under the pointer that a click would splice and end on (ok: it takes this wire kind and a WAGO fits);
+// `style` is the colour and gauge a branch from a splice keeps.
+interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef; wire?: { id: string; at: Pt; ok: boolean; text: string }; style?: { awg: number; color: string } }
 const drawing = ref<Drawing | null>(null)
 // DeviceNode dims incompatible pins and lights the one a click would take.
 provide('sim-draw', drawing)
@@ -293,9 +298,15 @@ function onClickCapture(e: MouseEvent) {
   e.preventDefault()
   const at = flowAt(e)
   const { target } = pinNear(d.from, at, h)
+  const corners = d.corners.map((p): [number, number] => [p.x / CELL, p.y / CELL])
   if (target) {
-    connect(d.from, target, d.corners.map(p => [p.x / CELL, p.y / CELL]))
+    connect(d.from, target, corners, d.style)
     drawing.value = null
+    return
+  }
+  // Ending on a wire: splice it with a WAGO and end the new wire on the connector (one undo step). A refused wire does nothing.
+  if (d.wire) {
+    if (d.wire.ok && splice(d.wire.id, routeOf, d.wire.at, { from: d.from, corners })) drawing.value = null
     return
   }
   if (h) return
@@ -323,11 +334,61 @@ function onPointerMove(e: PointerEvent) {
   const { target, near } = pinNear(d.from, d.cursor, handleAt(e.target))
   if (d.target?.[0] !== target?.[0] || d.target?.[1] !== target?.[1]) d.target = target
   d.near = near
+  // A wire under the pointer, with no pin in reach, can be ended on.
+  const id = !target && !near ? (e.target as Element | null)?.closest?.('.vue-flow__edge')?.getAttribute('data-id') ?? undefined : undefined
+  if (id !== d.wire?.id) d.wire = id ? wireTarget(d.from, id, d.cursor) : undefined
+  else if (d.wire) d.wire.at = d.cursor
 }
+/** What a click on wire `id` would do for a wire that starts at `from`: splice and end there, or why not. */
+function wireTarget(from: PortRef, id: string, at: Pt): Drawing['wire'] {
+  const w = project.value.wires.find(x => x.id === id), a = portOf(from[0], from[1])
+  if (!w || !a) return undefined
+  const text = (ok: boolean, t: string) => ({ id, at, ok, text: t })
+  if ([w.from, w.to].some(r => r[0] === from[0] && r[1] === from[1])) return text(false, 'başlangıç ucu')
+  if (!spliceCompatible(a.kind, wireKind(project.value, w))) return text(false, 'uyumsuz')
+  const dev = spliceDevice(project.value, w)
+  return dev ? text(true, `ek yap: ${spliceName(dev)}`) : text(false, spliceRefusal(project.value, id) ?? 'ek yapılamaz')
+}
+const routeOf = (id: string) => routes.value.get(id)
+// The wire a click would splice lights up like a chosen one.
+const spliceHover = computed(() => (drawing.value?.wire?.ok ? drawing.value.wire.id : undefined))
 function cancelDraw(e: Event) {
   if (!drawing.value) return
   e.preventDefault()
   drawing.value = null
+}
+
+// Right-click menu: what is under the pointer decides its items. While a wire is being drawn (or a zone or note is armed)
+// right-click keeps its old meaning (cancel) and opens no menu; the trigger is disabled then.
+const menuTarget = ref<MenuTarget | null>(null)
+const menuOpen = ref(false)
+let menuClient: Pt = { x: 0, y: 0 }
+function onContextMenuCapture(e: MouseEvent) {
+  cancelDraw(e)
+  if (drawing.value || armed.value) return
+  if (onOverlay(e)) { e.preventDefault(); return }
+  const el = (e.target as Element | null)?.closest?.('.vue-flow__edge, .vue-flow__node, .sim-note, .sim-zone, .sim-zone-head')
+  const id = el?.getAttribute('data-id') ?? undefined
+  const at = flowAt(e)
+  menuClient = { x: e.clientX, y: e.clientY }
+  chooser.value = null
+  if (!el || !id) { menuTarget.value = { kind: 'canvas', at }; return }
+  const s = selection.value
+  // An unselected object is selected first; one that is part of the selection keeps the whole selection.
+  if (el.classList.contains('vue-flow__edge')) { select({ wireId: id }); menuTarget.value = { kind: 'wire', id, at } }
+  else if (el.classList.contains('vue-flow__node')) {
+    if (s.nodeId !== id && !groupIds.value.has(id)) select({ nodeId: id })
+    menuTarget.value = { kind: 'node', id, at }
+  }
+  else if (el.classList.contains('sim-note')) {
+    if (s.noteId !== id && !s.noteIds?.includes(id)) select({ noteId: id })
+    menuTarget.value = { kind: 'note', id, at }
+  }
+  else { select({ zoneId: id }); menuTarget.value = { kind: 'zone', id, at } }
+}
+/** "Buradan kablo çek": the splice is made; a wire now starts from the connector's free port. */
+function onBranch(nodeId: string, free: string, style: { awg: number; color: string }, at: Pt) {
+  drawing.value = { from: [nodeId, free], corners: [], steps: [], cursor: at, client: menuClient, style }
 }
 
 /**
@@ -363,6 +424,7 @@ const drawTag = computed(() => {
     const name = h && portName(project.value, h)
     return name && r ? { text: `${name} · tıkla: kablo başlat`, ok: true, x: hoverClient.value.x - r.left + 14, y: hoverClient.value.y - r.top + 14 } : null
   }
+  if (d.wire && !d.target && !d.near) return { text: d.wire.text, ok: d.wire.ok, x: d.client.x - (r?.left ?? 0) + 14, y: d.client.y - (r?.top ?? 0) + 14 }
   const q = d.target ?? d.near
   const name = q && portName(project.value, q)
   return q && name && r ? { text: d.target ? name : `${name} · ${refusal(d.from, q)}`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
@@ -453,6 +515,7 @@ function onDrop(e: DragEvent) {
 }
 
 function onKey(e: KeyboardEvent) {
+  if (menuOpen.value) return
   const t = e.target as HTMLElement | null
   if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
   if (chooser.value && e.key === 'Escape') {
@@ -642,6 +705,8 @@ const keysOpen = ref(false)
 const KEYS: [string, string][] = [
   ['Uca tıkla', 'Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir'],
   ['Esc / sağ tık', 'Çizimi ya da seçimi bırak'],
+  ['Sağ tık', 'Parçada, kabloda, alanda, notta ya da boş yerde: menü (çizim sırasında iptal eder)'],
+  ['Çizerken kabloya tıkla', 'Kabloyu WAGO ile ek yapıp yeni kabloyu orada bitir'],
   ['Backspace', 'Çizerken son köşeyi sil'],
   ['Shift+tık', 'Parçayı seçime ekle ya da çıkar (Ctrl+tık da olur)'],
   ['Shift+sürükle', 'Boş yerde kutu çiz: içindeki parçaları seç'],
@@ -671,200 +736,214 @@ async function openExample(make: () => Project) {
 }
 
 // After a new project lands, its parts need a frame or two to be measured before the fit can see them.
-defineExpose({ focusNode, routes, fitView: async () => { await nextTick(); await settled(); fitAll() } })
+/** Splices a wire (and its pair) in the middle of its longest run; the inspector's "Ek yap" buttons. */
+function spliceMid(id: string, pair = false) {
+  const q = simplify(routes.value.get(id) ?? [])
+  const len = (i: number) => Math.hypot(q[i + 1]!.x - q[i]!.x, q[i + 1]!.y - q[i]!.y)
+  let k = 0
+  for (let i = 1; i < q.length - 1; i++) if (len(i) > len(k)) k = i
+  if (q.length > 1) splice(id, routeOf, { x: (q[k]!.x + q[k + 1]!.x) / 2, y: (q[k]!.y + q[k + 1]!.y) / 2 }, { pair })
+}
+defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTick(); await settled(); fitAll() } })
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="relative size-full"
-    :class="shiftHeld && !drawing && '[&_.vue-flow__pane]:cursor-crosshair!'"
-    @dragover.prevent
-    @drop.prevent="onDrop"
-    @pointerdown.capture="onPointerDownCapture"
-    @click.capture="onClickCapture"
-    @contextmenu.capture="cancelDraw"
-    @pointermove="onPointerMove"
-    @pointerleave="pointer = undefined"
-  >
-    <svg class="absolute size-0" aria-hidden="true">
-      <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>
-    </svg>
-    <VueFlow
-      id="sim"
-      :nodes="nodes"
-      :edges="edges"
-      :node-types="{ device: markRaw(DeviceNode) }"
-      :edge-types="{ wire: markRaw(WireEdge) }"
-      :connection-mode="ConnectionMode.Loose"
-      :is-valid-connection="isValidConnection"
-      :connection-radius="12"
-      :connect-on-click="false"
-      snap-to-grid
-      :node-drag-threshold="0"
-      :snap-grid="[CELL, CELL]"
-      :delete-key-code="null"
-      :selection-key-code="null"
-      :multi-selection-key-code="null"
-      :zoom-on-double-click="false"
-      :min-zoom="0.2"
-      :max-zoom="4"
-      :default-viewport="{ x: 40, y: 40, zoom: 1 }"
-      fit-view-on-init
-      class="bg-card"
-      @connect="onConnect"
-      @move="onMove"
-      :elements-selectable="false"
-      @node-drag="onDrag"
-      @node-drag-stop="onDragStop"
-      @node-click="({ node, event }) => !mod(event as MouseEvent) && select({ nodeId: node.id })"
-      @edge-click="onEdgeClick"
-      @pane-click="select({})"
-    >
-      <template #zoom-pane>
-        <ZoneLayer @drag="zoneDrag = $event" />
-        <NoteLayer :zone-drag="zoneDrag" />
-        <div
-          v-if="rubber"
-          data-export-skip
-          class="pointer-events-none absolute border-2 border-dashed"
-          :style="{ left: `${rubber.x * CELL}px`, top: `${rubber.y * CELL}px`, width: `${rubber.w * CELL}px`, height: `${rubber.h * CELL}px`, zIndex: 3000, borderColor: armed?.kind === 'zone' ? `var(--color-zone-${armed.color})` : 'var(--elf-primary)', background: 'color-mix(in srgb, var(--elf-primary) 10%, transparent)' }"
-        />
-        <div
-          v-if="box"
-          data-export-skip
-          class="pointer-events-none absolute border border-dashed border-primary"
-          :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, zIndex: 3000, background: 'color-mix(in srgb, var(--elf-primary) 8%, transparent)' }"
-        />
-        <svg v-if="drawing" data-export-skip class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
-          <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
-          <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2.5" stroke-dasharray="6 3" stroke-linejoin="round" />
-          <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
-          <rect v-if="draw?.pending" :x="draw.pending.x - 4" :y="draw.pending.y - 4" width="8" height="8" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" />
-        </svg>
-        <div
-          v-if="tagInfo && wireTag"
-          data-export-skip
-          class="pointer-events-none absolute w-max max-w-72 border border-border bg-card p-1.5 text-xs text-foreground"
-          :style="{ left: `${wireTag.x + 12 / viewport.zoom}px`, top: `${wireTag.y + 12 / viewport.zoom}px`, transform: `scale(${1 / viewport.zoom})`, transformOrigin: '0 0', zIndex: 3000 }"
-        >
-          <div class="font-semibold">{{ tagInfo.title }}</div>
-          <div class="flex items-center gap-1.5">
-            <span class="inline-block size-3 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${tagInfo.colorId})` }" />{{ tagInfo.awg }} AWG · {{ tagInfo.colorName }}
-          </div>
-          <div class="text-muted-foreground">{{ tagInfo.from }} → {{ tagInfo.to }}</div>
-          <div v-if="tagInfo.fuse" class="text-muted-foreground">{{ tagInfo.fuse }}</div>
-        </div>
-      </template>
-      <!-- offset = dot radius puts both layers' dot centres on grid points, so every 5th dot lines up with the minor grid. -->
-      <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
-      <Background id="major" variant="dots" :gap="CELL * 5" :size="2.5" :offset="1.25" color="var(--color-grid-dot-major)" />
-      <MiniMap
-        pannable
-        zoomable
-        node-color="var(--elf-input)"
-        node-stroke-color="var(--elf-border)"
-        mask-color="color-mix(in srgb, var(--elf-background) 60%, transparent)"
-        :width="160"
-        :height="110"
-        :node-border-radius="0"
-      />
-    </VueFlow>
-    <!-- Wires under one click: pick the one meant; hovering a row lights it on the canvas. -->
-    <div
-      v-if="chooser"
-      data-export-skip
-      data-overlay
-      role="listbox"
-      aria-label="Buradaki kablolar"
-      class="absolute z-30 w-max max-w-[28rem] border border-border bg-background py-1 text-xs"
-      :style="{ left: `${chooser.x}px`, top: `${chooser.y}px` }"
-      @pointerdown.stop
-      @click.stop
-      @mouseleave="chooser.peek = undefined"
-    >
-      <div class="px-2 pb-1 text-muted-foreground">Burada {{ chooserRows.length }} kablo var · Esc: kapat</div>
-      <button
-        v-for="w in chooserRows"
-        :key="w.id"
-        type="button"
-        role="option"
-        class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent"
-        @mouseenter="chooser.peek = w.id"
-        @click.stop="pickWire(w.id, chooser.at)"
+  <ElfContextMenu @update:open="menuOpen = $event">
+    <ElfContextMenuTrigger as-child :disabled="!!drawing || !!armed">
+      <div
+        ref="root"
+        class="relative size-full"
+        :class="shiftHeld && !drawing && '[&_.vue-flow__pane]:cursor-crosshair!'"
+        @dragover.prevent
+        @drop.prevent="onDrop"
+        @pointerdown.capture="onPointerDownCapture"
+        @click.capture="onClickCapture"
+        @contextmenu.capture="onContextMenuCapture"
+        @pointermove="onPointerMove"
+        @pointerleave="pointer = undefined"
       >
-        <span class="inline-block size-3 shrink-0 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${w.colorId})` }" />
-        <span class="min-w-0 truncate">{{ w.from }} → {{ w.to }}</span>
-        <span class="ml-auto shrink-0 font-mono text-muted-foreground">{{ w.awg }} AWG</span>
-      </button>
-    </div>
-    <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
-    <div data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
-      <button type="button" class="px-2 py-1 hover:bg-accent" title="Uzaklaş (−)" aria-label="Uzaklaş" @click="zoomOut({ duration: 150 })">−</button>
-      <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" aria-label="Yakınlık">{{ Math.round(viewport.zoom * 100) }}%</span>
-      <button type="button" class="px-2 py-1 hover:bg-accent" title="Yakınlaş (+)" aria-label="Yakınlaş" @click="zoomIn({ duration: 150 })">+</button>
-      <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Hepsini sığdır (F)" @click="fitAll">Sığdır</button>
-      <button
-        type="button"
-        class="border-l border-border px-2 py-1 hover:bg-accent disabled:opacity-40"
-        title="Seçili öğeye yakınlaş"
-        :disabled="!selection.nodeId && !selection.wireId && !selection.nodeIds?.length"
-        @click="zoomToSelection"
-      >Seçime git</button>
-      <ElfPopover v-model:open="keysOpen">
-        <ElfPopoverTrigger as-child>
-          <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Kısayollar (?)">Kısayollar</button>
-        </ElfPopoverTrigger>
-        <ElfPopoverContent side="top" align="start" class="w-96 p-3 text-xs">
-          <div class="mb-2 font-semibold">Kısayollar</div>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <template v-for="[k, v] in KEYS" :key="k">
-              <dt class="font-mono whitespace-nowrap">{{ k }}</dt>
-              <dd class="text-muted-foreground">{{ v }}</dd>
-            </template>
-          </dl>
-        </ElfPopoverContent>
-      </ElfPopover>
-    </div>
-    <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
-    <div v-if="!project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-      <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
-        <h2 class="mb-2 font-semibold">Tuval boş</h2>
-        <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
-          <li>Soldaki listeden bir parçaya <span class="text-foreground">tıkla</span> ya da onu tuvale <span class="text-foreground">sürükle</span>.</li>
-          <li>Kablo için bir <span class="text-foreground">uca tıkla</span>, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.</li>
-          <li>Birden çok parça için <span class="text-foreground">Shift</span> ile tıkla ya da boş yerde Shift ile sürükle; Ctrl+C / Ctrl+V ile kopyala.</li>
-          <li>Bitince üstteki <span class="text-foreground">Doğrula</span> ile devreyi denetle.</li>
-        </ol>
-        <div class="mb-1 text-xs text-muted-foreground">Ya da hazır bir örnekle başla:</div>
-        <div class="flex flex-wrap gap-2">
-          <ElfButton size="sm" variant="outline" @click="openExample(swerveRobot)">Örnek aç: Swerve şasi</ElfButton>
-          <ElfButton size="sm" variant="outline" @click="openExample(subsystemRobot)">Örnek aç: Shooter ve intake</ElfButton>
+        <svg class="absolute size-0" aria-hidden="true">
+          <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>
+        </svg>
+        <VueFlow
+          id="sim"
+          :nodes="nodes"
+          :edges="edges"
+          :node-types="{ device: markRaw(DeviceNode) }"
+          :edge-types="{ wire: markRaw(WireEdge) }"
+          :connection-mode="ConnectionMode.Loose"
+          :is-valid-connection="isValidConnection"
+          :connection-radius="12"
+          :connect-on-click="false"
+          snap-to-grid
+          :node-drag-threshold="0"
+          :snap-grid="[CELL, CELL]"
+          :delete-key-code="null"
+          :selection-key-code="null"
+          :multi-selection-key-code="null"
+          :zoom-on-double-click="false"
+          :min-zoom="0.2"
+          :max-zoom="4"
+          :default-viewport="{ x: 40, y: 40, zoom: 1 }"
+          fit-view-on-init
+          class="bg-card"
+          @connect="onConnect"
+          @move="onMove"
+          :elements-selectable="false"
+          @node-drag="onDrag"
+          @node-drag-stop="onDragStop"
+          @node-click="({ node, event }) => !mod(event as MouseEvent) && select({ nodeId: node.id })"
+          @edge-click="onEdgeClick"
+          @pane-click="select({})"
+        >
+          <template #zoom-pane>
+            <ZoneLayer @drag="zoneDrag = $event" />
+            <NoteLayer :zone-drag="zoneDrag" />
+            <div
+              v-if="rubber"
+              data-export-skip
+              class="pointer-events-none absolute border-2 border-dashed"
+              :style="{ left: `${rubber.x * CELL}px`, top: `${rubber.y * CELL}px`, width: `${rubber.w * CELL}px`, height: `${rubber.h * CELL}px`, zIndex: 3000, borderColor: armed?.kind === 'zone' ? `var(--color-zone-${armed.color})` : 'var(--elf-primary)', background: 'color-mix(in srgb, var(--elf-primary) 10%, transparent)' }"
+            />
+            <div
+              v-if="box"
+              data-export-skip
+              class="pointer-events-none absolute border border-dashed border-primary"
+              :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, zIndex: 3000, background: 'color-mix(in srgb, var(--elf-primary) 8%, transparent)' }"
+            />
+            <svg v-if="drawing" data-export-skip class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
+              <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
+              <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2.5" stroke-dasharray="6 3" stroke-linejoin="round" />
+              <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
+              <rect v-if="drawing.wire && !drawing.target" :x="snapHalf(drawing.wire.at.x) - 6" :y="snapHalf(drawing.wire.at.y) - 6" width="12" height="12" fill="none" :stroke="drawing.wire.ok ? 'var(--elf-primary)' : 'var(--elf-muted-foreground)'" stroke-width="2" />
+            <rect v-if="draw?.pending" :x="draw.pending.x - 4" :y="draw.pending.y - 4" width="8" height="8" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" />
+            </svg>
+            <div
+              v-if="tagInfo && wireTag"
+              data-export-skip
+              class="pointer-events-none absolute w-max max-w-72 border border-border bg-card p-1.5 text-xs text-foreground"
+              :style="{ left: `${wireTag.x + 12 / viewport.zoom}px`, top: `${wireTag.y + 12 / viewport.zoom}px`, transform: `scale(${1 / viewport.zoom})`, transformOrigin: '0 0', zIndex: 3000 }"
+            >
+              <div class="font-semibold">{{ tagInfo.title }}</div>
+              <div class="flex items-center gap-1.5">
+                <span class="inline-block size-3 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${tagInfo.colorId})` }" />{{ tagInfo.awg }} AWG · {{ tagInfo.colorName }}
+              </div>
+              <div class="text-muted-foreground">{{ tagInfo.from }} → {{ tagInfo.to }}</div>
+              <div v-if="tagInfo.fuse" class="text-muted-foreground">{{ tagInfo.fuse }}</div>
+            </div>
+          </template>
+          <!-- offset = dot radius puts both layers' dot centres on grid points, so every 5th dot lines up with the minor grid. -->
+          <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
+          <Background id="major" variant="dots" :gap="CELL * 5" :size="2.5" :offset="1.25" color="var(--color-grid-dot-major)" />
+          <MiniMap
+            pannable
+            zoomable
+            node-color="var(--elf-input)"
+            node-stroke-color="var(--elf-border)"
+            mask-color="color-mix(in srgb, var(--elf-background) 60%, transparent)"
+            :width="160"
+            :height="110"
+            :node-border-radius="0"
+          />
+        </VueFlow>
+        <!-- Wires under one click: pick the one meant; hovering a row lights it on the canvas. -->
+        <div
+          v-if="chooser"
+          data-export-skip
+          data-overlay
+          role="listbox"
+          aria-label="Buradaki kablolar"
+          class="absolute z-30 w-max max-w-[28rem] border border-border bg-background py-1 text-xs"
+          :style="{ left: `${chooser.x}px`, top: `${chooser.y}px` }"
+          @pointerdown.stop
+          @click.stop
+          @mouseleave="chooser.peek = undefined"
+        >
+          <div class="px-2 pb-1 text-muted-foreground">Burada {{ chooserRows.length }} kablo var · Esc: kapat</div>
+          <button
+            v-for="w in chooserRows"
+            :key="w.id"
+            type="button"
+            role="option"
+            class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent"
+            @mouseenter="chooser.peek = w.id"
+            @click.stop="pickWire(w.id, chooser.at)"
+          >
+            <span class="inline-block size-3 shrink-0 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${w.colorId})` }" />
+            <span class="min-w-0 truncate">{{ w.from }} → {{ w.to }}</span>
+            <span class="ml-auto shrink-0 font-mono text-muted-foreground">{{ w.awg }} AWG</span>
+          </button>
+        </div>
+        <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
+        <div data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
+          <button type="button" class="px-2 py-1 hover:bg-accent" title="Uzaklaş (−)" aria-label="Uzaklaş" @click="zoomOut({ duration: 150 })">−</button>
+          <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" aria-label="Yakınlık">{{ Math.round(viewport.zoom * 100) }}%</span>
+          <button type="button" class="px-2 py-1 hover:bg-accent" title="Yakınlaş (+)" aria-label="Yakınlaş" @click="zoomIn({ duration: 150 })">+</button>
+          <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Hepsini sığdır (F)" @click="fitAll">Sığdır</button>
+          <button
+            type="button"
+            class="border-l border-border px-2 py-1 hover:bg-accent disabled:opacity-40"
+            title="Seçili öğeye yakınlaş"
+            :disabled="!selection.nodeId && !selection.wireId && !selection.nodeIds?.length"
+            @click="zoomToSelection"
+          >Seçime git</button>
+          <ElfPopover v-model:open="keysOpen">
+            <ElfPopoverTrigger as-child>
+              <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Kısayollar (?)">Kısayollar</button>
+            </ElfPopoverTrigger>
+            <ElfPopoverContent side="top" align="start" class="w-96 p-3 text-xs">
+              <div class="mb-2 font-semibold">Kısayollar</div>
+              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <template v-for="[k, v] in KEYS" :key="k">
+                  <dt class="font-mono whitespace-nowrap">{{ k }}</dt>
+                  <dd class="text-muted-foreground">{{ v }}</dd>
+                </template>
+              </dl>
+            </ElfPopoverContent>
+          </ElfPopover>
+        </div>
+        <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
+        <div v-if="!project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
+            <h2 class="mb-2 font-semibold">Tuval boş</h2>
+            <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
+              <li>Soldaki listeden bir parçaya <span class="text-foreground">tıkla</span> ya da onu tuvale <span class="text-foreground">sürükle</span>.</li>
+              <li>Kablo için bir <span class="text-foreground">uca tıkla</span>, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.</li>
+              <li>Birden çok parça için <span class="text-foreground">Shift</span> ile tıkla ya da boş yerde Shift ile sürükle; Ctrl+C / Ctrl+V ile kopyala.</li>
+              <li>Bitince üstteki <span class="text-foreground">Doğrula</span> ile devreyi denetle.</li>
+            </ol>
+            <div class="mb-1 text-xs text-muted-foreground">Ya da hazır bir örnekle başla:</div>
+            <div class="flex flex-wrap gap-2">
+              <ElfButton size="sm" variant="outline" @click="openExample(swerveRobot)">Örnek aç: Swerve şasi</ElfButton>
+              <ElfButton size="sm" variant="outline" @click="openExample(subsystemRobot)">Örnek aç: Shooter ve intake</ElfButton>
+            </div>
+          </div>
+        </div>
+        <div
+          v-if="drawTag"
+          class="pointer-events-none absolute z-20 border bg-background px-1.5 py-0.5 text-xs whitespace-nowrap"
+          :class="drawTag.ok ? 'border-primary text-foreground' : 'border-border text-muted-foreground'"
+          :style="{ left: `${drawTag.x}px`, top: `${drawTag.y}px` }"
+        >{{ drawTag.text }}</div>
+        <div
+          v-if="armed"
+          class="absolute inset-0 z-10 cursor-crosshair"
+          aria-hidden="true"
+          @pointerdown.prevent="armDown"
+          @pointermove="armMove"
+          @pointerup="armUp"
+          @pointercancel="armCancel"
+          @contextmenu.prevent.stop="armCancel"
+          @wheel="armWheel"
+        />
+        <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 w-max -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
+          {{ armed.kind === 'zone' ? 'Alanı çizmek için tuvalde sürükle' : 'Notu çizmek için tuvalde sürükle' }} · Esc: vazgeç
+        </div>
+        <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
+          Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler
         </div>
       </div>
-    </div>
-    <div
-      v-if="drawTag"
-      class="pointer-events-none absolute z-20 border bg-background px-1.5 py-0.5 text-xs whitespace-nowrap"
-      :class="drawTag.ok ? 'border-primary text-foreground' : 'border-border text-muted-foreground'"
-      :style="{ left: `${drawTag.x}px`, top: `${drawTag.y}px` }"
-    >{{ drawTag.text }}</div>
-    <div
-      v-if="armed"
-      class="absolute inset-0 z-10 cursor-crosshair"
-      aria-hidden="true"
-      @pointerdown.prevent="armDown"
-      @pointermove="armMove"
-      @pointerup="armUp"
-      @pointercancel="armCancel"
-      @contextmenu.prevent="armCancel"
-      @wheel="armWheel"
-    />
-    <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 w-max -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
-      {{ armed.kind === 'zone' ? 'Alanı çizmek için tuvalde sürükle' : 'Notu çizmek için tuvalde sürükle' }} · Esc: vazgeç
-    </div>
-    <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-      Köşe için boş alana, bitirmek için bir uca tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler
-    </div>
-  </div>
+    </ElfContextMenuTrigger>
+    <SimMenu :target="menuTarget" @branch="onBranch" @fit="fitAll" />
+  </ElfContextMenu>
 </template>

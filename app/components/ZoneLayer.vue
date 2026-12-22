@@ -93,6 +93,7 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
       v-for="z in shown"
       :key="z.id"
       class="sim-zone absolute border border-dashed"
+      :data-id="z.id"
       :style="{
         left: `${z.x * CELL}px`,
         top: `${z.y * CELL}px`,
@@ -136,6 +137,7 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
       v-for="z in shown"
       :key="z.id"
       class="sim-zone-head absolute"
+      :data-id="z.id"
       :style="{ left: `${z.x * CELL}px`, top: `${z.y * CELL}px`, '--zone': `var(--color-zone-${z.color ?? 'slate'})` }"
     >
       <!-- Tab and description share one row above the zone's top edge, as wide as the zone. -->

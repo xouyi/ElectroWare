@@ -10,7 +10,7 @@ import type { Pt } from '../../shared/route'
 import type { Project } from '../../shared/project'
 
 const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
-const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; routes: Map<string, Pt[]> }>()
+const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; spliceMid: (id: string, pair?: boolean) => void; routes: Map<string, Pt[]> }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
 const printImage = ref('')
@@ -176,7 +176,7 @@ function askNew(next: () => Project) {
       <aside v-else class="flex min-h-0 flex-col border-l border-border">
         <section class="min-h-0 flex-1 overflow-y-auto p-3">
           <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili öğe</h2>
-          <InspectorPanel />
+          <InspectorPanel @splice="(id, pair) => canvas?.spliceMid(id, pair)" />
         </section>
         <section class="max-h-[45%] min-h-0 shrink-0 overflow-y-auto border-t border-border p-3">
           <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Bulgular</h2>

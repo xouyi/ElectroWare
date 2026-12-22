@@ -5,7 +5,7 @@ import type { ShallowRef } from 'vue'
 import type { Wire } from '../../shared/project'
 import { route, splitLeads, toPath, toRoundedPath } from '../../shared/route'
 import { WIRE_STROKE } from '../../shared/wire'
-import { chain, movable, moveCorner, moveSegment, simplify, turns, withCorner } from '../../shared/wireEdit'
+import { chain, movable, moveCorner, moveSegment, pointOnRun, simplify, turns, withCorner } from '../../shared/wireEdit'
 import { wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
@@ -138,9 +138,7 @@ function finishWith(el: SVGElement, move: (ev: PointerEvent) => void) {
 function addCorner(k: number, e: MouseEvent) {
   const seg = segments.value.find(x => x.i === k)
   if (!seg) return
-  const p = flowAt(e)
-  const at = seg.horiz ? { x: snap(p.x), y: seg.a.y } : { x: seg.a.x, y: snap(p.y) }
-  patchWire(props.id, { waypoints: toCells(withCorner(f.value, k, at)) })
+  patchWire(props.id, { waypoints: toCells(withCorner(f.value, k, pointOnRun(f.value, k, flowAt(e), snap))) })
 }
 
 function removeCorner(i: number) {

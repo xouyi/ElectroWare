@@ -65,6 +65,7 @@ function finish(n: Note, e: Event, keep: boolean) {
       v-for="n in shown"
       :key="n.id"
       class="sim-note nodrag nopan pointer-events-auto absolute cursor-move overflow-hidden border"
+      :data-id="n.id"
       :style="{
         left: `${n.x * CELL}px`,
         top: `${n.y * CELL}px`,

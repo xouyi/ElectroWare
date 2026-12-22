@@ -4,9 +4,11 @@ import { validate } from '../../shared/engine/validate'
 import { suggestFuses } from '../../shared/engine/fuses'
 import type { Finding } from '../../shared/engine/validate'
 import { createHistory } from '../../shared/history'
-import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
+import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
+import { removeJoining, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
+import type { Pt } from '../../shared/route'
 import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, parseClip, pasteClip, removeGroup } from '../../shared/group'
 import type { Align, Clip } from '../../shared/group'
 import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
@@ -145,18 +147,47 @@ export function useProject() {
     deleteSelection() {
       const { nodeId, wireId, zoneId, noteId, nodeIds, noteIds } = selection.value
       if (nodeIds || noteIds) commit(p => removeGroup(p, nodeIds ?? [], noteIds ?? []))
-      else if (nodeId) commit(p => removeNode(p, nodeId))
+      // A splice connector that joins two wires of one kind leaves one wire behind.
+      else if (nodeId) commit(p => removeJoining(p, nodeId))
       else if (wireId) commit(p => ({ ...p, wires: p.wires.filter(w => w.id !== wireId) }))
       else if (zoneId) commit(p => removeZone(p, zoneId))
       else if (noteId) commit(p => removeNote(p, noteId))
       selection.value = {}
     },
     /** Adds the wire (and its pair) and selects it, so the inspector shows its gauge and colour and its handles show. */
-    connect(from: PortRef, to: PortRef, waypoints: [number, number][] = []) {
+    connect(from: PortRef, to: PortRef, waypoints: [number, number][] = [], style?: { awg: number; color: string }) {
       const before = project.value.wires.length
-      commit(p => addWire(p, from, to, paired.value, waypoints))
+      commit(p => addWire(p, from, to, paired.value, waypoints, style))
       const added = project.value.wires[before]
       if (added) selection.value = { wireId: added.id }
+    },
+    /**
+     * Cuts a wire where `at` (canvas px) is and puts a WAGO 221 on the cut: one undo step. `routeOf` gives a wire's drawn
+     * route. `pair` splices the +/- or CANH/CANL partner too (two connectors). With `from`, a wire from that pin to the
+     * connector's free port (the corners drawn so far) is added in the same step. Returns the connector's id and free
+     * port, or undefined (with a toast) when the wire cannot be spliced.
+     */
+    splice(wireId: string, routeOf: (id: string) => Pt[] | undefined, at: Pt, opts: { pair?: boolean; from?: PortRef; corners?: [number, number][] } = {}): { nodeId: string; free: string; style: { awg: number; color: string } } | undefined {
+      const line = routeOf(wireId)
+      const why = !line ? 'Kablo henüz çizilmedi.' : spliceRefusal(project.value, wireId)
+      if (why || !line) { toast(why!, { variant: 'destructive' }); return undefined }
+      let out: { nodeId: string; free: string; style: { awg: number; color: string } } | undefined
+      let wireSel: string | undefined
+      commit((p) => {
+        const pairs = opts.pair ? splicePair(p, wireId, routeOf, at) : undefined
+        if (opts.pair && !pairs) return p
+        const one = pairs ? undefined : spliceWire(p, wireId, line, at)
+        const next = pairs?.project ?? one?.project
+        if (!next) return p
+        out = { nodeId: pairs?.nodeIds[0] ?? one!.nodeId, free: one?.free ?? 'p2', style: one?.style ?? { awg: 12, color: 'red' } }
+        if (!opts.from) return next
+        const joined = addWire(next, opts.from, [out.nodeId, out.free], paired.value, opts.corners)
+        wireSel = joined.wires.at(-1)?.id
+        return joined
+      })
+      if (!out) return undefined
+      selection.value = wireSel ? { wireId: wireSel } : { nodeId: out.nodeId }
+      return out
     },
     patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
     patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p) => {
@@ -200,6 +231,8 @@ export function useProject() {
       const s = history.redo(project.value)
       if (s) { set(s); selection.value = {} }
     },
+    /** True once something was copied here (the menu offers Paste then). */
+    canPaste: () => clipboard !== undefined,
     runValidation() { findings.value = validate(project.value) },
     /** Recommended fuses in every wired, empty channel (one undo step); validation reruns if it had run. */
     suggestFuses() {

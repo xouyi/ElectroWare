@@ -1,0 +1,194 @@
+<script setup lang="ts">
+import { useVueFlow } from '@vue-flow/core'
+import type { ShallowRef } from 'vue'
+import { zoneAround } from '../../shared/group'
+import type { Align } from '../../shared/group'
+import { NOTE_MIN_H, NOTE_MIN_W, ZONE_COLORS, defaultNoteSize, nodesInZone, notesInZone, wireAwgOptions } from '../../shared/project'
+import type { Pt } from '../../shared/route'
+import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/splice'
+import { WIRE_COLORS } from '../../shared/wire'
+import { chain, nearestRun, pointOnRun, withCorner } from '../../shared/wireEdit'
+import { wireInfo } from '../../shared/wireInfo'
+import type { MenuTarget } from '../utils/menuTarget'
+
+const props = defineProps<{ target: MenuTarget | null }>()
+const emit = defineEmits<{ branch: [nodeId: string, free: string, style: { awg: number; color: string }, at: Pt]; fit: [] }>()
+const CELL = 16
+const { project, selection, picked, pick, deleteSelection, copySelection, duplicate, rotateNode, patchWire, recolorZone, recolorNote, addZone, addNote, align, distribute, paste, canPaste, splice } = useProject()
+const { editing } = useDraw()
+const { viewport } = useVueFlow('sim')
+// Routes of every wire as drawn (set by SimCanvas).
+const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
+const routeOf = (id: string) => routes.value.get(id)
+
+const ALIGN: [Align, string][] = [['left', 'Sola'], ['hcenter', 'Yatay ortala'], ['right', 'Sağa'], ['top', 'Üste'], ['vcenter', 'Dikey ortala'], ['bottom', 'Alta']]
+const t = computed(() => props.target)
+const at = computed(() => t.value?.at ?? { x: 0, y: 0 })
+const count = computed(() => picked().nodes.length + picked().notes.length)
+const tid = computed(() => (t.value && 'id' in t.value ? t.value.id : undefined))
+const wire = computed(() => (t.value?.kind === 'wire' ? project.value.wires.find(w => w.id === tid.value) : undefined))
+const zone = computed(() => (t.value?.kind === 'zone' ? project.value.zones?.find(z => z.id === tid.value) : undefined))
+const note = computed(() => (t.value?.kind === 'note' ? project.value.notes?.find(n => n.id === tid.value) : undefined))
+const fixedColor = computed(() => !!(wire.value && wireInfo(project.value, wire.value.id, false)?.fixedColor))
+// What a splice would use, and why not when it cannot be done.
+const splicing = computed(() => {
+  const w = wire.value
+  if (!w) return undefined
+  const why = spliceRefusal(project.value, w.id)
+  const dev = spliceDevice(project.value, w)
+  const mate = pairOf(project.value, w)
+  return { why, name: dev ? spliceName(dev) : '', pair: !!mate && !spliceRefusal(project.value, mate.id) }
+})
+
+const cellOf = (p: Pt) => ({ x: p.x / CELL, y: p.y / CELL })
+// A name or text field opens only once the menu has let go of the focus (it traps focus until it is gone, and would steal it back).
+let after: (() => void) | undefined
+const edit = (kind: 'zone' | 'note', id: string | undefined) => { if (id) after = () => { editing.value = { kind, id } } }
+function released(e: Event) {
+  e.preventDefault()
+  after?.()
+  after = undefined
+}
+
+function addCorner() {
+  const w = wire.value, line = w && routeOf(w.id)
+  if (!w || !line) return
+  const kept = w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL }))
+  const f = chain(line, kept)
+  const k = nearestRun(f, at.value)
+  const snap = (v: number) => Math.round(v / (CELL / 2)) * (CELL / 2)
+  patchWire(w.id, { waypoints: withCorner(f, k, pointOnRun(f, k, at.value, snap)).map(p => [p.x / CELL, p.y / CELL]) })
+}
+function branch() {
+  const w = wire.value
+  const made = w && splice(w.id, routeOf, at.value)
+  if (made) emit('branch', made.nodeId, made.free, made.style, at.value)
+}
+function enclose() {
+  const { nodes, notes } = picked()
+  const r = zoneAround(project.value, nodes, notes)
+  if (!r) return
+  addZone({ name: '', ...r, color: 'slate' })
+  edit('zone', selection.value.zoneId)
+}
+function newZone(name: string, color: (typeof ZONE_PRESETS)[number]['color']) {
+  const c = cellOf(at.value)
+  addZone({ name: name === 'Boş alan' ? '' : name, x: Math.round(c.x - 8), y: Math.round(c.y - 5), w: 16, h: 10, color })
+  edit('zone', selection.value.zoneId)
+}
+function newNote() {
+  const c = cellOf(at.value), s = defaultNoteSize(viewport.value.zoom)
+  addNote({ text: '', x: Math.round(c.x - s.w / 2), y: Math.round(c.y - s.h / 2), w: Math.max(NOTE_MIN_W, s.w), h: Math.max(NOTE_MIN_H, s.h) })
+  edit('note', selection.value.noteId)
+}
+const selectAll = () => pick(project.value.nodes.map(n => n.id), (project.value.notes ?? []).map(n => n.id))
+const cut = () => { if (copySelection()) deleteSelection() }
+</script>
+
+<template>
+  <!-- Focus stays where the action leaves it: no return to the canvas, the field an action opens takes it. -->
+  <ElfContextMenuContent v-if="t" class="w-56" @close-auto-focus="released">
+    <template v-if="t.kind === 'node'">
+      <ElfContextMenuItem @select="copySelection()">Kopyala<ElfContextMenuShortcut>Ctrl+C</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="cut">Kes<ElfContextMenuShortcut>Ctrl+X</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="duplicate()">Çoğalt<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem v-if="count === 1" @select="rotateNode(t.id)">Döndür<ElfContextMenuShortcut>R</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuSub v-if="count > 1">
+        <ElfContextMenuSubTrigger>Hizala</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubContent>
+          <ElfContextMenuItem v-for="[mode, label] in ALIGN" :key="mode" @select="align(mode)">{{ label }}</ElfContextMenuItem>
+          <ElfContextMenuSeparator v-if="count > 2" />
+          <ElfContextMenuItem v-if="count > 2" @select="distribute('x')">Yatay eşit aralık</ElfContextMenuItem>
+          <ElfContextMenuItem v-if="count > 2" @select="distribute('y')">Dikey eşit aralık</ElfContextMenuItem>
+        </ElfContextMenuSubContent>
+      </ElfContextMenuSub>
+      <ElfContextMenuItem @select="enclose">Alan içine al</ElfContextMenuItem>
+      <ElfContextMenuSeparator />
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+    </template>
+
+    <template v-else-if="t.kind === 'wire' && wire">
+      <ElfContextMenuItem @select="addCorner">Köşe ekle</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="wire.waypoints.length" @select="patchWire(wire.id, { waypoints: [] })">Rotayı sıfırla</ElfContextMenuItem>
+      <ElfContextMenuSub v-if="!fixedColor">
+        <ElfContextMenuSubTrigger>Renk</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubContent>
+          <ElfContextMenuRadioGroup :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
+            <ElfContextMenuRadioItem v-for="c in WIRE_COLORS" :key="c.id" :value="c.id">
+              <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ c.name }}
+            </ElfContextMenuRadioItem>
+          </ElfContextMenuRadioGroup>
+        </ElfContextMenuSubContent>
+      </ElfContextMenuSub>
+      <ElfContextMenuSub>
+        <ElfContextMenuSubTrigger>Kalınlık (AWG)</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubContent>
+          <ElfContextMenuRadioGroup :model-value="String(wire.awg)" @update:model-value="patchWire(wire.id, { awg: Number($event) })">
+            <ElfContextMenuRadioItem v-for="a in wireAwgOptions(project, wire)" :key="a" :value="String(a)">{{ a }} AWG</ElfContextMenuRadioItem>
+          </ElfContextMenuRadioGroup>
+        </ElfContextMenuSubContent>
+      </ElfContextMenuSub>
+      <ElfContextMenuSeparator />
+      <template v-if="splicing?.why">
+        <ElfContextMenuLabel class="text-xs font-normal text-muted-foreground">Ek yapılamaz: {{ splicing.why }}</ElfContextMenuLabel>
+      </template>
+      <template v-else>
+        <ElfContextMenuItem @select="splice(wire.id, routeOf, at)">Ek yap<ElfContextMenuShortcut>{{ splicing?.name }}</ElfContextMenuShortcut></ElfContextMenuItem>
+        <ElfContextMenuItem v-if="splicing?.pair" @select="splice(wire.id, routeOf, at, { pair: true })">Çifte ek yap</ElfContextMenuItem>
+        <ElfContextMenuItem @select="branch">Buradan kablo çek</ElfContextMenuItem>
+      </template>
+      <ElfContextMenuSeparator />
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+    </template>
+
+    <template v-else-if="t.kind === 'zone' && zone">
+      <ElfContextMenuItem @select="edit('zone', zone.id)">Yeniden adlandır</ElfContextMenuItem>
+      <ElfContextMenuSub>
+        <ElfContextMenuSubTrigger>Renk</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubContent>
+          <ElfContextMenuRadioGroup :model-value="zone.color ?? 'slate'" @update:model-value="recolorZone(zone.id, $event as (typeof ZONE_COLORS)[number])">
+            <ElfContextMenuRadioItem v-for="c in ZONE_COLORS" :key="c" :value="c">
+              <span class="mr-2 inline-block size-3" :style="{ background: `var(--color-zone-${c})` }" />{{ ZONE_NAMES[c] }}
+            </ElfContextMenuRadioItem>
+          </ElfContextMenuRadioGroup>
+        </ElfContextMenuSubContent>
+      </ElfContextMenuSub>
+      <ElfContextMenuItem @select="pick(nodesInZone(project, zone.id), notesInZone(project, zone.id))">İçindekileri seç</ElfContextMenuItem>
+      <ElfContextMenuSeparator />
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+    </template>
+
+    <template v-else-if="t.kind === 'note' && note">
+      <ElfContextMenuItem @select="edit('note', note.id)">Düzenle</ElfContextMenuItem>
+      <ElfContextMenuSub>
+        <ElfContextMenuSubTrigger>Renk</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubContent>
+          <ElfContextMenuRadioGroup :model-value="note.color ?? 'amber'" @update:model-value="recolorNote(note.id, $event as (typeof ZONE_COLORS)[number])">
+            <ElfContextMenuRadioItem v-for="c in ZONE_COLORS" :key="c" :value="c">
+              <span class="mr-2 inline-block size-3" :style="{ background: `var(--color-zone-${c})` }" />{{ ZONE_NAMES[c] }}
+            </ElfContextMenuRadioItem>
+          </ElfContextMenuRadioGroup>
+        </ElfContextMenuSubContent>
+      </ElfContextMenuSub>
+      <ElfContextMenuItem @select="duplicate()">Çoğalt<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuSeparator />
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+    </template>
+
+    <template v-else-if="t.kind === 'canvas'">
+      <ElfContextMenuItem :disabled="!canPaste()" @select="paste(undefined, cellOf(at))">Yapıştır<ElfContextMenuShortcut>Ctrl+V</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuSub>
+        <ElfContextMenuSubTrigger>Alan ekle</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubContent>
+          <ElfContextMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="newZone(z.name, z.color)">
+            <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ z.name }}
+          </ElfContextMenuItem>
+        </ElfContextMenuSubContent>
+      </ElfContextMenuSub>
+      <ElfContextMenuItem @select="newNote">Not ekle</ElfContextMenuItem>
+      <ElfContextMenuSeparator />
+      <ElfContextMenuItem :disabled="!project.nodes.length" @select="selectAll">Tümünü seç<ElfContextMenuShortcut>Ctrl+A</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="emit('fit')">Sığdır<ElfContextMenuShortcut>F</ElfContextMenuShortcut></ElfContextMenuItem>
+    </template>
+  </ElfContextMenuContent>
+</template>
