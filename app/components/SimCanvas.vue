@@ -63,7 +63,8 @@ async function settled() {
     last = k
   }
 }
-watch([() => guideCurrent.value?.id, focusTick, guideOpen], async ([, tick, open], [, oldTick]) => {
+// The guide is built only while it is open: reading the current item would build it on every edit.
+watch([() => (guideOpen.value ? guideCurrent.value?.id : undefined), focusTick, guideOpen], async ([, tick, open], [, oldTick]) => {
   if (!open || (tick === oldTick && Date.now() - lastUserMove < 2000)) return
   await settled()
   const ids = highlight.value.current.nodeIds
@@ -72,6 +73,22 @@ watch([() => guideCurrent.value?.id, focusTick, guideOpen], async ([, tick, open
 
 // Parts inside a zone being moved ride along until the drop commits the move.
 const zoneDrag = ref<ZoneDrag | null>(null)
+/**
+ * The previous data object of a node or wire when nothing in it changed (fields compared by identity, arrays by
+ * content), so moving one part does not re-render every other part and wire on the canvas.
+ */
+function stable<T extends object>(cache: Map<string, T>, id: string, next: T): T {
+  const old = cache.get(id)
+  const same = old && Object.keys(next).every((k) => {
+    const a = old[k as keyof T], b = next[k as keyof T]
+    return a === b || (Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b))
+  })
+  if (same) return old
+  cache.set(id, next)
+  return next
+}
+const nodeData = new Map<string, DeviceData>()
+const wireData = new Map<string, WireData>()
 const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
   id: n.id,
   type: 'device',
@@ -79,13 +96,13 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
     ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
     : { x: n.x * CELL, y: n.y * CELL },
   selected: selection.value.nodeId === n.id,
-  data: {
+  data: stable(nodeData, n.id, {
     node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id),
     current: highlight.value.curNodes.has(n.id),
     dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
-    callout: guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
-  },
+    callout: guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
+  }),
 })))
 
 // Part bodies for wire routing, kept as the same array until a part moves, turns, appears or goes.
@@ -121,10 +138,10 @@ const edges = computed<Edge<WireData>[]>(() => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
+      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
-        callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined },
+        callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
     }
   })
 })

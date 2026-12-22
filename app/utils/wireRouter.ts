@@ -10,6 +10,18 @@ export const CELL = 16
 export type WireEnd = RouteEnd & { dir: Pt }
 export type BoxOf = Box & { id: string }
 
+// Pin offsets (px) inside the turned body, per device and rotation: wireEnd runs for every wire on every drag step.
+const offsets = new Map<string, { id: string; x: number; y: number }[]>()
+function pinOffsets(def: DeviceData['def'], node: DeviceData['node']) {
+  const key = `${def.id}:${node.rotation}`
+  let v = offsets.get(key)
+  if (!v) {
+    v = def.ports.map((q) => { const r = portPosition({ ...node, x: 0, y: 0 }, def, q.id); return { id: q.id, x: r.x * CELL, y: r.y * CELL } })
+    offsets.set(key, v)
+  }
+  return v
+}
+
 /**
  * Live port centre, outward direction, body box and the part's other pins of a node Vue Flow is showing: follows the
  * node while it is dragged, before the store hears about the move.
@@ -19,12 +31,14 @@ export function wireEnd(n: GraphNode, portId: string): WireEnd {
   const turned = node.rotation === 90 || node.rotation === 270
   const [w, h] = turned ? [def.height, def.width] : [def.width, def.height]
   const { x, y } = n.computedPosition
-  const at = (id: string) => {
-    const r = portPosition({ ...node, x: 0, y: 0 }, def, id)
-    return { x: x + r.x * CELL, y: y + r.y * CELL }
+  const all = pinOffsets(def, node)
+  const me = all.find(q => q.id === portId) ?? { x: 0, y: 0 }
+  return {
+    p: { x: x + me.x, y: y + me.y },
+    dir: portDir({ x: me.x / CELL, y: me.y / CELL }, w, h),
+    box: { x, y, w: w * CELL, h: h * CELL },
+    pins: all.filter(q => q.id !== portId).map(q => ({ x: x + q.x, y: y + q.y })),
   }
-  const rel = portPosition({ ...node, x: 0, y: 0 }, def, portId)
-  return { p: at(portId), dir: portDir(rel, w, h), box: { x, y, w: w * CELL, h: h * CELL }, pins: def.ports.filter(q => q.id !== portId).map(q => at(q.id)) }
 }
 
 const BUDGET = 12 // ms of routing per task, so a drag or a drop never freezes the page
