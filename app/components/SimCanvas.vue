@@ -503,7 +503,8 @@ function onKey(e: KeyboardEvent) {
     const s = selection.value
     if (s.nodeId || s.wireId || s.zoneId || s.noteId || s.nodeIds || s.noteIds) { e.preventDefault(); deleteSelection() }
   }
-  else if (ARROWS[e.key] && canvasFocus() && (picked().nodes.length || picked().notes.length)) {
+  // A plain button keeps focus after a click (e.g. "Sol" in the inspector): arrows still nudge then.
+  else if (ARROWS[e.key] && (canvasFocus() || (document.activeElement?.tagName === 'BUTTON' && !document.activeElement.getAttribute('role'))) && (picked().nodes.length || picked().notes.length)) {
     e.preventDefault()
     const [x, y] = ARROWS[e.key]!, k = e.shiftKey ? 4 : 1
     nudge(x * k, y * k)
