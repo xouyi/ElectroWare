@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addNote, addWire, addZone, canConnect, emptyProject, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone } from './project'
+import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone } from './project'
 import type { Project } from './project'
 import { swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
@@ -253,5 +253,29 @@ describe('notes', () => {
     expect(() => parseProject({ ...JSON.parse(JSON.stringify(p)), notes: Array.from({ length: 101 }, (_, i) => ({ ...p.notes![0], id: `n${i}` })) })).toThrow()
     const z = addZone(p, { name: 'A', x: 0, y: 0, w: 4, h: 4 })
     expect(() => parseProject({ ...JSON.parse(JSON.stringify(z)), zones: [{ ...z.zones![0], description: 5 }] })).toThrow()
+  })
+})
+
+describe('freeSpot', () => {
+  test('keeps the asked cell on an empty canvas', () => {
+    expect(freeSpot(emptyProject(), 'roborio', 5, 7)).toEqual({ x: 5, y: 7 })
+  })
+  test('moves a new part off the parts already there, as close as it can', () => {
+    let p = emptyProject()
+    for (const d of ['battery', 'main_breaker', 'pdh', 'roborio']) {
+      const at = freeSpot(p, d, 0, 0)
+      p = { ...p, nodes: [...p.nodes, { id: d, device: d, x: at.x, y: at.y, rotation: 0 }] }
+    }
+    const box = (n: Project['nodes'][number]) => {
+      const d = catalog[n.device]!
+      return { x: n.x, y: n.y, r: n.x + d.width, b: n.y + d.height }
+    }
+    for (const a of p.nodes) for (const b of p.nodes) {
+      if (a === b) continue
+      const A = box(a), B = box(b)
+      expect(A.x < B.r && B.x < A.r && A.y < B.b && B.y < A.b).toBe(false)
+    }
+    // Close by: within a few part widths of the asked cell.
+    for (const n of p.nodes) expect(Math.hypot(n.x, n.y)).toBeLessThan(60)
   })
 })

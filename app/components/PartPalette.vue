@@ -2,8 +2,9 @@
 import { useVueFlow } from '@vue-flow/core'
 import { catalog } from '../../shared/catalog'
 import type { DeviceDef } from '../../shared/catalog'
+import { freeSpot } from '../../shared/project'
 
-const { addNode } = useProject()
+const { addNode, project } = useProject()
 const { armed, armZone, armNote } = useDraw()
 const { vueFlowRef, screenToFlowCoordinate } = useVueFlow('sim')
 const query = ref('')
@@ -30,11 +31,12 @@ function onDragStart(e: DragEvent, id: string) {
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'
 }
 
-/** Keyboard and click alternative to dragging: drops the part in the middle of the visible canvas. */
+/** Keyboard and click alternative to dragging: drops the part near the middle of the visible canvas, beside the parts already there. */
 function addAtCenter(d: DeviceDef) {
   const r = vueFlowRef.value?.getBoundingClientRect()
   const p = r ? screenToFlowCoordinate({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
-  addNode(d.id, Math.round(p.x / 16 - d.width / 2), Math.round(p.y / 16 - d.height / 2))
+  const at = freeSpot(project.value, d.id, Math.round(p.x / 16 - d.width / 2), Math.round(p.y / 16 - d.height / 2))
+  addNode(d.id, at.x, at.y)
 }
 </script>
 

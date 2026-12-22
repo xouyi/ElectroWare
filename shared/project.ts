@@ -333,3 +333,33 @@ export function portPosition(node: ProjectNode, def: DeviceDef, portId: string):
   const d = rotatePoint(def, node.rotation, port.x, port.y)
   return { x: node.x + d.x, y: node.y + d.y }
 }
+
+/** Box of a node in cells, turned with the part. */
+function nodeBox(n: ProjectNode) {
+  const def = catalog[n.device]
+  const turned = n.rotation === 90 || n.rotation === 270
+  const w = def ? (turned ? def.height : def.width) : 1, h = def ? (turned ? def.width : def.height) : 1
+  return { x: n.x, y: n.y, w, h }
+}
+
+/**
+ * The top-left cell nearest to (x, y) where a new `device` does not overlap any part (with a 2-cell gap), so parts
+ * added one after another by clicking land side by side rather than on top of each other.
+ */
+export function freeSpot(p: Project, device: string, x: number, y: number): { x: number; y: number } {
+  const def = catalog[device]
+  if (!def) return { x, y }
+  const GAP = 2
+  const boxes = p.nodes.map(nodeBox)
+  const free = (cx: number, cy: number) => boxes.every(b =>
+    cx + def.width + GAP <= b.x || b.x + b.w + GAP <= cx || cy + def.height + GAP <= b.y || b.y + b.h + GAP <= cy)
+  // Rings of growing radius (2-cell steps), nearest candidate first; 60 rings covers any sane canvas.
+  for (let r = 0; r <= 120; r += 2) {
+    const ring: { x: number; y: number }[] = []
+    for (let dx = -r; dx <= r; dx += 2) for (const dy of r ? [-r, r] : [0]) ring.push({ x: x + dx, y: y + dy })
+    for (let dy = -r + 2; dy <= r - 2; dy += 2) for (const dx of [-r, r]) ring.push({ x: x + dx, y: y + dy })
+    const hit = ring.filter(c => free(c.x, c.y)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
+    if (hit) return hit
+  }
+  return { x, y }
+}
