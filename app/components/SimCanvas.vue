@@ -8,6 +8,8 @@ import { canConnect, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { calloutText, itemFocus } from '../../shared/guideFocus'
+import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
+import type { Project } from '../../shared/project'
 import { elbow } from '../../shared/wireEdit'
 import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
@@ -23,7 +25,7 @@ import ZoneLayer from './ZoneLayer.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
-const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo } = useProject()
+const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
@@ -45,13 +47,26 @@ const highlight = computed(() => {
   return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: real && !!guideCurrent.value, current: f, curNodes: new Set(f.nodeIds), curWires: new Set(f.wireIds), doneWires }
 })
 
-// Pan/zoom to the current item when it changes, unless the user has just moved the view themselves.
+// Pan/zoom to the current item when it changes, unless the user has just panned or zoomed the view themselves
+// (a real move of the view: Vue Flow's move event with a source event; a plain click does not count).
 let lastUserMove = 0
-const touchView = () => { lastUserMove = Date.now() }
-watch([() => guideCurrent.value?.id, focusTick, guideOpen], ([, tick, open], [, oldTick]) => {
+const onMove = ({ event }: { event: { sourceEvent?: unknown } | WheelEvent }) => { if ('sourceEvent' in event ? event.sourceEvent : true) lastUserMove = Date.now() }
+/** Resolves once the canvas box has kept its size for two frames (the guide column opening or closing resizes it). */
+async function settled() {
+  let last = ''
+  for (let i = 0; i < 30; i++) {
+    await new Promise(r => requestAnimationFrame(r))
+    const r = root.value?.getBoundingClientRect()
+    const k = r ? `${r.width}x${r.height}` : ''
+    if (k === last) return
+    last = k
+  }
+}
+watch([() => guideCurrent.value?.id, focusTick, guideOpen], async ([, tick, open], [, oldTick]) => {
   if (!open || (tick === oldTick && Date.now() - lastUserMove < 2000)) return
+  await settled()
   const ids = highlight.value.current.nodeIds
-  if (ids.length) setTimeout(() => fitView({ nodes: ids, padding: 0.4, maxZoom: 1.5, duration: 400 }), 80)
+  if (ids.length) fitView({ nodes: ids, padding: 0.4, maxZoom: 1.5, duration: 400 })
 }, { flush: 'post' })
 
 // Parts inside a zone being moved ride along until the drop commits the move.
@@ -170,27 +185,34 @@ const allPins = computed(() => project.value.nodes.flatMap((n) => {
   return def ? def.ports.map(port => ({ ref: [n.id, port.id] as PortRef, ...(({ x, y }) => ({ x: x * CELL, y: y * CELL }))(portPosition(n, def, port.id)) })) : []
 }))
 const fits = (from: PortRef, to: PortRef) => isValidConnection({ source: from[0], sourceHandle: from[1], target: to[0], targetHandle: to[1] } as Connection)
-/** Nearest pin within SNAP screen px of the flow point (compatible one as `target`, else just `near`), the pin under the pointer first. */
+/**
+ * Nearest compatible pin within SNAP screen px of the flow point as `target` (the nearest pin of any kind as `near`).
+ * Distance decides, not the element under the pointer: enlarged neighbouring pins overlap, and the one drawn on top is
+ * not always the one the user aims at. The pin under the pointer counts only when no pin centre is in reach (a big pin
+ * at high zoom).
+ */
 function pinNear(from: PortRef, at: Pt, under?: PortRef): { target?: PortRef; near?: PortRef } {
   const r = SNAP / viewport.value.zoom
   const ranked = allPins.value.map(q => ({ ...q, d: Math.hypot(q.x - at.x, q.y - at.y) })).filter(q => q.d <= r).sort((a, b) => a.d - b.d)
-  const ok = under && fits(from, under) ? under : ranked.find(q => fits(from, q.ref))?.ref
-  return { target: ok, near: ranked[0]?.ref }
+  const ok = ranked.find(q => fits(from, q.ref))?.ref ?? (!ranked.length && under && fits(from, under) ? under : undefined)
+  return { target: ok, near: ranked[0]?.ref ?? under }
 }
-/** Nearest pin within SNAP screen px of a flow point. */
+/** Nearest pin within SNAP screen px of a flow point to start a wire from: a free one before a full neighbour. */
 function pinAt(at: Pt): PortRef | undefined {
   const r = SNAP / viewport.value.zoom
-  let best: { ref: PortRef; d: number } | undefined
-  for (const q of allPins.value) {
-    const d = Math.hypot(q.x - at.x, q.y - at.y)
-    if (d <= r && (!best || d < best.d)) best = { ref: q.ref, d }
-  }
-  return best?.ref
+  const ranked = allPins.value.map(q => ({ ref: q.ref, d: Math.hypot(q.x - at.x, q.y - at.y) })).filter(q => q.d <= r).sort((a, b) => a.d - b.d)
+  return (ranked.find(q => !portFull(project.value, q.ref)) ?? ranked[0])?.ref
+}
+/** Why a click on `to` would not finish the wire, in the words the tag shows. */
+function refusal(from: PortRef, to: PortRef): string {
+  if (from[0] === to[0] && from[1] === to[1]) return 'başlangıç ucu'
+  const a = portOf(from[0], from[1]), b = portOf(to[0], to[1])
+  if (a && b && !canConnect(a, b)) return 'uyumsuz'
+  return portFull(project.value, to) ? 'dolu' : 'uyumsuz'
 }
 function onPointerDownCapture(e: PointerEvent) {
-  lastUserMove = Date.now()
   down = { x: e.clientX, y: e.clientY }
-  pressedPin = drawing.value ? undefined : handleAt(e.target) ?? pinAt(flowAt(e))
+  pressedPin = drawing.value ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
   // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
   // starts a part drag from, so the click that follows starts the wire and the part stays put.
   if (pressedPin && !handleAt(e.target) && e.button === 0) e.preventDefault()
@@ -204,7 +226,7 @@ function onClickCapture(e: MouseEvent) {
   const d = drawing.value
   if (!d) {
     // The pin found at the press wins, so a slip of a few px before release still starts the wire from it.
-    const from = h ?? pressedPin ?? pinAt(flowAt(e))
+    const from = pressedPin ?? pinAt(flowAt(e)) ?? h
     if (!from) return
     e.stopPropagation()
     e.preventDefault()
@@ -232,7 +254,7 @@ function onClickCapture(e: MouseEvent) {
 function onPointerMove(e: PointerEvent) {
   const d = drawing.value
   if (!d) {
-    const q = e.buttons ? undefined : pinAt(flowAt(e))
+    const q = e.buttons ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
     if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
     return
   }
@@ -276,7 +298,7 @@ const drawTag = computed(() => {
   const q = d?.target ?? d?.near
   const name = d && q && portName(project.value, q)
   const r = root.value?.getBoundingClientRect()
-  return d && name && r ? { text: d.target ? name : `${name} · uyumsuz`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
+  return d && q && name && r ? { text: d.target ? name : `${name} · ${refusal(d.from, q)}`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
 })
 
 // The tag next to the wire that was clicked, in flow coordinates so it follows pan and zoom.
@@ -398,6 +420,13 @@ function armWheel(e: WheelEvent) {
   root.value?.querySelector('.vue-flow__pane')?.dispatchEvent(new WheelEvent('wheel', e))
 }
 
+async function openExample(make: () => Project) {
+  newProject(make)
+  await nextTick()
+  await settled()
+  fitView({ padding: 0.05, duration: 300 })
+}
+
 defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
 </script>
 
@@ -411,7 +440,6 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
     @click.capture="onClickCapture"
     @contextmenu.capture="cancelDraw"
     @pointermove="onPointerMove"
-    @wheel.passive="touchView"
   >
     <svg class="absolute size-0" aria-hidden="true">
       <clipPath id="sim-pin-holes" clipPathUnits="userSpaceOnUse"><path :d="pinHoles" clip-rule="evenodd" /></clipPath>
@@ -439,6 +467,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
       fit-view-on-init
       class="bg-card"
       @connect="onConnect"
+      @move="onMove"
       @node-drag-stop="onDragStop"
       @node-click="({ node }) => select({ nodeId: node.id })"
       @edge-click="onEdgeClick"
@@ -487,6 +516,22 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
         :node-border-radius="0"
       />
     </VueFlow>
+    <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
+    <div v-if="!project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+      <div class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
+        <h2 class="mb-2 font-semibold">Tuval boş</h2>
+        <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
+          <li>Soldaki listeden bir parçaya <span class="text-foreground">tıkla</span> ya da onu tuvale <span class="text-foreground">sürükle</span>.</li>
+          <li>Kablo için bir <span class="text-foreground">uca tıkla</span>, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.</li>
+          <li>Bitince üstteki <span class="text-foreground">Doğrula</span> ile devreyi denetle.</li>
+        </ol>
+        <div class="mb-1 text-xs text-muted-foreground">Ya da hazır bir örnekle başla:</div>
+        <div class="flex flex-wrap gap-2">
+          <ElfButton size="sm" variant="outline" @click="openExample(swerveRobot)">Örnek aç: Swerve şasi</ElfButton>
+          <ElfButton size="sm" variant="outline" @click="openExample(subsystemRobot)">Örnek aç: Shooter ve intake</ElfButton>
+        </div>
+      </div>
+    </div>
     <div
       v-if="drawTag"
       class="pointer-events-none absolute z-20 border bg-background px-1.5 py-0.5 text-xs whitespace-nowrap"

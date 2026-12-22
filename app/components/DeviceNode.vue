@@ -104,8 +104,7 @@ const nameFit = computed(() => Math.floor((boxW.value - 8) / (Math.max(...(def.v
 watch(() => def.value.image, () => { imgFailed.value = false })
 watch(rotation, () => nextTick(() => updateNodeInternals([props.id])))
 
-// Port labels on 16px rows collide, so they show only when they help: hover, a connection drag, or a selected device.
-const hovered = ref<string>()
+// Port labels on 16px rows collide, so they show only when they help: the pin a click would take, a connection drag, or a selected device.
 const showLabels = computed(() => props.selected || !!connectionStartHandle.value || !!draw.value)
 
 const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x ? Position.Right : Position.Left)))
@@ -185,7 +184,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
     <span
       v-for="pin in pins"
-      v-show="(showLabels && !pin.port.quietLabel) || hovered === pin.port.id"
+      v-show="(showLabels && !pin.port.quietLabel) || (hover?.[0] === id && hover[1] === pin.port.id)"
       :key="`t${pin.port.id}`"
       class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
       :style="{ left: `${pin.label.cx}px`, top: `${pin.label.cy}px`, transform: `translate(-50%, -50%)${pin.label.vertical ? ' rotate(-90deg)' : ''}` }"
@@ -215,8 +214,6 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :title="pin.port.label"
       class="sim-pin"
       :class="pinState(pin.port)"
-      @pointerenter="hovered = pin.port.id"
-      @pointerleave="hovered = undefined"
       :style="{
         left: `${pin.p.x}px`,
         top: `${pin.p.y}px`,
@@ -237,7 +234,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
   transition: scale 80ms, opacity 80ms;
 }
 
-.sim-pin:hover,
+/* No :hover scale here: the canvas lights the nearest pin (is-target), which is not always the one under the pointer. */
 .sim-pin.is-from {
   z-index: 10;
   scale: 1.6;
