@@ -24,6 +24,7 @@ onMounted(() => {
 const { open: guideOpen } = useGuide()
 const { armed, armZone, armNote } = useDraw()
 const { unit } = useSettings()
+const { incoming, manualLink, answer, dismiss, copyLink } = useShare(() => canvas.value?.fitView())
 
 const onRename = (e: Event) => {
   const el = e.target as HTMLInputElement
@@ -132,6 +133,7 @@ function askNew(next: () => Project) {
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
         <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>
+        <ElfButton variant="outline" size="sm" title="Projeyi içeren bağlantıyı kopyala" @click="copyLink">Paylaş</ElfButton>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
             <ElfButton variant="outline" size="sm">Ayarlar</ElfButton>
@@ -199,6 +201,34 @@ function askNew(next: () => Project) {
       <ElfAlertDialogFooter>
         <ElfAlertDialogCancel>Vazgeç</ElfAlertDialogCancel>
         <ElfAlertDialogAction @click="openNew">Yeni proje</ElfAlertDialogAction>
+      </ElfAlertDialogFooter>
+    </ElfAlertDialogContent>
+  </ElfAlertDialog>
+
+  <ElfAlertDialog :open="!!incoming" @update:open="v => v || dismiss()">
+    <ElfAlertDialogContent>
+      <ElfAlertDialogHeader>
+        <ElfAlertDialogTitle>Bağlantıdaki proje açılsın mı?</ElfAlertDialogTitle>
+        <ElfAlertDialogDescription>
+          "{{ incoming?.name }}" açılırsa bu tarayıcıdaki "{{ project.name }}" projesinin yerini alır.
+        </ElfAlertDialogDescription>
+      </ElfAlertDialogHeader>
+      <ElfAlertDialogFooter>
+        <ElfAlertDialogCancel>Kendi projemde kal</ElfAlertDialogCancel>
+        <ElfAlertDialogAction @click="answer(true)">Bağlantıdaki projeyi aç</ElfAlertDialogAction>
+      </ElfAlertDialogFooter>
+    </ElfAlertDialogContent>
+  </ElfAlertDialog>
+
+  <ElfAlertDialog :open="!!manualLink" @update:open="v => v || (manualLink = '')">
+    <ElfAlertDialogContent>
+      <ElfAlertDialogHeader>
+        <ElfAlertDialogTitle>Bağlantıyı kopyala</ElfAlertDialogTitle>
+        <ElfAlertDialogDescription>Tarayıcı panoya yazmaya izin vermedi ({{ manualLink.length }} karakter). Aşağıdan seçip kopyala.</ElfAlertDialogDescription>
+      </ElfAlertDialogHeader>
+      <ElfInput :model-value="manualLink" readonly aria-label="Paylaşım bağlantısı" @focus="($event.target as HTMLInputElement).select()" />
+      <ElfAlertDialogFooter>
+        <ElfAlertDialogCancel>Kapat</ElfAlertDialogCancel>
       </ElfAlertDialogFooter>
     </ElfAlertDialogContent>
   </ElfAlertDialog>
