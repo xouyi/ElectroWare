@@ -10,39 +10,50 @@
 // https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html (Wago 221 inline splicing in the kitbot)
 // All clamps are one conductor; it carries whatever is spliced into it, so ports use the any kind.
 // The 221-413 keeps the original id `wago` (saved projects reference it).
+// Images: WAGO's own top-view product renders (2000 px gallery images on the product pages above, e.g.
+// https://www.wago.com/medias/2000-9334688-DE.jpg for the 221-413; 221-412 2000-9334684, 221-415 2000-9334692,
+// 221-612 2000-9334709, 221-613 2000-9334713, 221-615 2000-9334717, 221-2411 2000-14322212), turned so the wire entries
+// face down (the inline 221-2411 lies horizontally) and cut out with scripts/device-image.sh. The printed WAGO 221 mark
+// is on the real part. Ports sit on the wire entry openings, one per pole across the measured body.
 import type { DeviceDef, PortDef } from '../types'
 
 const AWG_4: [number, number] = [12, 24]
 const AWG_6: [number, number] = [10, 20]
 
-function splice(id: string, model: string, w: number, h: number, n: number, awg: [number, number], maxAmps: number): DeviceDef {
-  // Clamps along the bottom edge; ports are numbered 1..n.
+// `body` = [left, right, bottom] of the body in public/devices/<id>.png, in cells.
+function splice(id: string, model: string, w: number, h: number, n: number, awg: [number, number], maxAmps: number,
+  body: [number, number, number]): DeviceDef {
+  // Clamps along the bottom edge, one entry opening per pole; ports are numbered 1..n.
+  const [x0, x1, yb] = body
   const ports: PortDef[] = Array.from({ length: n }, (_, i) => ({
-    id: `p${i + 1}`, label: String(i + 1), kind: 'any', x: id === 'wago' ? 0.5 + i * 0.5 : (i + 0.5) * w / n, y: h, awg,
+    id: `p${i + 1}`, label: String(i + 1), kind: 'any', x: +(x0 + (i + 0.5) * (x1 - x0) / n).toFixed(2), y: +(yb - 0.12).toFixed(2), awg,
   }))
   return {
     id, name: `WAGO ${model} Splicing Connector`, shortName: id === 'wago' ? 'WAGO' : model, category: 'power', width: w, height: h, role: 'junction',
+    image: `/devices/${id}.png`,
     description: `WAGO ${model}: kabloları vidasız birleştiren ${n} girişli, kollu ek klemensi (${awg[1]}–${awg[0]} AWG, en çok ${maxAmps} A).`,
     hint: "Kolu kaldır, soyulmuş kabloyu sonuna kadar it, kolu kapat. İçeride bütün girişler birbirine bağlıdır; PDH'de terminal başına tek kablo kuralı için bununla ek yap.",
     ports, internal: [ports.map(p => p.id)], maxAmps,
   }
 }
 
-export const wago = splice('wago', '221-413', 2, 2, 3, AWG_4, 32)
+export const wago = splice('wago', '221-413', 2, 2, 3, AWG_4, 32, [0.07, 1.93, 1.87])
 export const wagoFamily: DeviceDef[] = [
-  splice('wago_221_412', '221-412', 2, 2, 2, AWG_4, 32),
-  splice('wago_221_415', '221-415', 4, 2, 5, AWG_4, 32),
-  splice('wago_221_612', '221-612', 2, 3, 2, AWG_6, 41),
-  splice('wago_221_613', '221-613', 3, 3, 3, AWG_6, 41),
-  splice('wago_221_615', '221-615', 5, 3, 5, AWG_6, 41),
+  splice('wago_221_412', '221-412', 2, 2, 2, AWG_4, 32, [0.31, 1.69, 1.93]),
+  splice('wago_221_415', '221-415', 4, 2, 5, AWG_4, 32, [0.41, 3.59, 1.93]),
+  splice('wago_221_612', '221-612', 2, 3, 2, AWG_6, 41, [0.07, 1.93, 2.75]),
+  splice('wago_221_613', '221-613', 3, 3, 3, AWG_6, 41, [0.11, 2.89, 2.81]),
+  splice('wago_221_615', '221-615', 5, 3, 5, AWG_6, 41, [0.18, 4.82, 2.86]),
   {
     id: 'wago_221_2411', name: 'WAGO 221-2411 Inline Splicing Connector', shortName: '221-2411', category: 'power',
     width: 4, height: 2, role: 'junction', maxAmps: 32, // 35.5 x 8.1 mm
+    image: '/devices/wago_221_2411.png',
     description: 'WAGO 221-2411: iki kabloyu uç uca birleştiren hat içi kollu ek klemensi (en çok 32 A).',
     hint: 'Kolları kaldır, kabloları iki uçtan sonuna kadar it, kolları kapat. Bir kabloyu uzatmak ya da motor ucunu sürücü kablosuna eklemek için kullanılır.',
     ports: [
-      { id: 'p1', label: 'IN', kind: 'any', x: 0, y: 1, awg: AWG_4 },
-      { id: 'p2', label: 'OUT', kind: 'any', x: 4, y: 1, awg: AWG_4 },
+      // Wire entries at the two ends of the body in public/devices/wago_221_2411.png.
+      { id: 'p1', label: 'IN', kind: 'any', x: 0.25, y: 1, awg: AWG_4 },
+      { id: 'p2', label: 'OUT', kind: 'any', x: 3.75, y: 1, awg: AWG_4 },
     ],
     internal: [['p1', 'p2']],
   },
