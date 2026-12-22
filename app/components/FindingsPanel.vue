@@ -12,7 +12,7 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
 
 <template>
   <div class="flex flex-col gap-2 text-sm">
-    <p v-if="!findings" class="text-xs text-muted-foreground">Devreyi denetlemek için üstteki "Doğrula" düğmesine basın.</p>
+    <p v-if="!findings" class="text-xs text-muted-foreground">Devreyi denetlemek için üstteki "Doğrula" düğmesine bas.</p>
     <ElfBadge v-else-if="!project.nodes.length" variant="secondary" class="self-start">Tuval boş</ElfBadge>
     <ElfBadge v-else-if="!findings.length" variant="success" class="self-start">Devre temel kontrollerden geçti</ElfBadge>
     <template v-else>

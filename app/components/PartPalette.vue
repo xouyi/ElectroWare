@@ -80,7 +80,7 @@ function addAtCenter(d: DeviceDef) {
           type="button"
           draggable="true"
           class="flex cursor-grab items-center gap-2 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent active:cursor-grabbing"
-          :title="`${d.name} — sürükleyin ya da tıklayın`"
+          :title="`${d.name} — tıkla ya da tuvale sürükle`"
           @dragstart="onDragStart($event, d.id)"
           @click="addAtCenter(d)"
         >

@@ -68,7 +68,7 @@ function askNew(next: () => Project) {
   <ElfEmpty class="h-dvh lg:hidden print:hidden">
     <ElfEmptyHeader>
       <ElfEmptyTitle>Bu araç masaüstü için tasarlandı</ElfEmptyTitle>
-      <ElfEmptyDescription>Devre tasarlamak için en az 1024 piksel genişliğinde bir ekran kullanın.</ElfEmptyDescription>
+      <ElfEmptyDescription>Devre tasarlamak için en az 1024 piksel genişliğinde bir ekran kullan.</ElfEmptyDescription>
     </ElfEmptyHeader>
   </ElfEmpty>
 

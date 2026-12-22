@@ -188,7 +188,7 @@ const onSlot = (slotId: string, v: unknown) => {
         </ul>
         <p v-else class="text-xs text-muted-foreground">Bu alanda henüz parça yok.</p>
       </div>
-      <p class="text-xs text-muted-foreground">Alanı adından ya da kenarından sürükleyerek taşıyın; içindeki parçalar ve notlar da taşınır. Kenar ve köşelerden boyutlandırın. Silmek yalnızca alanı kaldırır.</p>
+      <p class="text-xs text-muted-foreground">Alanı adından ya da kenarından sürükleyerek taşı; içindeki parçalar ve notlar da taşınır. Kenar ve köşelerden boyutlandır. Silmek yalnızca alanı kaldırır.</p>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Alanı sil</ElfButton>
     </template>
 
@@ -222,7 +222,7 @@ const onSlot = (slotId: string, v: unknown) => {
           />
         </div>
       </div>
-      <p class="text-xs text-muted-foreground">Çift tıklayarak tuvalde yazın, sürükleyerek taşıyın, sağ alt köşeden boyutlandırın.</p>
+      <p class="text-xs text-muted-foreground">Çift tıklayarak tuvalde yaz, sürükleyerek taşı, sağ alt köşeden boyutlandır.</p>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Notu sil</ElfButton>
     </template>
 
@@ -231,7 +231,7 @@ const onSlot = (slotId: string, v: unknown) => {
         <div class="text-xs text-muted-foreground">Proje</div>
         <div class="font-semibold">{{ project.name }}</div>
       </div>
-      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seçin.</p>
+      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç.</p>
     </template>
   </div>
 </template>

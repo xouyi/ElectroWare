@@ -154,7 +154,7 @@ const ROLE_RANK: Partial<Record<NonNullable<DeviceDef['role']>, number>> = {
 
 export function buildGuide(p: Project): GuideStep[] {
   if (!p.nodes.length) {
-    return [{ id: 'empty', title: 'Önce parçaları yerleştirin', intro: 'Parçaları yerleştirip kabloları çiz; rehber onlardan kendiliğinden oluşur.', items: [], nodeIds: [], wireIds: [] }]
+    return [{ id: 'empty', title: 'Önce parçaları yerleştir', intro: 'Parçaları yerleştirip kabloları çiz; rehber onlardan kendiliğinden oluşur.', items: [], nodeIds: [], wireIds: [] }]
   }
   const node = (id: string) => p.nodes.find(n => n.id === id)
   const def = (id: string): DeviceDef | undefined => catalog[node(id)?.device ?? '']
