@@ -1,6 +1,7 @@
 import { toPng, toSvg } from 'html-to-image'
 
 const PAD = 48
+const LIGHT_THEME = 'seaelf'
 
 // Copying every computed property of every element made the swerve SVG about 13 MB; these are the ones the canvas uses.
 const STYLE_PROPS = [
@@ -23,8 +24,9 @@ async function shrinkImage(url: string): Promise<Blob | undefined> {
   return canvas.convertToBlob({ type: 'image/webp', quality: 0.85 })
 }
 
-/** Renders the whole circuit (not just the visible part) to a data URL, without touching the user's viewport. */
-export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
+/** Renders the whole circuit (not just the visible part) to a data URL, without touching the user's viewport.
+ *  `light` draws it with the light theme's tokens whatever theme the app shows (print, "açık zemin"). */
+export async function diagramImage(format: 'png' | 'svg', light = false): Promise<string> {
   // The pane carries the pan/zoom transform; the minimap and controls live outside it.
   const el = document.querySelector<HTMLElement>('.vue-flow__transformationpane')
   const parts = [...document.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-zone-head > div, .sim-note')]
@@ -37,6 +39,8 @@ export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
   const top = (Math.min(...rects.map(r => r.top)) - pane.top) / zoom
   const width = Math.ceil((Math.max(...rects.map(r => r.right)) - pane.left) / zoom - left + PAD * 2)
   const height = Math.ceil((Math.max(...rects.map(r => r.bottom)) - pane.top) / zoom - top + PAD * 2)
+  const theme = el.getAttribute('data-theme')
+  if (light) el.setAttribute('data-theme', LIGHT_THEME)
   const images = new Map<string, Promise<Blob | undefined>>()
   const opts = {
     includeStyleProperties: STYLE_PROPS,
@@ -49,7 +53,7 @@ export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
     },
     // Editing chrome (handles, selection frames, tags, placeholders, hit areas) carries data-export-skip.
     filter: (n: Node) => !(n instanceof Element && n.hasAttribute('data-export-skip')),
-    backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--elf-background').trim(),
+    backgroundColor: getComputedStyle(light ? el : document.documentElement).getPropertyValue('--elf-background').trim(),
     width,
     height,
     style: { width: `${width}px`, height: `${height}px`, transform: `translate(${PAD - left}px, ${PAD - top}px) scale(1)` },
@@ -65,6 +69,7 @@ export async function diagramImage(format: 'png' | 'svg'): Promise<string> {
   finally {
     layers.forEach((l, i) => l.style.setProperty('--k', kept[i]!))
     el.style.removeProperty('--nk')
+    if (light) theme === null ? el.removeAttribute('data-theme') : el.setAttribute('data-theme', theme)
   }
 }
 
@@ -79,6 +84,6 @@ export const slug = (name: string) =>
   name.toLocaleLowerCase('tr').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'proje'
 
-export async function exportDiagram(format: 'png' | 'svg', fileName: string): Promise<void> {
-  downloadUrl(await diagramImage(format), `${slug(fileName)}.${format}`)
+export async function exportDiagram(format: 'png' | 'svg', fileName: string, light = false): Promise<void> {
+  downloadUrl(await diagramImage(format, light), `${slug(fileName)}.${format}`)
 }

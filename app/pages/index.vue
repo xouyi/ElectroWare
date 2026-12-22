@@ -33,7 +33,7 @@ function saveProject() {
 
 const print = () => run(async () => {
   // An empty canvas still prints its (empty) sheet, just without a diagram.
-  printImage.value = project.value.nodes.length ? await diagramImage('png') : ''
+  printImage.value = project.value.nodes.length ? await diagramImage('png', true) : ''
   await nextTick()
   await document.querySelector<HTMLImageElement>('#print-sheet img')?.decode()
   window.print()
@@ -116,9 +116,11 @@ function askNew(next: () => Project) {
           <ElfDropdownMenuTrigger as-child>
             <ElfButton variant="outline" size="sm">Dışa Aktar</ElfButton>
           </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-48">
+          <ElfDropdownMenuContent align="end" class="w-56">
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">PNG (açık zemin)</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">SVG (açık zemin)</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="print">Yazdır / PDF</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="saveProject">Proje (JSON)</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>

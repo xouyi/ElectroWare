@@ -26,8 +26,9 @@
 }
 
 /* Light canvas: "white" wire becomes light grey so its core shows inside a dark casing. */
-html[data-theme='elfwood'],
-html[data-theme='seaelf'] {
+/* Not scoped to html: the export puts data-theme on the diagram pane alone to draw it light. */
+[data-theme='elfwood'],
+[data-theme='seaelf'] {
   --color-wire-white: #d4d4d4;
   --color-wire-casing: #404040;
   --color-grid-dot: #b4bcc8;
