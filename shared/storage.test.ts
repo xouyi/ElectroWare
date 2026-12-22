@@ -17,3 +17,16 @@ test('old keys are copied once, kept, and never overwrite new ones', () => {
   migrateStorage(s)
   expect(s.m.get('electroware:project')).toBe('B')
 })
+
+test('an old backup is not copied next to a project already saved under the new prefix', () => {
+  const s = fake({ 'novatron-sim:project': 'OLD', 'novatron-sim:project:backup': 'OLDBAK', 'electroware:project': 'NEW' })
+  migrateStorage(s)
+  expect(s.m.get('electroware:project')).toBe('NEW')
+  expect(s.m.has('electroware:project:backup')).toBe(false)
+})
+
+test('an old backup moves along with its old project', () => {
+  const s = fake({ 'novatron-sim:project': 'OLD', 'novatron-sim:project:backup': 'OLDBAK' })
+  migrateStorage(s)
+  expect(s.m.get('electroware:project:backup')).toBe('OLDBAK')
+})
