@@ -99,6 +99,8 @@ const captions = computed(() => {
     return [{ g, text, x, y, side, slotted }]
   })
 })
+// Largest font (px) at which the longest word of the name still fits the body width.
+const nameFit = computed(() => Math.floor((boxW.value - 8) / (Math.max(...(def.value.shortName ?? def.value.name).split(/\s+/).map(w => w.length)) * 0.6)))
 watch(() => def.value.image, () => { imgFailed.value = false })
 watch(rotation, () => nextTick(() => updateNodeInternals([props.id])))
 
@@ -149,7 +151,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       v-else
       class="absolute inset-0 flex justify-center overflow-hidden border border-border bg-card p-1 text-center leading-tight break-words text-muted-foreground"
       :class="def.slots?.length ? 'items-end pb-4' : 'items-center'"
-      :style="{ fontSize: `calc(10px * var(--nk, ${nameK}))` }"
+      :style="{ fontSize: `max(6px, min(calc(10px * var(--nk, ${nameK})), ${nameFit}px))` }"
     >
       {{ def.shortName ?? def.name }}
     </div>
