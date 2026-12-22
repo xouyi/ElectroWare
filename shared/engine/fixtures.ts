@@ -51,58 +51,49 @@ export function referenceRobot(): Project {
 }
 
 /**
- * A complete swerve chassis to start from: four modules (drive Kraken, steer Kraken, CANcoder) at the corners, one
- * roboRIO CAN chain through every module, the Pigeon and the PDH (terminated). The VRM (PDH 20A, R621) feeds the
- * CANcoders, two per 12V output; the Pigeon has its own 10A low-current channel; the encoder sits on DIO 0.
- * Every wire has explicit waypoints (grid cells) so each run keeps its own lane; where a lane starts straight out of a
- * pin, its waypoint is read from that pin so the drawing follows recalibrated pins.
+ * A complete swerve chassis to start from, every part upright (rotation 0): four modules (drive and steer Kraken X60,
+ * CANcoder) at the corners around the PDH, one roboRIO CAN chain through every module, the Pigeon and the PDH
+ * (terminated). The VRM (PDH 20A, R621) feeds the CANcoders from its 12V outputs; roboRIO, radio, Pigeon and Limelight
+ * each have their own 10A low-current channel; the encoder is wired 3-wire to DIO 0.
+ * Every wire has explicit waypoints (grid cells) so each run keeps its own lane; lanes are computed from catalog pin
+ * positions and part sizes, so they follow recalibrated pins.
  */
 export function swerveRobot(): Project {
   type Pt = [number, number]
-  type Frame = (x: number, y: number) => Pt
-  // A left module is laid out in a local frame; a right one is the same layout turned 180 degrees about (70, 43).
-  const left = (oy: number): Frame => (x, y) => [x, oy + y]
-  const right = (oy: number): Frame => (x, y) => [140 - x, 86 - oy - y]
-  const modules = [
-    { key: 'fl', name: 'Ön Sol', f: left(6), turned: false, id: 10 },
-    { key: 'bl', name: 'Arka Sol', f: left(52), turned: false, id: 40 },
-    { key: 'br', name: 'Arka Sağ', f: right(6), turned: true, id: 30 },
-    { key: 'fr', name: 'Ön Sağ', f: right(52), turned: true, id: 20 },
-  ] as const
+  const K = catalog.kraken_x60!
+  const GAP = 4 // cells between the two Krakens of a module
   const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}): ProjectNode =>
     ({ id, device, x, y, rotation: 0, ...extra })
-  /** A device of `w` x `h` cells at local (x, y), placed through frame `f`. */
-  const place = (f: Frame, id: string, device: string, x: number, y: number, w: number, h: number, turned: boolean, extra: Partial<ProjectNode>) => {
-    const [a, b] = f(x, y), [c, d] = f(x + w, y + h)
-    return node(id, device, Math.min(a, c), Math.min(b, d), { ...extra, rotation: turned ? 180 : 0 })
-  }
-  // In each module the upper Kraken drives; in a turned module the chain enters the lower one first.
-  const krakens = (m: (typeof modules)[number]) => (m.turned ? [`${m.key}_steer`, `${m.key}_drive`] : [`${m.key}_drive`, `${m.key}_steer`]) as [string, string]
-  const amps: Record<string, number> = { ch09: 20, ch20: 10, ch21: 10, ch22: 10 }
-  for (const c of ['ch00', 'ch01', 'ch07', 'ch08', 'ch10', 'ch11', 'ch18', 'ch19']) amps[c] = 40
+  // X, Y: top-left of the module's drive Kraken; the steer Kraken sits GAP cells to its right, the CANcoder beyond.
+  const modules = [
+    { key: 'fl', name: 'Ön Sol', X: 4, Y: 14, left: true, id: 10, ch: ['ch10', 'ch11'] },
+    { key: 'bl', name: 'Arka Sol', X: 4, Y: 48, left: true, id: 40, ch: ['ch18', 'ch19'] },
+    { key: 'fr', name: 'Ön Sağ', X: 102, Y: 14, left: false, id: 20, ch: ['ch09', 'ch08'] },
+    { key: 'br', name: 'Arka Sağ', X: 102, Y: 48, left: false, id: 30, ch: ['ch01', 'ch00'] },
+  ] as const
+  const steerX = (X: number) => X + K.width + GAP
+  const ccX = (X: number) => steerX(X) + K.width + 4
+  const amps: Record<string, number> = { ch03: 10, ch05: 10, ch07: 10, ch12: 10, ch20: 10, ch21: 10, ch22: 10, ch23: 10 }
+  for (const m of modules) for (const c of m.ch) amps[c] = 40
   let p: Project = {
     ...emptyProject(),
     name: 'Swerve şasi',
     nodes: [
-      node('pdh', 'pdh', 63, 30, { rotation: 180, termination: true, canId: 1, slots: amps }),
-      node('bat', 'battery', 34, 0, { label: 'Akü' }),
-      node('brk', 'main_breaker', 59, 12, { label: 'Ana şalter' }),
-      node('rio', 'roborio', 24, -22),
-      node('radio', 'radio', 46, -12, { rotation: 180 }),
-      node('rsl', 'rsl', 2, -4),
-      node('enc', 'through_bore_encoder', 2, -16, { label: 'Yardımcı Enkoder' }),
-      node('vrm', 'vrm', 66, 63, { rotation: 270 }),
-      node('pg', 'pigeon2', 100, -4, { rotation: 180, canId: 50, label: 'Jiroskop' }),
-      ...modules.flatMap((m) => {
-        const [first, second] = krakens(m)
-        const kraken = (id: string, y: number) => place(m.f, id, 'kraken_x60', 0, y, 14, 8, m.turned,
-          { canId: m.id + (id.endsWith('drive') ? 1 : 2), label: `${m.name} ${id.endsWith('drive') ? 'Sürüş' : 'Dönüş'}` })
-        return [
-          kraken(first, 0),
-          kraken(second, 12),
-          place(m.f, `${m.key}_cc`, 'cancoder', 17, 22, 4, 3, m.turned, { canId: m.id + 3, label: `${m.name} Enkoder` }),
-        ]
-      }),
+      node('pdh', 'pdh', 80, 30, { termination: true, canId: 1, slots: amps }),
+      node('bat', 'battery', 56, 76, { label: 'Akü' }),
+      node('brk', 'main_breaker', 80, 62, { label: 'Ana şalter' }),
+      node('rio', 'roborio', 30, 64),
+      node('radio', 'radio', 50, 56),
+      node('rsl', 'rsl', 36, 86),
+      node('enc', 'through_bore_encoder', 20, 86, { label: 'Yardımcı Enkoder' }),
+      node('ll', 'limelight_4', 104, 37.2, { label: 'Limelight' }),
+      node('vrm', 'vrm', 67, 55),
+      node('pg', 'pigeon2', 67, 64, { canId: 50, label: 'Jiroskop' }),
+      ...modules.flatMap(m => [
+        node(`${m.key}_drive`, 'kraken_x60', m.X, m.Y, { canId: m.id + 1, label: `${m.name} Sürüş` }),
+        node(`${m.key}_steer`, 'kraken_x60', steerX(m.X), m.Y, { canId: m.id + 2, label: `${m.name} Dönüş` }),
+        node(`${m.key}_cc`, 'cancoder', ccX(m.X), m.Y + 4, { canId: m.id + 3, label: `${m.name} Enkoder` }),
+      ]),
     ],
   }
   /** Canvas cell of a pin. */
@@ -118,85 +109,112 @@ export function swerveRobot(): Project {
     p = { ...p, wires: p.wires.map((w, i) => (i === n ? { ...w, waypoints, ...(awg ? { awg } : {}) } : w)) }
   }
 
-  // Main power: battery -> breaker -> PDH, battery negative straight to the PDH.
-  link(['bat', 'pos'], ['brk', 'batt'], [[61, 11], [pin('brk', 'batt')[0], 11]])
-  link(['brk', 'aux'], ['pdh', 'main_pos'], [[pin('brk', 'aux')[0], 26]])
-  link(['bat', 'neg'], ['pdh', 'main_neg'], [[58, 27]])
+  // Main power: battery -> breaker -> PDH, battery negative straight to the PDH; no lane crosses another.
+  const [bx, by] = pin('bat', 'pos')
+  link(['bat', 'pos'], ['brk', 'batt'], [[bx + 2, by], [bx + 2, 74], [78, 74], [78, 61], [pin('brk', 'batt')[0], 61]])
+  link(['brk', 'aux'], ['pdh', 'main_pos'], [[pin('brk', 'aux')[0], 72], [pin('pdh', 'main_pos')[0], 72]])
+  link(['bat', 'neg'], ['pdh', 'main_neg'], [[pin('pdh', 'main_neg')[0], pin('bat', 'neg')[1]]])
 
-  // Module power: a PDH side's lanes turn toward their Kraken in nested columns, so no two lanes cross.
-  const feed = (key: string, ports: string[], cols: number[]) => {
-    const m = modules.find(x => x.key === key)!
-    const [first, second] = krakens(m)
-    const targets: PortRef[] = m.turned
-      ? [[first, 'pos'], [first, 'neg'], [second, 'pos'], [second, 'neg']]
-      : [[first, 'neg'], [first, 'pos'], [second, 'neg'], [second, 'pos']]
-    ports.forEach((port, i) => link(['pdh', port], targets[i]!, [[cols[i]!, pin('pdh', port)[1]]]))
+  // Module power: rows above each module, one per lead; the upper PDH pin takes the inner column and the highest row
+  // and goes furthest, so no two lanes cross.
+  for (const m of modules) {
+    const [drive, steer] = [`${m.key}_drive`, `${m.key}_steer`]
+    const [a, b] = m.ch
+    const sx = steerX(m.X)
+    const plan: [string, PortRef, number][] = m.left
+      ? [[`${a}_neg`, [drive, 'neg'], m.X - 2], [`${a}_pos`, [drive, 'pos'], m.X + K.width + 1],
+          [`${b}_neg`, [steer, 'neg'], sx - 1], [`${b}_pos`, [steer, 'pos'], sx + K.width + 2]]
+      : [[`${a}_pos`, [steer, 'pos'], sx + K.width + 2], [`${a}_neg`, [steer, 'neg'], sx - 1],
+          [`${b}_pos`, [drive, 'pos'], m.X + K.width + 1], [`${b}_neg`, [drive, 'neg'], m.X - 2]]
+    plan.forEach(([port, to, col], i) => {
+      const lane = m.left ? 78 - i : 95 + i
+      link(['pdh', port], to, [[lane, m.Y - 4 + i], [col, m.Y - 4 + i]])
+    })
   }
-  feed('fl', ['ch00_neg', 'ch00_pos', 'ch01_neg', 'ch01_pos'], [53, 52, 51, 50])
-  feed('bl', ['ch08_pos', 'ch08_neg', 'ch07_pos', 'ch07_neg'].reverse(), [50, 51, 52, 53].reverse())
-  feed('br', ['ch10_neg', 'ch10_pos', 'ch11_neg', 'ch11_pos'].reverse(), [87, 86, 85, 84])
-  feed('fr', ['ch19_pos', 'ch19_neg', 'ch18_pos', 'ch18_neg'], [84, 85, 86, 87])
 
-  // Low-current channels climb a staircase of columns beside the PDH: Pigeon, radio, roboRIO.
-  const low = (port: string, to: PortRef, col: number, row: number, approach?: number) =>
-    link(['pdh', port], to, [[col, row], [approach ?? pin(to[0], to[1])[0], row]], 22)
-  low('ch22_pos', ['pg', 'pos'], 78, -11)
-  low('ch22_neg', ['pg', 'neg'], 79, -10)
-  low('ch21_pos', ['radio', 'pos'], 80, -2, 44.5)
-  low('ch21_neg', ['radio', 'neg'], 81, -3, 43.5)
-  low('ch20_pos', ['rio', 'pos'], 82, -26)
-  // The roboRIO power pins sit one above the other: the negative lead runs in along the body's top edge.
-  low('ch20_neg', ['rio', 'neg'], 83, -22)
-  p = { ...p, wires: p.wires.map(w => (w.to[0] === 'radio' || w.to[0] === 'rio' ? { ...w, awg: 18 } : w)) }
+  // CAN chain: roboRIO -> BL -> FL (round the far left) -> FR (over the top) -> BR -> Pigeon (round the bottom) -> PDH.
+  const mod = (k: string) => modules.find(m => m.key === k)!
+  const ends = (k: string) => {
+    const m = mod(k)
+    return { d: `${m.key}_drive`, c: `${m.key}_cc`, h: pin(`${m.key}_drive`, 'can_h_1')[0], l: pin(`${m.key}_drive`, 'can_l_1')[0],
+      ch: pin(`${m.key}_cc`, 'can_h_2')[0], cl: pin(`${m.key}_cc`, 'can_l_2')[0] }
+  }
+  const [bl, fl, fr, br] = ['bl', 'fl', 'fr', 'br'].map(ends) as [ReturnType<typeof ends>, ReturnType<typeof ends>, ReturnType<typeof ends>, ReturnType<typeof ends>]
+  link(['rio', 'can_h'], [bl.d, 'can_h_1'], [[28.5, pin('rio', 'can_h')[1]], [28.5, 63.5], [bl.h, 63.5]])
+  link(['rio', 'can_l'], [bl.d, 'can_l_1'], [[29, pin('rio', 'can_l')[1]], [29, 63], [bl.l, 63]])
+  link([bl.c, 'can_h_2'], [fl.d, 'can_h_1'], [[bl.ch, 62], [0, 62], [0, 28.5], [fl.h, 28.5]])
+  link([bl.c, 'can_l_2'], [fl.d, 'can_l_1'], [[bl.cl, 61.5], [0.5, 61.5], [0.5, 28], [fl.l, 28]])
+  link([fl.c, 'can_h_2'], [fr.d, 'can_h_1'], [[fl.ch, 29.5], [-1, 29.5], [-1, 7], [134, 7], [134, 28.5], [fr.h, 28.5]])
+  link([fl.c, 'can_l_2'], [fr.d, 'can_l_1'], [[fl.cl, 29], [-0.5, 29], [-0.5, 7.5], [133.5, 7.5], [133.5, 28], [fr.l, 28]])
+  link([fr.c, 'can_h_2'], [br.d, 'can_h_1'], [[fr.ch, 29.5], [133, 29.5], [133, 62.5], [br.h, 62.5]])
+  link([fr.c, 'can_l_2'], [br.d, 'can_l_1'], [[fr.cl, 29], [132.5, 29], [132.5, 62], [br.l, 62]])
+  link([br.c, 'can_h_2'], ['pg', 'can_h_1'], [[br.ch, 90.5], [53.5, 90.5], [53.5, 72.5], [pin('pg', 'can_h_1')[0], 72.5]])
+  link([br.c, 'can_l_2'], ['pg', 'can_l_1'], [[br.cl, 90], [54, 90], [54, 73], [pin('pg', 'can_l_1')[0], 73]])
+  link(['pg', 'can_h_2'], ['pdh', 'can_h_1'], [[pin('pg', 'can_h_2')[0], 74], [77, 74], [77, 59.5], [pin('pdh', 'can_h_1')[0], 59.5]])
+  link(['pg', 'can_l_2'], ['pdh', 'can_l_1'], [[pin('pg', 'can_l_2')[0], 73.5], [76.5, 73.5], [76.5, 59], [pin('pdh', 'can_l_1')[0], 59]])
 
-  // roboRIO to radio, RSL and encoder.
-  link(['rio', 'ethernet'], ['radio', 'rio'], [[pin('rio', 'ethernet')[0], -24], [44, -24]])
-  link(['rio', 'rsl_s'], ['rsl', 'lb'], [[26, -4], [26, pin('rsl', 'lb')[1] + 1]])
-  link(['rio', 'rsl_gnd'], ['rsl', 'n'], [[pin('rio', 'rsl_gnd')[0], 5]])
-  link(['rsl', 'la'], ['rsl', 'lb'], [[pin('rsl', 'la')[0], 3.5]])
-  link(['enc', 'abs'], ['rio', 'dio0'], [[20, pin('enc', 'abs')[1]]])
+  // CAN inside each module (after the chain, so an old save's first wire on a Kraken pin is still its pair 1 in): drive pair 2 -> steer pair 1 -> steer pair 2 -> CANcoder pair 1, on rows below the Krakens.
+  for (const m of modules) {
+    const [drive, steer, cc] = [`${m.key}_drive`, `${m.key}_steer`, `${m.key}_cc`]
+    const r = m.Y + K.height
+    link([drive, 'can_l_2'], [steer, 'can_l_1'], [[pin(drive, 'can_l_2')[0], r + 1], [pin(steer, 'can_l_1')[0], r + 1]])
+    link([drive, 'can_h_2'], [steer, 'can_h_1'], [[pin(drive, 'can_h_2')[0], r + 2], [pin(steer, 'can_h_1')[0], r + 2]])
+    link([steer, 'can_l_2'], [cc, 'can_l_1'], [[pin(steer, 'can_l_2')[0], r + 3], [pin(cc, 'can_l_1')[0], r + 3]])
+    link([steer, 'can_h_2'], [cc, 'can_h_1'], [[pin(steer, 'can_h_2')[0], r + 4], [pin(cc, 'can_h_1')[0], r + 4]])
+  }
 
-  // VRM on ch09; its two 12V outputs each feed two CANcoders (2a: left modules, 500mA: right modules).
-  link(['pdh', 'ch09_neg'], ['vrm', 'neg'], [[61, pin('pdh', 'ch09_neg')[1]]], 18)
-  link(['pdh', 'ch09_pos'], ['vrm', 'pos'], [[60, pin('pdh', 'ch09_pos')[1]]], 18)
-  const out = (port: string, to: string, side: 'pos' | 'neg', pts: Pt[]) => link(['vrm', port], [to, side], pts, 22)
-  const [a, b, c, d] = ['out_12v_2a_pos', 'out_12v_2a_neg', 'out_12v_500ma_pos', 'out_12v_500ma_neg'].map(x => pin('vrm', x)[0]) as [number, number, number, number]
-  // Lanes leave the output pins on rows counted from the end of the pin stub, so the two wires on one terminal part
-  // there; the second wire on each negative (positive) terminal jogs into the gap between the groups first.
-  const r = pin('vrm', 'out_12v_2a_pos')[1] + 1
-  const jog = (c - b) / 3
-  out('out_12v_2a_pos', 'bl_cc', 'pos', [[a, r], [24, r], [24, 83]])
-  out('out_12v_2a_pos', 'fl_cc', 'pos', [[a, r + 1], [26, r + 1], [26, 37]])
-  out('out_12v_2a_neg', 'fl_cc', 'neg', [[b, r + 2], [25, r + 2], [25, 38]])
-  out('out_12v_2a_neg', 'bl_cc', 'neg', [[b + jog, r], [b + jog, r + 3], [27, r + 3], [27, 84]])
-  out('out_12v_500ma_neg', 'fr_cc', 'neg', [[d, r], [110, r], [110, 2]])
-  out('out_12v_500ma_neg', 'br_cc', 'neg', [[d, r + 1], [111, r + 1], [111, 48]])
-  out('out_12v_500ma_pos', 'fr_cc', 'pos', [[c, r + 2], [112, r + 2], [112, 3]])
-  out('out_12v_500ma_pos', 'br_cc', 'pos', [[c - jog, r], [c - jog, r + 3], [113, r + 3], [113, 49]])
+  // Low-current channels (10A breakers or fuses) for the CANcoders, roboRIO, radio, VRM and Limelight. On each side the
+  // upper PDH pin turns furthest out, so the lanes nest.
+  const lead = (ch: string, to: string, pts: (side: 'pos' | 'neg') => Pt[]) => {
+    for (const side of ['pos', 'neg'] as const) link(['pdh', `${ch}_${side}`], [to, side], pts(side), 18)
+  }
+  // CANcoders: in from below, beside their CAN pins (negative on the left, positive on the right).
+  const ccFeed = (ch: string, cc: string) => {
+    const row = pin(cc, 'pos')[1] + 1.6
+    const col = (side: 'pos' | 'neg') => pin(cc, side)[0] + (side === 'neg' ? -1.5 : 1.5)
+    lead(ch, cc, side => [[col(side), pin('pdh', `${ch}_${side}`)[1]], [col(side), row], [pin(cc, side)[0], row]])
+  }
+  ccFeed('ch12', 'fl_cc')
+  ccFeed('ch20', 'bl_cc')
+  ccFeed('ch07', 'fr_cc')
+  ccFeed('ch03', 'br_cc')
+  lead('ch21', 'rio', side => side === 'pos'
+    ? [[pin('rio', 'pos')[0], pin('pdh', 'ch21_pos')[1]]]
+    // The roboRIO power pins sit one above the other: the negative lead runs in along the body's top edge.
+    : [[33, pin('pdh', 'ch21_neg')[1]], [33, 64]])
+  lead('ch22', 'radio', side => [[side === 'neg' ? 65 : 65.5, pin('pdh', `ch22_${side}`)[1]], [side === 'neg' ? 65 : 65.5, pin('radio', side)[1]]])
+  lead('ch23', 'vrm', side => [[pin('vrm', side)[0], pin('pdh', `ch23_${side}`)[1]]])
+  lead('ch05', 'll', side => [[side === 'pos' ? 102.5 : 102, pin('pdh', `ch05_${side}`)[1]], [side === 'pos' ? 102.5 : 102, pin('ll', side)[1]]])
+  // The VRM's 12V 2A output feeds the Pigeon.
+  link(['vrm', 'out_12v_2a_pos'], ['pg', 'pos'], [[66.25, 71.5], [pin('pg', 'pos')[0], 71.5]], 22)
+  link(['vrm', 'out_12v_2a_neg'], ['pg', 'neg'], [[66.75, 72], [pin('pg', 'neg')[0], 72]], 22)
 
-  // CAN chain: roboRIO -> FL -> BL -> BR -> FR -> Pigeon -> PDH (terminated).
-  link(['rio', 'can_h'], [krakens(modules[0])[0], 'can_h_1'], [[15, 0]])
-  link(['rio', 'can_l'], [krakens(modules[0])[0], 'can_l_1'], [[17, 0]])
-  modules.forEach((m, i) => {
-    const [first, second] = krakens(m)
-    const at = (pts: Pt[]) => pts.map(([x, y]) => m.f(x, y))
-    // Each Kraken takes the chain in on pair 1 and passes it on from pair 2.
-    link([first, 'can_h_2'], [second, 'can_h_1'], at([[15, 7], [15, 18]]))
-    link([first, 'can_l_2'], [second, 'can_l_1'], at([[16, 7.5], [16, 18.5]]))
-    link([second, 'can_h_2'], [`${m.key}_cc`, 'can_h_1'], at([[16, 27]]))
-    link([second, 'can_l_2'], [`${m.key}_cc`, 'can_l_1'], at([[15, 28]]))
-    const next = modules[i + 1]
-    if (!next) return
-    // FL -> BL and BR -> FR stay in one frame; BL -> BR crosses the bottom to the turned module.
-    const nh = krakens(next)[0]
-    const far = next.turned !== m.turned
-    link([`${m.key}_cc`, 'can_h_2'], [nh, 'can_h_1'], far ? [m.f(19.75, 29), [next.f(15, 0)[0], m.f(0, 29)[1]]] : at([[19.75, 29], [15, 29]]))
-    link([`${m.key}_cc`, 'can_l_2'], [nh, 'can_l_1'], far ? [m.f(18.75, 30), [next.f(17, 0)[0], m.f(0, 30)[1]]] : at([[18.75, 30], [17, 30]]))
-  })
-  link(['fr_cc', 'can_h_2'], ['pg', 'can_h_1'], [[pin('fr_cc', 'can_h_2')[0], -6]])
-  link(['fr_cc', 'can_l_2'], ['pg', 'can_l_1'], [[pin('fr_cc', 'can_l_2')[0], -7]])
-  link(['pg', 'can_h_2'], ['pdh', 'can_h_1'], [[pin('pg', 'can_h_2')[0], -8]])
-  link(['pg', 'can_l_2'], ['pdh', 'can_l_1'], [[pin('pg', 'can_l_2')[0], -9]])
+  // Ethernet: roboRIO to the radio RIO port (R703); Limelight round the right and the bottom to radio AUX1.
+  link(['rio', 'ethernet'], ['radio', 'rio'], [[pin('rio', 'ethernet')[0], 63.5], [64.6, 63.5], [64.6, pin('radio', 'rio')[1]]])
+  link(['ll', 'ethernet'], ['radio', 'aux1'], [[131.5, pin('ll', 'ethernet')[1]], [131.5, 89], [49, 89], [49, pin('radio', 'aux1')[1]]])
+
+  // RSL: S along Lb's lead row, GND to N, La-Lb jumper (WPILib wiring, R709). The two roboRIO RSL pins are stacked, so
+  // S leaves along the body's bottom edge.
+  const lbRow = pin('rsl', 'lb')[1] + 1
+  link(['rio', 'rsl_s'], ['rsl', 'lb'], [[35, 82], [35, lbRow]])
+  link(['rio', 'rsl_gnd'], ['rsl', 'n'], [[pin('rio', 'rsl_gnd')[0], 94.5], [pin('rsl', 'n')[0], 94.5]])
+  link(['rsl', 'la'], ['rsl', 'lb'], [[pin('rsl', 'la')[0], lbRow + 0.75]])
+
+  // Encoder, 3-wire on DIO 0: S, 5V and GND run down their own columns inside the roboRIO, clear of the header pins.
+  const lead1 = (port: string) => pin('rio', port)[0] - 1
+  link(['rio', 'dio0'], ['enc', 'abs'], [[lead1('dio0'), pin('enc', 'abs')[1]]])
+  link(['rio', 'dio0_5v'], ['enc', 'pos'], [[lead1('dio0_5v'), pin('enc', 'pos')[1]]])
+  link(['rio', 'dio0_gnd'], ['enc', 'neg'], [[lead1('dio0_gnd'), 94], [pin('enc', 'neg')[0], 94]])
+
+  // Subsystem areas (no electrical meaning): both drive sides and the control parts.
+  p = {
+    ...p,
+    zones: [
+      { id: 'z1', name: 'Sol sürüş', x: 1, y: 8.5, w: 33, h: 57, color: 'blue' },
+      { id: 'z2', name: 'Sağ sürüş', x: 99, y: 8.5, w: 33, h: 57, color: 'blue' },
+      { id: 'z3', name: 'Kontrol', x: 18, y: 54.5, w: 48, h: 42, color: 'amber' },
+    ],
+  }
   return p
 }
 

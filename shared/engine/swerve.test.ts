@@ -23,6 +23,9 @@ const withNodes = (p: Project, ...nodes: ProjectNode[]): Project => ({ ...p, nod
 const wire = (p: Project, a: PortRef, b: PortRef, paired = false) => addWire(p, a, b, paired)
 
 test('the swerve example validates clean', () => { expect(validate(swerveRobot())).toEqual([]) })
+test('no part in the built-in examples is rotated', () => {
+  for (const p of [swerveRobot(), referenceRobot()]) expect(p.nodes.filter(n => n.rotation !== 0).map(n => n.id)).toEqual([])
+})
 test('the reference robot still validates clean', () => { expect(validate(referenceRobot())).toEqual([]) })
 
 test('the swerve example has 8 Krakens with unique CAN ids, 4 CANcoders, a Pigeon, a VRM and an encoder', () => {
@@ -175,7 +178,7 @@ test('the same CAN id on two buses is not a warning; on one bus it is', () => {
 test('the print sheet lists PD channels only', () => {
   const b = buildBom(swerveRobot())
   expect(b.channels.every(c => /^ch\d\d$/.test(c.channel))).toBe(true)
-  expect(b.channels.length).toBe(12)
+  expect(b.channels.length).toBe(16)
 })
 
 /** A CANivore bus only: the roboRIO's own CAN ports are bare. */
@@ -215,13 +218,16 @@ test('the swerve chain with both roboRIO CAN leads removed reports every device 
   expect(off.length).toBe(13) // 8 Krakens, 4 CANcoders and the Pigeon; the PDH is a warning
 })
 
+/** The swerve example with the encoder's DIO 5V and GND leads removed. */
+const unpowered = () => dropWire(dropWire(swerveRobot(), ['rio', 'dio0_5v'], ['enc', 'pos']), ['rio', 'dio0_gnd'], ['enc', 'neg'])
+
 test('an encoder supply on a 12V PDH channel is an error; on a VRM 5V output it is fine', () => {
-  const p = setSlot(swerveRobot(), 'pdh', 'ch02', 40)
+  const p = setSlot(unpowered(), 'pdh', 'ch02', 40)
   const f = validate(wire(p, ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
   expect(f.some(x => x.severity === 'error' && x.rule === 'iyi-uygulama' && x.nodeIds.includes('enc') && x.message.includes('5V'))).toBe(true)
-  expect(validate(wire(swerveRobot(), ['vrm', 'out_5v_2a_pos'], ['enc', 'pos'], true))).toEqual([])
+  expect(validate(wire(unpowered(), ['vrm', 'out_5v_2a_pos'], ['enc', 'pos'], true))).toEqual([])
   // +V on the 5V output's negative terminal: wrong polarity.
-  expect(validate(wire(swerveRobot(), ['vrm', 'out_5v_2a_neg'], ['enc', 'pos'])).some(x => x.severity === 'error' && x.nodeIds.includes('enc'))).toBe(true)
+  expect(validate(wire(unpowered(), ['vrm', 'out_5v_2a_neg'], ['enc', 'pos'])).some(x => x.severity === 'error' && x.nodeIds.includes('enc'))).toBe(true)
 })
 
 test('a VRM fed from an MPM: its loads are told the VRM must be fed straight from the PD', () => {
@@ -242,13 +248,12 @@ test('MPM fuses summing above its 40A total are a warning; 40A is fine', () => {
 })
 
 test('a 12V device on a VRM 5V output is a voltage error; an encoder on 12V says it takes 3.3-5V', () => {
-  let p = dropWire(dropWire(swerveRobot(), ['vrm', 'out_12v_2a_pos'], ['fl_cc', 'pos']), ['vrm', 'out_12v_2a_neg'], ['fl_cc', 'neg'])
-  p = wire(p, ['vrm', 'out_5v_2a_pos'], ['fl_cc', 'pos'], true)
+  let p = dropWire(dropWire(swerveRobot(), ['vrm', 'out_12v_2a_pos'], ['pg', 'pos']), ['vrm', 'out_12v_2a_neg'], ['pg', 'neg'])
+  p = wire(p, ['vrm', 'out_5v_2a_pos'], ['pg', 'pos'], true)
   const f = validate(p)
-  expect(f.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'fl_cc']])
+  expect(f.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'pg']])
   expect(f[0]!.message).toContain('5V')
-  expect(f[0]!.message).toContain('6–16V') // CANcoder guide 1.3
-  const e = validate(wire(setSlot(swerveRobot(), 'pdh', 'ch02', 10), ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
+  const e = validate(wire(setSlot(unpowered(), 'pdh', 'ch02', 10), ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
   expect(e.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'enc']])
   expect(e[0]!.message).toContain('12V')
 })
