@@ -1,14 +1,40 @@
+<script lang="ts">
+// Shared by every wire. Going around parts costs ~1-10 ms a wire, so one task (a drag step, a drop) routes at most
+// this much; the rest keep their last route (or the plain one if their ends moved) and are retried in the next task.
+const BUDGET = 10
+const retry = ref(0)
+let spent = 0
+let queued = false
+let deferred = false
+function budgeted<T>(fn: () => T): T | undefined {
+  if (!queued) {
+    queued = true
+    setTimeout(() => {
+      queued = false
+      spent = 0
+      if (deferred) { deferred = false; retry.value++ }
+    })
+  }
+  if (spent >= BUDGET) { deferred = true; return undefined }
+  const t0 = performance.now()
+  const v = fn()
+  spent += performance.now() - t0
+  return v
+}
+</script>
+
 <script setup lang="ts">
 import { useVueFlow } from '@vue-flow/core'
 import type { EdgeProps, GraphNode } from '@vue-flow/core'
 import { portPosition } from '../../shared/project'
 import type { Wire } from '../../shared/project'
-import { portDir, route, toPath } from '../../shared/route'
+import { autoRoute, portDir, route, splitLeads, toPath } from '../../shared/route'
 import { WIRE_STROKE } from '../../shared/wire'
-import type { Pt } from '../../shared/route'
+import type { Box, Pt } from '../../shared/route'
 import type { DeviceData } from './DeviceNode.vue'
 
-export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean }
+/** `boxes`: every part body (canvas px) at its stored position, one shared array for all wires. */
+export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; boxes: (Box & { id: string })[] }
 
 const props = defineProps<EdgeProps<WireData>>()
 const { screenToFlowCoordinate } = useVueFlow()
@@ -18,28 +44,66 @@ const CELL = 16
 const width = computed(() => WIRE_STROKE[props.data.wire.awg as keyof typeof WIRE_STROKE] ?? Math.min(6, Math.max(2, 7 - props.data.wire.awg / 4)))
 const color = computed(() => `var(--color-wire-${props.data.wire.color}, var(--color-wire-white))`)
 
-/** Live port centre and outward direction: follows the node while Vue Flow drags it, before the store hears about the move. */
+/**
+ * Live port centre, outward direction, body box and the part's other pins: follows the node while Vue Flow drags
+ * it, before the store hears about the move.
+ */
 function end(n: GraphNode, portId: string) {
   const { node, def } = n.data as DeviceData
   const turned = node.rotation === 90 || node.rotation === 270
+  const [w, h] = turned ? [def.height, def.width] : [def.width, def.height]
+  const { x, y } = n.computedPosition
+  const at = (id: string) => {
+    const r = portPosition({ ...node, x: 0, y: 0 }, def, id)
+    return { x: x + r.x * CELL, y: y + r.y * CELL }
+  }
   const rel = portPosition({ ...node, x: 0, y: 0 }, def, portId)
-  const dir = portDir(rel, turned ? def.height : def.width, turned ? def.width : def.height)
-  return { p: { x: n.computedPosition.x + rel.x * CELL, y: n.computedPosition.y + rel.y * CELL }, dir }
+  return { p: at(portId), dir: portDir(rel, w, h), box: { x, y, w: w * CELL, h: h * CELL }, pins: def.ports.filter(q => q.id !== portId).map(q => at(q.id)) }
 }
+
+// Routing is the costly part: these keep their previous value when nothing changed, so re-renders (selection,
+// findings) do not re-route every wire.
+const ends = computed((old?: ReturnType<typeof end>[]) => {
+  const v = [end(props.sourceNode, props.data.wire.from[1]), end(props.targetNode, props.data.wire.to[1])]
+  return old && JSON.stringify(old) === JSON.stringify(v) ? old : v
+})
+const others = computed((old?: Box[]) => {
+  const v = props.data.boxes.filter(b => b.id !== props.source && b.id !== props.target)
+  return old?.length === v.length && v.every((b, i) => b === old[i]) ? old : v
+})
+const lane = computed(() => props.data.lane)
 
 const draft = ref<[number, number][] | null>(null)
 const waypoints = computed(() => draft.value ?? props.data.wire.waypoints)
-const ends = computed(() => [end(props.sourceNode, props.data.wire.from[1]), end(props.targetNode, props.data.wire.to[1])] as const)
 const ctrl = computed<Pt[]>(() => [
-  ends.value[0].p,
+  ends.value[0]!.p,
   ...waypoints.value.map(([x, y]) => ({ x: x * CELL, y: y * CELL })),
-  ends.value[1].p,
+  ends.value[1]!.p,
 ])
+// Last route around the parts and the inputs it was made from (compared by identity: the computeds above keep them).
+let memo: { key: unknown[]; pts: Pt[] | null } | undefined
 const pts = computed(() => {
-  const [s, t] = ends.value
-  return route(s.p, s.dir, t.p, t.dir, ctrl.value.slice(1, -1), props.data.lane)
+  void retry.value
+  const [s, t] = ends.value as [ReturnType<typeof end>, ReturnType<typeof end>]
+  const wps = waypoints.value.map(([x, y]) => ({ x: x * CELL, y: y * CELL }))
+  const plain = () => route(s.p, s.dir, t.p, t.dir, wps, lane.value)
+  // Without corners of its own a wire goes around every part; if no free path exists, the plain route stands.
+  if (wps.length) return plain()
+  const key = [s, t, others.value, lane.value]
+  if (!memo || key.some((k, i) => k !== memo!.key[i])) {
+    const next = budgeted(() => autoRoute(s, t, others.value, lane.value))
+    if (next !== undefined) memo = { key, pts: next }
+    // Out of time this task: a route whose ends have not moved stays as it was until the retry.
+    else if (!memo || memo.key[0] !== s || memo.key[1] !== t) return plain()
+  }
+  return memo.pts ?? plain()
 })
 const path = computed(() => toPath(pts.value))
+// The stretch inside each end part is drawn as a thin lead so the product image (and the pin it reaches) stays visible.
+const pieces = computed(() => {
+  const { leads, main } = splitLeads(pts.value, ends.value[0]!.box, ends.value[1]!.box)
+  return { leads: leads.filter(l => l.length > 1).map(toPath), main: toPath(main) }
+})
 function cellAt(e: MouseEvent): [number, number] {
   const p = screenToFlowCoordinate({ x: e.clientX, y: e.clientY })
   return [Math.round(p.x / CELL), Math.round(p.y / CELL)]
@@ -101,8 +165,9 @@ function dragCorner(i: number, e: PointerEvent) {
     <path v-if="data.selected" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
     <path v-if="data.flagged" :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- Casing keeps a wire visible when its colour matches the canvas (black on dark, white on light). -->
-    <path :d="path" pointer-events="none" fill="none" stroke="var(--elf-input)" :stroke-width="width + 1.5" stroke-linejoin="round" stroke-linecap="round" />
-    <path :d="path" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
+    <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-input)" :stroke-width="width + 1.5" stroke-linejoin="round" stroke-linecap="round" />
+    <path :d="pieces.main" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
+    <path v-for="(d, i) in pieces.leads" :key="i" :d="d" pointer-events="none" fill="none" :stroke="color" stroke-width="1.5" stroke-linejoin="round" />
     <!-- Wires sit above nodes; the shared clip punches a hole at every pin so a pin always wins the pointer. -->
     <path
       :d="path"

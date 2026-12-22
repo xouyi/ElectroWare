@@ -30,6 +30,17 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
   data: { node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id) },
 })))
 
+// Part bodies for wire routing, kept as the same array until a part moves, turns, appears or goes.
+const boxes = computed((old?: WireData['boxes']) => {
+  const v = project.value.nodes.flatMap((n) => {
+    const def = catalog[n.device]
+    if (!def) return []
+    const turned = n.rotation === 90 || n.rotation === 270
+    return [{ id: n.id, x: n.x * CELL, y: n.y * CELL, w: (turned ? def.height : def.width) * CELL, h: (turned ? def.width : def.height) * CELL }]
+  })
+  return old && JSON.stringify(old) === JSON.stringify(v) ? old : v
+})
+
 const edges = computed<Edge<WireData>[]>(() => {
   const pairCount = new Map<string, number>()
   const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
@@ -49,7 +60,7 @@ const edges = computed<Edge<WireData>[]>(() => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: 2000,
-      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id) },
+      data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), boxes: boxes.value },
     }
   })
 })
