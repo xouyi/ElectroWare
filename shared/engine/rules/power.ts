@@ -176,15 +176,23 @@ const wireColor: Rule = (ctx) => ctx.project.wires.flatMap((w) => {
 
 const reversed: Rule = (ctx) => {
   const seen = new Set<number>()
-  return ctx.project.wires.flatMap((w) => {
+  // A reversed pair mixes both of its nets, and the parts on it sit on both: mixed nets sharing a part are one finding.
+  const groups: { nodeIds: Set<string>; wireIds: string[] }[] = []
+  for (const w of ctx.project.wires) {
     const net = ctx.nets.of(w.from)
     const { pos, neg } = polarity(ctx, w)
-    if (seen.has(net) || !pos || !neg) return []
+    if (seen.has(net) || !pos || !neg) continue
     seen.add(net)
-    const nodeIds = [...new Set(ctx.nets.ports(net).map(r => r[0]))]
-    const wireIds = ctx.project.wires.filter(x => ctx.nets.of(x.from) === net).map(x => x.id)
-    return [err('iyi-uygulama', `Artı ve eksi aynı hatta: kutup ters ya da kısa devre (${nodeIds.map(id => nameOf(ctx.project, id)).join(', ')}).`, nodeIds, wireIds)]
-  })
+    const g = { nodeIds: new Set(ctx.nets.ports(net).map(r => r[0])), wireIds: ctx.project.wires.filter(x => ctx.nets.of(x.from) === net).map(x => x.id) }
+    for (const o of groups.filter(o => [...o.nodeIds].some(id => g.nodeIds.has(id)))) {
+      o.nodeIds.forEach(id => g.nodeIds.add(id))
+      g.wireIds.unshift(...o.wireIds)
+      groups.splice(groups.indexOf(o), 1)
+    }
+    groups.push(g)
+  }
+  return groups.map(({ nodeIds, wireIds }) => err('iyi-uygulama',
+    `Artı ve eksi aynı hatta: kutup ters ya da kısa devre (${[...nodeIds].map(id => nameOf(ctx.project, id)).join(', ')}).`, [...nodeIds], wireIds))
 }
 
 const signalLight: Rule = ({ project: p, nets }) => {

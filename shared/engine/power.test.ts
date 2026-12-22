@@ -112,7 +112,9 @@ test('a red negative wire fails R624 and names the colour in Turkish', () => {
 test('reversed polarity is an error', () => {
   let p = dropWire(dropWire(referenceRobot(), ['pdh', 'ch00_pos'], ['kr1', 'pos']), ['pdh', 'ch00_neg'], ['kr1', 'neg'])
   p = addWire(addWire(p, ['pdh', 'ch00_pos'], ['kr1', 'neg'], false), ['pdh', 'ch00_neg'], ['kr1', 'pos'], false)
-  expect(validate(p).some(x => x.severity === 'error' && x.message.includes('kutup ters'))).toBe(true)
+  const f = validate(p).filter(x => x.message.includes('kutup ters'))
+  expect(f.map(x => x.severity)).toEqual(['error'])
+  expect(f[0]!.nodeIds).toContain('kr1')
 })
 test('swapped main breaker studs give one finding without port ids', () => {
   let p = dropWire(dropWire(referenceRobot(), ['bat', 'pos'], ['brk', 'batt']), ['brk', 'aux'], ['pdh', 'main_pos'])
