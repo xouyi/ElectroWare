@@ -67,7 +67,12 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
   const dimmed = [...el.querySelectorAll<SVGElement | HTMLElement>('[data-dim]')]
   dimmed.forEach(d => d.style.opacity = '1')
   try {
-    return await (format === 'png' ? toPng(el, { ...opts, pixelRatio: 2 }) : toSvg(el, opts))
+    if (format === 'png') return await toPng(el, { ...opts, pixelRatio: 2 })
+    // toSvg paints the background on the shifted pane only, leaving part of the sheet bare: a full-size rect fills it.
+    const url = await toSvg(el, opts)
+    const at = url.indexOf(',') + 1
+    const svg = decodeURIComponent(url.slice(at)).replace(/^<svg[^>]*>/, m => `${m}<rect width="100%" height="100%" fill="${opts.backgroundColor}"/>`)
+    return url.slice(0, at) + encodeURIComponent(svg)
   }
   finally {
     layers.forEach((l, i) => l.style.setProperty('--k', kept[i]!))
