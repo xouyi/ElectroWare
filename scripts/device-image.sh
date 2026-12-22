@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Usage: scripts/device-image.sh <input.jpg|png> <deviceId> [<widthCells> <heightCells>]
-# Flattens a device render onto #050505, caps the long side at 1024px and writes public/devices/<deviceId>.png.
-# With the catalog width and height in cells, the render is also trimmed to the device, given a 4% margin and padded
-# to the catalog aspect ratio (the app stretches the image over the device box). Without them framing is kept as-is.
+# Cuts the device out of a render (the flat background connected to the image border becomes transparent), caps the
+# long side at 1024px and writes public/devices/<deviceId>.png. With the catalog width and height in cells, the device
+# is also trimmed, given a 4% margin per side and padded to the catalog aspect ratio (the app stretches the image over the device
+# box). Without them the framing is kept as-is. FUZZ (default 8%) sets how far from the corner colour still counts as
+# background: lower it if dark device edges get eaten on a dark background.
 set -euo pipefail
 
 if [ $# -ne 2 ] && [ $# -ne 4 ]; then
@@ -21,16 +23,20 @@ else
 fi
 
 out="$(dirname "$0")/../public/devices/$id.png"
+bg=$("$im" "$in" -format '%[pixel:p{0,0}]' info:)
+# Flood fill from a 1px border of the corner colour so every background region touching the edge is reached;
+# a 1px alpha erode plus a slight blur removes the light/dark fringe left by anti-aliasing.
+cut=("$im" "$in" -alpha set -bordercolor "$bg" -border 1 -fuzz "${FUZZ:-8%}" -fill none -draw 'color 0,0 floodfill'
+  -shave 1x1 -channel A -morphology Erode Disk:1 -blur 0x0.7 +channel)
 if [ $# -eq 4 ]; then
-  # Trimmed size, then the smallest canvas of the catalog aspect that holds it with a 4% margin on the long side.
-  size=$("$im" "$in" -background '#050505' -alpha remove -alpha off -fuzz 10% -trim -format '%w %h' info:)
+  # Trimmed size plus a 4% margin on each side, then grown in one direction to the catalog aspect.
+  size=$("${cut[@]}" -trim -format '%w %h' info:)
   canvas=$(echo "$size" | awk -v W="$3" -v H="$4" '{
-    m = ($1 > $2 ? $1 : $2) * 0.04; w = $1 + 2 * m; h = $2 + 2 * m
+    w = $1 * 1.08; h = $2 * 1.08
     if (w / h > W / H) h = w * H / W; else w = h * W / H
     printf "%dx%d", w + 0.5, h + 0.5 }')
-  "$im" "$in" -background '#050505' -alpha remove -alpha off -fuzz 10% -trim +repage \
-    -gravity center -extent "$canvas" -resize '1024x1024>' -strip "PNG24:$out"
+  "${cut[@]}" -trim +repage -background none -gravity center -extent "$canvas" -resize '1024x1024>' -strip "PNG32:$out"
 else
-  "$im" "$in" -background '#050505' -alpha remove -alpha off -resize '1024x1024>' -strip "PNG24:$out"
+  "${cut[@]}" -resize '1024x1024>' -strip "PNG32:$out"
 fi
 echo "wrote $out"
