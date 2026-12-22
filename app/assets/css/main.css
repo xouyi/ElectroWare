@@ -106,4 +106,6 @@ html[data-theme] {
   --color-zone-amber: #f59e0b;
   --color-zone-red: #ef4444;
   --color-zone-violet: #8b5cf6;
+  --color-zone-orange: #f97316;
+  --color-zone-cyan: #06b6d4;
 }

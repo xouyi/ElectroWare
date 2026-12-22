@@ -13,7 +13,7 @@ const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.valu
   const n = project.value.nodes.find(x => x.id === id)!
   return { id, text: n.label ?? catalog[n.device]?.shortName ?? catalog[n.device]?.name ?? n.device }
 }))
-const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor' }
+const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor', orange: 'Turuncu', cyan: 'Turkuaz' }
 
 const node = computed(() => project.value.nodes.find(n => n.id === selection.value.nodeId))
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
