@@ -93,7 +93,9 @@ test('wire items carry the zones of their two parts and the mounting step names 
   const touching = wires.filter(i => i.zones?.includes('Güç'))
   expect(touching.length).toBeGreaterThan(0)
   expect(touching.length).toBeLessThan(wires.length)
-  expect(steps[0]!.items.find(i => i.id === `mount:${pdh.id}`)!.zones).toEqual(['Güç'])
+  const zoneItem = steps[0]!.items.find(i => i.nodeIds?.includes(pdh.id))!
+  expect(zoneItem.text.startsWith('Güç: ')).toBe(true)
+  expect(zoneItem.text).toContain('REV PDH')
   expect(guideMarkdown('x', steps)).toContain('[Güç]')
 })
 
@@ -227,13 +229,26 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   expect(g.flatMap(s => s.items).find(i => i.text.startsWith('MPM 0. kanal'))?.zones).toEqual(['Kontrol'])
 })
 
+test('mount step: the two safety items first, then one item per zone, parts outside zones in one item', async () => {
+  const { addZone } = await import('./project')
+  const p0 = kitbotRobot()
+  const pdh = p0.nodes.find(n => n.device === 'pdh')!
+  const p = addZone(p0, { name: 'Güç', x: pdh.x - 1, y: pdh.y - 1, w: 16, h: 30 })
+  const items = buildGuide(p)[0]!.items
+  expect(items.slice(0, 2).map(i => i.id)).toEqual(['mount:battery-off', 'mount:breaker-off'])
+  const groups = items.slice(2)
+  const all = groups.flatMap(i => i.nodeIds ?? [])
+  expect([...all].sort()).toEqual(p.nodes.map(n => n.id).sort())
+  expect(groups.length).toBeLessThanOrEqual(3)
+  for (const i of groups) expect(i.text.length, i.text).toBeLessThanOrEqual(90)
+})
+
 test('equal part names get a number, labels stay as typed', () => {
   const p = kitbotRobot()
   const bare = { ...p, nodes: p.nodes.map(n => (n.device === 'spark_max' ? { ...n, label: undefined } : n)) }
-  const mount = buildGuide(bare)[0]!.items.map(i => i.text)
-  expect(mount).toContain('SPARK MAX 1: şasiye sabitle.')
-  expect(mount).toContain('SPARK MAX 4: şasiye sabitle.')
-  expect(mount.some(t => t.startsWith('REV PDH:'))).toBe(true)
+  const md = guideMarkdown('x', buildGuide(bare))
+  expect(md).toContain('SPARK MAX 1 ')
+  expect(md).toContain('SPARK MAX 4 ')
 })
 
 test('swerve: an end line most items of a step share is said once under the intro', () => {

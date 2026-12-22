@@ -334,17 +334,27 @@ export function buildGuide(p: Project): GuideStep[] {
   const wireItems = (id: string, ws: Wire[]) => ws.map(w => wireItem(id, w))
   const nodesWhere = (f: (d: DeviceDef) => boolean) => p.nodes.filter(n => { const d = catalog[n.device]; return !!d && f(d) })
 
-  const mountText = (n: ProjectNode) => {
-    const role = roleOf(n.id)
-    if (role === 'terminator') return `${nameOf(n.id)}: yanında tut, CAN zincirinin son cihazına takılacak.`
-    if (role === 'junction') return `${nameOf(n.id)}: kablolar bağlanınca şasiye sabitle.`
-    return `${nameOf(n.id)}: şasiye sabitle.`
+  // One item per zone (a part in two zones goes with the first), the rest in one item; the names are cut to fit a line.
+  const listed = (head: string, ids: string[]) => {
+    let names = ids.map(nameOf)
+    let more = 0
+    const tail = (n: number) => (n ? ` ve ${n} parça daha` : '')
+    while (names.length > 1 && `${head}${names.join(', ')}${tail(more)}.`.length > 90) { names = names.slice(0, -1); more++ }
+    return `${head}${names.join(', ')}${tail(more)}.`
   }
+  const placed = new Set<string>()
+  const zoneGroups = (p.zones ?? []).flatMap((z) => {
+    const ids = nodesInZone(p, z.id).filter(id => !placed.has(id))
+    ids.forEach(id => placed.add(id))
+    return ids.length ? [{ ...textItem('mount', `zone:${z.id}`, listed(`${z.name || 'Alan'}: şasiye sabitle — `, ids), ...ids), zones: undefined }] : []
+  })
+  const rest = p.nodes.map(n => n.id).filter(id => !placed.has(id))
   add('mount', 'Parçaları yerleştir', [
     textItem('mount', 'battery-off', 'Akü robota bağlı değil (SB50 ayrık).'),
     textItem('mount', 'breaker-off', 'Ana şalter KAPALI.'),
-    ...p.nodes.map(n => textItem('mount', n.id, mountText(n), n.id)),
-  ], 'Kabloya başlamadan önce bütün parçaları yerine vidala.', p.nodes.map(n => n.id))
+    ...zoneGroups,
+    ...(rest.length ? [textItem('mount', 'rest', listed(zoneGroups.length ? 'Diğer parçaları şasiye sabitle: ' : 'Parçaları şasiye sabitle: ', rest), ...rest)] : []),
+  ], 'Kabloya başlamadan önce bütün parçaları yerine vidala; CAN sonlandırıcı zincirin son cihazına takılır.', p.nodes.map(n => n.id))
 
   add('main', 'Akü, ana şalter ve dağıtım kartı girişi', wireItems('main', wiresOf('main')),
     'Akü + → şalter BATT, şalter AUX → PDH +, akü − → PDH −; hepsi en az 6 AWG.')
