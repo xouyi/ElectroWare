@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { downloadUrl, slug } from '../utils/exportDiagram'
-import { endLine, guideMarkdown, usedSources, wireLine } from '../../shared/guide'
+import { guideMarkdown, stepLines, usedSources, wireLine } from '../../shared/guide'
 
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
 const { open, printGuide, index, steps, done, toggle, current, setCurrent } = useGuide()
+const { unit, chosen } = useSettings()
 const list = ref<HTMLElement>()
 // The current item stays in view whether it changed by a tick, a click or a step change.
 watch(() => current.value?.id, () => nextTick(() => list.value?.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })), { flush: 'post' })
@@ -13,12 +14,13 @@ const at = computed(() => Math.min(index.value, steps.value.length - 1))
 const step = computed(() => steps.value[at.value]!)
 const real = computed(() => steps.value[0]?.id !== 'empty')
 const sources = computed(() => usedSources(steps.value))
+const lines = computed(() => stepLines(step.value, unit.value))
 const ticked = computed(() => step.value.items.filter(i => done.value.has(i.id)).length)
 
 const go = (d: number) => { index.value = Math.max(0, Math.min(steps.value.length - 1, at.value + d)) }
 
 function download() {
-  const url = URL.createObjectURL(new Blob([guideMarkdown(project.value.name, steps.value, done.value)], { type: 'text/markdown' }))
+  const url = URL.createObjectURL(new Blob([guideMarkdown(project.value.name, steps.value, done.value, unit.value)], { type: 'text/markdown' }))
   downloadUrl(url, `${slug(project.value.name)}-rehber.md`)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -36,9 +38,19 @@ function printNow() {
       <ElfButton variant="ghost" size="sm" :class="real ? '' : 'ml-auto'" @click="open = false">Kapat</ElfButton>
     </div>
 
+    <!-- Asked once: every length in the guide follows this (also under "Ayarlar"). -->
+    <div v-if="real && !chosen" class="flex flex-col gap-2 border-b border-border bg-muted p-3 text-xs">
+      <span>Uzunluklar hangi birimde gösterilsin?</span>
+      <div class="flex gap-2">
+        <ElfButton size="sm" variant="outline" @click="unit = 'metric'">Metrik (mm / cm)</ElfButton>
+        <ElfButton size="sm" variant="outline" @click="unit = 'inch'">İnç</ElfButton>
+      </div>
+    </div>
+
     <div class="min-h-0 flex-1 overflow-y-auto p-3">
       <h3 class="text-sm font-semibold">{{ step.title }}</h3>
       <p v-if="step.intro" class="mt-1 text-xs text-muted-foreground">{{ step.intro }}</p>
+      <p v-if="lines.common.length" class="mt-1 text-xs"><span class="font-medium">Her kabloda —</span> {{ lines.common.join('; ') }}</p>
       <p v-if="real" class="mt-1 text-xs text-muted-foreground">{{ ticked }} / {{ step.items.length }} tamam</p>
 
       <ul ref="list" class="mt-3 flex flex-col gap-2">
@@ -64,19 +76,18 @@ function printNow() {
                 <span v-if="!it.wire.cable" class="inline-block h-2.5 w-5 shrink-0 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${it.wire.color}, ${it.wire.color})` }" />
                 {{ wireLine(it.wire) }}
               </p>
-              <p class="mt-1 text-xs text-muted-foreground"><span class="font-medium text-foreground">Başlangıç ucu:</span> {{ endLine(it.wire.from) }}</p>
-              <p class="mt-1 text-xs text-muted-foreground"><span class="font-medium text-foreground">Bitiş ucu:</span> {{ endLine(it.wire.to) }}</p>
+              <p v-for="l in lines.items.get(it.id)" :key="l" class="mt-1 text-xs text-muted-foreground">{{ l }}</p>
             </template>
           </div>
         </li>
       </ul>
 
-      <template v-if="real && at === steps.length - 1">
-        <h3 class="mt-4 text-xs font-semibold uppercase text-muted-foreground">Kaynaklar</h3>
+      <details v-if="real && at === steps.length - 1" class="mt-4">
+        <summary class="cursor-pointer text-xs font-semibold uppercase text-muted-foreground">Kaynaklar</summary>
         <ul class="mt-1 flex flex-col gap-1 text-xs">
           <li v-for="s in sources" :key="s.id"><a :href="s.url" target="_blank" rel="noopener noreferrer" class="underline">{{ s.title }}</a></li>
         </ul>
-      </template>
+      </details>
     </div>
 
     <div class="flex flex-col gap-2 border-t border-border p-3">

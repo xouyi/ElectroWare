@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { referenceRobot, swerveRobot } from './engine/fixtures'
 import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { validate } from './engine/validate'
-import { GUIDE_SOURCES, buildGuide, guideMarkdown, terminalFact, usedSources } from './guide'
+import { GUIDE_SOURCES, buildGuide, endLines, guideMarkdown, stepLines, terminalFact, usedSources } from './guide'
+import { calloutText } from './guideFocus'
 import { emptyProject } from './project'
 
 const ids = (p: ReturnType<typeof buildGuide>) => p.map(s => s.id)
@@ -47,7 +48,6 @@ describe('buildGuide', () => {
     const wires = g.flatMap(s => s.items).filter(i => i.wire)
     const pdh = wires.find(i => i.wire!.from.label.startsWith('REV PDH ') && /kanal \+$/.test(i.wire!.from.label))!
     expect(pdh.wire!.from.stripMm).toBeGreaterThan(0)
-    expect(pdh.wire!.mm2).toBeGreaterThan(0)
     expect(pdh.wire!.colorName).toBeTruthy()
     expect(terminalFact('pdh', 'ch05_pos').stripMm).toBe(12)
     expect(terminalFact('pdh', 'ch21_pos').stripMm).toBe(8)
@@ -72,10 +72,14 @@ describe('buildGuide', () => {
   })
 })
 
-test('an end line states a strip length once', async () => {
-  const { endLine } = await import('./guide')
-  expect(endLine({ label: 'x', terminal: 'T', note: 'üretici uzunluk vermiyor' })).toBe('T — üretici uzunluk vermiyor')
-  expect(endLine({ label: 'x', terminal: 'T', stripMm: 12, note: '24-8 AWG' })).toBe('T — 12 mm soy (24-8 AWG)')
+test('end lines name the part, say what to do, and leave out an end with nothing to say', () => {
+  const e = (part: string, f: object) => ({ label: 'x', part, ...f })
+  const w = (from: object, to: object) => ({ color: 'red', colorName: 'Kırmızı', awg: 12, from: e('REV PDH', from), to: e('SPARK MAX', to) })
+  expect(endLines(w({ stripMm: 12, stripIn: 0.5, act: 'kolu kaldır-tak' }, {}))).toEqual(['REV PDH ucu: 12 mm soy, kolu kaldır-tak'])
+  expect(endLines(w({ stripMm: 12, stripIn: 0.5, act: 'kolu kaldır-tak' }, {}), 'inch')).toEqual(['REV PDH ucu: 0,5 in soy, kolu kaldır-tak'])
+  expect(endLines(w({}, {}))).toEqual([])
+  const same = { color: 'yellow', colorName: 'Sarı', awg: 22, from: e('Kraken X60', { act: 'vidayı sık' }), to: e('Kraken X60', { act: 'vidayı sık' }) }
+  expect(endLines(same)).toEqual(['İki uç: vidayı sık'])
 })
 
 test('wire items carry the zones of their two parts and the mounting step names the zone', async () => {
@@ -89,7 +93,7 @@ test('wire items carry the zones of their two parts and the mounting step names 
   const touching = wires.filter(i => i.zones?.includes('Güç'))
   expect(touching.length).toBeGreaterThan(0)
   expect(touching.length).toBeLessThan(wires.length)
-  expect(steps[0]!.items.find(i => i.id === `mount:${pdh.id}`)!.text).toContain('Güç')
+  expect(steps[0]!.items.find(i => i.id === `mount:${pdh.id}`)!.zones).toEqual(['Güç'])
   expect(guideMarkdown('x', steps)).toContain('[Güç]')
 })
 
@@ -113,6 +117,22 @@ describe.each(all)('guide schematic %s', (_, make) => {
     expect(md).not.toMatch(/\S  +\S/)
   })
 
+  test('reads like a checklist: no absence notes, no lengths of wire, short lines', () => {
+    for (const bad of ['vermiyor', 'doğrulanmadı', 'yayınlamıyor', 'yaklaşık', 'mm²', ' cm', 'Başlangıç ucu', 'Bitiş ucu']) expect(md).not.toContain(bad)
+    for (const unit of ['metric', 'inch'] as const) {
+      for (const s of g) {
+        const { common, items } = stepLines(s, unit)
+        for (const l of [...common, ...[...items.values()].flat()]) expect(l.length, l).toBeLessThanOrEqual(90)
+        for (const it of s.items) {
+          expect(it.text.length, it.text).toBeLessThanOrEqual(90)
+          expect(calloutText(it, unit).length, calloutText(it, unit)).toBeLessThanOrEqual(130)
+        }
+        if (s.intro) expect(s.intro.split(/[.!?] /).length, s.intro).toBe(1)
+      }
+    }
+    expect(guideMarkdown(p.name, g, new Set(), 'inch')).not.toMatch(/\d mm soy/)
+  })
+
   test('every step is buildable: a wire only touches parts of earlier or equal steps and fuses precede power wires', () => {
     const ids = g.map(s => s.id)
     if (g.some(s => s.id === 'fuses')) expect(ids.indexOf('fuses')).toBeLessThan(ids.indexOf('branches'))
@@ -129,43 +149,39 @@ test('kitbot: a spliced channel reads source, splice, load with the plus lead fi
     'Sağ arka güç eki 2. giriş → Sağ arka SPARK MAX V+',
     'REV PDH 3. kanal − → Sağ arka SPARK MAX V-',
   ])
-  expect(stripOf(g, 'Sağ arka güç eki 1. giriş')).toMatchObject({ terminal: 'WAGO 221-612 kollu klemens', stripMm: 12 })
+  expect(stripOf(g, 'Sağ arka güç eki 1. giriş')).toMatchObject({ part: 'WAGO', stripMm: 12, act: 'kolu kaldır-tak' })
   const can = g.find(s => s.id === 'can')!.items.filter(x => x.wire).map(x => x.text)
   expect(can.filter(t => t.includes('CANH')).map(t => t.split(' → ')[0]!.replace(/ (\d )?CANH| H \(YEL\)| CAN H/, '')))
     .toEqual(['roboRIO 2.0', 'Sol ön SPARK MAX', 'Sol arka SPARK MAX', 'Sağ ön SPARK MAX', 'Sağ arka SPARK MAX'])
-  expect(textOf(g, 'can').some(t => t.includes('REV PDH sonlandırma (TERM) anahtarını AÇ'))).toBe(true)
-  expect(stripOf(g, 'Sol ön SPARK MAX 1 CANH')).toMatchObject({ stripMm: undefined, terminal: 'SPARK MAX CAN konnektörü (tutma klipsli)' })
+  expect(textOf(g, 'can').some(t => t.includes('REV PDH: TERM anahtarını AÇ'))).toBe(true)
+  expect(stripOf(g, 'Sol ön SPARK MAX 1 CANH')).toMatchObject({ act: 'fişi tak' })
   expect(stripOf(g, 'REV PDH akü girişi +')!.stripMm).toBe(20)
 })
 
 test('vendor-sourced facts: every row names its source, none carries an invented strip length', () => {
   const urls = new Set(GUIDE_SOURCES.map(s => s.id))
   const cases: [string, string, number | undefined][] = [
-    ['wago', 'p1', 11], ['wago_221_2411', 'p1', 11], ['wago_221_612', 'p1', 12], ['vrm', 'pos', 9.5],
-    ['pigeon2', 'pos', undefined], ['pigeon2', 'can_h_1', undefined], ['cancoder', 'pos', undefined], ['canivore', 'can_h', undefined],
-    ['through_bore_encoder', 'abs', undefined], ['spark_flex', 'pos', undefined], ['spark_flex', 'can_h_1', undefined], ['spark_max', 'pos', undefined],
-    ['neo', 'a', undefined], ['neo_550', 'a', undefined], ['neo_vortex', 'a', undefined], ['limelight_4', 'pos', undefined],
-    ['network_switch', 'pos', undefined], ['radio', 'pos', undefined], ['can_terminator', 'can_h', undefined], ['battery', 'pos', undefined], ['roborio', 'dio0', undefined],
+    ['wago', 'p1', 11], ['wago_221_2411', 'p1', 11], ['wago_221_612', 'p1', 12], ['vrm', 'pos', 9.5], ['pdh', 'ch05_pos', 12],
+    ['pigeon2', 'can_h_1', undefined], ['through_bore_encoder', 'abs', undefined], ['spark_flex', 'can_h_1', undefined],
+    ['neo_vortex', 'a', undefined], ['network_switch', 'pos', undefined], ['can_terminator', 'can_h', undefined], ['battery', 'pos', undefined],
+    ['roborio', 'dio0', undefined], ['kraken_x60', 'pos', undefined], ['main_breaker', 'batt', undefined],
   ]
   for (const [dev, port, mm] of cases) {
     const f = terminalFact(dev, port)
-    expect(f.src, `${dev} ${port}`).toBeDefined()
     expect(urls.has(f.src!), `${dev} ${port}`).toBe(true)
-    expect(f.note ?? '', `${dev} ${port}`).not.toContain('kaynak doğrulanmadı')
     expect(f.stripMm, `${dev} ${port}`).toBe(mm)
+    expect(f.stripMm !== undefined || !!f.act, `${dev} ${port}`).toBe(true)
   }
-  expect(terminalFact('through_bore_encoder', 'abs').terminal).toContain('JST-PH 6')
-  expect(terminalFact('canivore', 'pos').terminal).toContain('Weidmüller')
-  expect(terminalFact('roborio', 'dio0').terminal).toContain('3 pinli PWM')
+  // Nothing published for these ends: no line at all.
+  for (const [dev, port] of [['radio', 'pos'], ['spark_max', 'pos'], ['neo', 'a'], ['limelight_4', 'pos'], ['rsl', 'n'], ['nope', 'x']]) expect(terminalFact(dev!, port!)).toEqual({})
 })
 
 test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the chain, VRM outputs list load by load', () => {
   const g = buildGuide(swervePairRobot())
   const can = textOf(g, 'can')
-  expect(can.some(t => t.includes('REV PDH sonlandırma (TERM) anahtarı KAPALI'))).toBe(true)
+  expect(can.some(t => t.includes('REV PDH: TERM anahtarı KAPALI'))).toBe(true)
   expect(can.some(t => t.includes('AÇ'))).toBe(false)
-  expect(can.some(t => t.startsWith('CAN sonlandırıcı (120 Ω): zincirin son cihazı Pigeon 2'))).toBe(true)
-  expect(g.find(s => s.id === 'can')!.intro).toContain('öbür uç: CAN sonlandırıcı (120 Ω)')
+  expect(can.some(t => t.startsWith('CAN sonlandırıcı: Pigeon 2 sonrasına tak'))).toBe(true)
   const order = can.filter(t => t.includes('→') && t.includes('CANH')).map(t => t.split(' → ')[0]!)
   expect(order.slice(-3)).toEqual(['Ön sağ CANcoder CANH', 'REV PDH CAN H', 'Pigeon 2 CANH'])
   expect(textOf(g, 'regulators')).toEqual([
@@ -174,13 +190,13 @@ test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the 
     'VRM 12V/2A + → Ön sağ CANcoder 12V', 'VRM 12V/2A - → Ön sağ CANcoder GND',
     'VRM 5V/2A + → Dönüş enkoderi +V', 'VRM 5V/2A - → Dönüş enkoderi GND',
   ])
-  expect(stripOf(g, 'VRM 12Vin +')).toMatchObject({ stripMm: 9.5, terminal: 'Weidmüller basmalı terminal' })
+  expect(stripOf(g, 'VRM 12Vin +')).toMatchObject({ stripMm: 9.5, act: 'düğmeye bas-tak' })
   expect(stripOf(g, 'REV PDH 22. kanal +')!.stripMm).toBe(8)
   expect(stripOf(g, 'REV PDH 0. kanal +')!.stripMm).toBe(12)
-  expect(stripOf(g, 'Ön sol sürüş V+')!.terminal).toContain('#6-32')
+  expect(stripOf(g, 'Ön sol sürüş V+')!.act).toBe('halka terminal, vidayı sık')
   expect(textOf(g, 'io').slice(0, 3)).toEqual(['roboRIO 2.0 DIO0 S → Kol enkoderi ABS', 'roboRIO 2.0 DIO0 5V → Kol enkoderi +V', 'roboRIO 2.0 DIO0 GND → Kol enkoderi GND'])
-  expect(stripOf(g, 'roboRIO 2.0 DIO0 S')).toMatchObject({ terminal: 'roboRIO DIO başlığı: 3 pinli PWM tipi fiş (S, 5V, GND)', stripMm: undefined })
-  expect(stripOf(g, 'roboRIO 2.0 S')!.terminal).toBe('roboRIO RSL portu')
+  expect(stripOf(g, 'roboRIO 2.0 DIO0 S')).toMatchObject({ act: '3 pinli fişi tak' })
+  expect(stripOf(g, 'roboRIO 2.0 S')).toEqual({ label: 'roboRIO 2.0 S', ref: ['rio', 'rsl_s'], part: 'roboRIO 2.0' })
 })
 
 test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight on the MPM, cables without gauge', () => {
@@ -189,12 +205,13 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   expect(buses.map(s => s.id)).toEqual(['can', 'can:civ'])
   expect(buses[0]!.items.map(i => i.text).join('\n')).not.toContain('CANivore')
   expect(buses[1]!.items.map(i => i.text).join('\n')).not.toContain('REV PDH')
-  expect(buses[1]!.items.map(i => i.text)).toContain('CANivore sonlandırması açık kalsın (yazılımla seçilir, varsayılan açık): hattın bu ucu burası.')
-  expect(buses[1]!.items.some(i => i.text.startsWith('CAN sonlandırıcı (120 Ω): zincirin son cihazı Intake Kraken X44'))).toBe(true)
-  expect(buses[0]!.items.map(i => i.text)).toContain('REV PDH sonlandırma (TERM) anahtarını AÇ: zincirin sonu burası.')
-  expect(stripOf(g, 'MPM +')).toMatchObject({ terminal: 'MPM giriş terminali', stripMm: 12 })
-  expect(stripOf(g, 'MPM 1. kanal +')).toMatchObject({ terminal: 'MPM kollu WAGO çıkışı', stripMm: 8 })
-  expect(stripOf(g, 'Limelight güç eki 1. giriş')).toMatchObject({ terminal: 'WAGO 221-412 kollu klemens', stripMm: 11 })
+  expect(buses[1]!.items.map(i => i.text)).toContain('CANivore: sonlandırma açık kalsın (hattın başı).')
+  expect(buses[1]!.items.some(i => i.text.startsWith('CAN sonlandırıcı: Intake Kraken X44 sonrasına tak'))).toBe(true)
+  expect(buses[0]!.items.map(i => i.text)).toContain('REV PDH: TERM anahtarını AÇ (zincirin sonu).')
+  expect(stripOf(g, 'MPM +')!.act).toBeUndefined()
+  expect(stripOf(g, 'MPM +')!.stripMm).toBe(12)
+  expect(stripOf(g, 'MPM 1. kanal +')).toMatchObject({ stripMm: 8, act: 'kolu kaldır-tak' })
+  expect(stripOf(g, 'Limelight güç eki 1. giriş')).toMatchObject({ stripMm: 11 })
   expect(textOf(g, 'regulators').slice(-3)).toEqual(['MPM 1. kanal + → Limelight güç eki 1. giriş', 'Limelight güç eki 2. giriş → Limelight +', 'MPM 1. kanal − → Limelight -'])
   expect(g.find(s => s.id === 'regulators')!.title).toBe('MPM çıkışları')
   const net = g.find(s => s.id === 'net')!.items.map(i => i.wire!)
@@ -202,8 +219,8 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   expect(net.map(w => w.cable)).toEqual(['ethernet', 'ethernet', 'ethernet', 'usb'])
   expect(net.at(-1)!.from.label).toBe('roboRIO 2.0 USB')
   const md = guideMarkdown('x', g)
-  expect(md).toContain('USB kablosu (hazır), yaklaşık')
-  expect(md).not.toMatch(/Ethernet kablosu \(hazır\), \d+ AWG|Beyaz, 22 AWG \(0,33 mm²\), yaklaşık \d+ cm\n  - roboRIO 2.0 Ethernet/)
+  expect(md).toContain('  - Hazır USB kablosu')
+  expect(md).not.toMatch(/Ethernet kablosu.*AWG/)
   // MPM fuses come after the PDH fuses (the MPM is fed from a PDH channel).
   const fuses = textOf(g, 'fuses')
   expect(fuses.findIndex(t => t.startsWith('MPM'))).toBeGreaterThan(fuses.findIndex(t => t.startsWith('REV PDH 22.')))

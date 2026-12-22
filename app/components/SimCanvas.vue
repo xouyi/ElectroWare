@@ -28,6 +28,7 @@ const CELL = 16
 const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
+const { unit } = useSettings()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
 
 const root = ref<HTMLElement>()
@@ -83,7 +84,7 @@ const nodes = computed<Node<DeviceData>[]>(() => project.value.nodes.map(n => ({
     current: highlight.value.curNodes.has(n.id),
     dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
-    callout: guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value) : undefined,
+    callout: guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
   },
 })))
 
@@ -123,7 +124,7 @@ const edges = computed<Edge<WireData>[]>(() => {
       data: { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
-        callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value) : undefined },
+        callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined },
     }
   })
 })

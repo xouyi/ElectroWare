@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { buildBom } from '../../shared/bom'
 import { catalog } from '../../shared/catalog'
-import { endLine } from '../../shared/guide'
+import { stepLines, wireLine } from '../../shared/guide'
 import { nodesInZone } from '../../shared/project'
 
 defineProps<{ image: string }>()
 const { project, findings } = useProject()
 const { steps, done, printGuide } = useGuide()
+const { unit } = useSettings()
+const lines = computed(() => new Map(steps.value.map(s => [s.id, stepLines(s, unit.value)])))
 const bom = computed(() => buildBom(project.value))
 const date = new Date().toLocaleDateString('tr-TR')
 const protection = (c: { type: 'ato' | 'atm'; amps: number | undefined }) =>
@@ -96,13 +98,11 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
       <section v-for="(s, i) in steps" :key="s.id" class="mt-3 break-inside-avoid">
         <h3 class="font-semibold">{{ i + 1 }}. {{ s.title }}</h3>
         <p v-if="s.intro" class="text-xs">{{ s.intro }}</p>
+        <p v-if="lines.get(s.id)?.common.length" class="text-xs">Her kabloda — {{ lines.get(s.id)!.common.join('; ') }}</p>
         <ul class="mt-1">
           <li v-for="it in s.items" :key="it.id" class="mb-1">
             {{ done.has(it.id) ? '☑' : '☐' }} <template v-if="it.zones?.length">[{{ it.zones.join(', ') }}] </template>{{ it.text }}
-            <span v-if="it.wire" class="block pl-5 text-xs">
-              {{ it.wire.colorName }}, {{ it.wire.awg }} AWG<template v-if="it.wire.lengthCm">, yaklaşık {{ it.wire.lengthCm }} cm</template>
-              — {{ endLine(it.wire.from) }}; {{ endLine(it.wire.to) }}
-            </span>
+            <span v-if="it.wire" class="block pl-5 text-xs">{{ [wireLine(it.wire), ...(lines.get(s.id)?.items.get(it.id) ?? [])].join(' — ') }}</span>
           </li>
         </ul>
       </section>

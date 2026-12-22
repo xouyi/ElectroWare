@@ -40,5 +40,6 @@ test('callout text names the action, colour, gauge and strip length', () => {
   expect(t.startsWith('Şimdi burayı yap: ' + it.text)).toBe(true)
   expect(t).toContain(`${it.wire!.awg} AWG`)
   expect(t).toContain(' mm soy')
+  expect(calloutText(it, 'inch')).toContain(' in soy')
   expect(calloutText(g[0]!.items[0]!)).toBe(`Şimdi burayı yap: ${g[0]!.items[0]!.text}`)
 })

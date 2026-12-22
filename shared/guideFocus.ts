@@ -1,5 +1,6 @@
 // Which guide item is "current" and what the canvas should light up for it. Pure, so it is tested without the UI.
-import { stripText } from './guide'
+import { formatLength } from './units'
+import type { LengthUnit } from './units'
 import type { GuideEnd, GuideItem, GuideStep } from './guide'
 import type { PortRef, Project } from './project'
 
@@ -27,13 +28,14 @@ export function itemFocus(item: GuideItem | undefined, project: Project): { node
   return { nodeIds: item.nodeIds ?? [], wireIds: [], ends }
 }
 
-/** "Şimdi burayı yap: A → B · kırmızı 12 AWG · 12 mm soy" for the tag on the canvas. */
-export function calloutText(item: GuideItem): string {
+/** "Şimdi burayı yap: A → B · kırmızı 12 AWG · 12 mm soy" for the tag on the canvas (strip only when a source gives it). */
+export function calloutText(item: GuideItem, unit: LengthUnit = 'metric'): string {
   const w = item.wire
   const parts = [item.text]
   if (w) {
     parts.push(w.cable ? 'hazır kablo' : `${w.colorName.toLocaleLowerCase('tr')} ${w.awg} AWG`)
-    if (w.from.stripMm !== undefined) parts.push(stripText(w.from))
+    const e = [w.from, w.to].find(x => x.stripMm !== undefined)
+    if (e) parts.push(`${formatLength(e.stripMm!, unit, e.stripIn)} soy`)
   }
   return `Şimdi burayı yap: ${parts.join(' · ')}`
 }
