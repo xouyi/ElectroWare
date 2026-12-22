@@ -270,7 +270,9 @@ defineExpose({ focusNode, addZoneAtCenter, fitView: () => fitView({ padding: 0.0
           <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
         </svg>
       </template>
-      <Background variant="dots" :gap="CELL" :size="1" color="var(--elf-accent)" />
+      <!-- offset = dot radius puts both layers' dot centres on grid points, so every 5th dot lines up with the minor grid. -->
+      <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
+      <Background id="major" variant="dots" :gap="CELL * 5" :size="2.5" :offset="1.25" color="var(--color-grid-dot-major)" />
       <MiniMap
         pannable
         zoomable
