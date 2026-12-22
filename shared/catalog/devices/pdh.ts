@@ -34,7 +34,9 @@ const ports: PortDef[] = [
   ...block(10, 2.93, 0.846, 1.5, false),
   ...block(15, 11.79, 0.842, 1.5, false),
   // Low-current block, channel 20 at the top, black above red; 23 is the switched channel.
-  ...Array.from({ length: 4 }, (_, i) => channel(20 + i, 1.2, 20.14 + 0.75 * i, false, 0.4, LOW_AWG)).flat(),
+  // The two terminals of a low-current channel are 0.4 cell apart: one "20" beside the pair, polarity by pin colour and on hover.
+  ...Array.from({ length: 4 }, (_, i) => channel(20 + i, 1.2, 20.14 + 0.75 * i, false, 0.4, LOW_AWG)
+    .map((p): PortDef => p.kind === 'power_pos' ? { ...p, shortLabel: String(20 + i) } : { ...p, quietLabel: true })).flat(),
   // CAN push-in terminals H L H L, wires leaving downward.
   { id: 'can_h_1', label: 'H', kind: 'can_h', x: 3.93, y: 25.5, awg: LOW_AWG },
   { id: 'can_l_1', label: 'L', kind: 'can_l', x: 4.31, y: 25.5, awg: LOW_AWG },

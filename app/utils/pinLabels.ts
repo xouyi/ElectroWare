@@ -148,7 +148,7 @@ export function pinLayout(def: DeviceDef, rotation: Rotation, cell: number) {
   })
   const slots = slotCentres(def, pins).map(s => ({ l: s.x - SLOT_W / 2, r: s.x + SLOT_W / 2, t: s.y - SLOT_H / 2, b: s.y + SLOT_H / 2 }))
   const body = { l: 0, t: 0, r: center.x * 2, b: center.y * 2 }
-  const input = (x: typeof pins[number]) => ({ x: x.p.x, y: x.p.y, side: x.side, gap: x.size / 2 + 2, text: x.port.label })
+  const input = (x: typeof pins[number]) => ({ x: x.p.x, y: x.p.y, side: x.side, gap: x.size / 2 + 2, text: x.port.shortLabel ?? x.port.label })
   const loud = pins.filter(x => !x.port.quietLabel)
   const labels = layoutLabels(loud.map(input), body, slots)
   // Hover-only labels show one at a time, so each is laid out alone.

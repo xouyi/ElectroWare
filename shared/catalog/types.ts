@@ -6,6 +6,8 @@ export interface PortDef {
   id: string
   /** Text printed on the device. */
   label: string
+  /** Shorter text drawn beside the pin when the printed captions already name the group; messages use `label`. */
+  shortLabel?: string
   /** Label shows only while the pin is hovered: for headers too dense to label every pin at once. */
   quietLabel?: boolean
   kind: PortKind
