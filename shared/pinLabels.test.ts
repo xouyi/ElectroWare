@@ -34,7 +34,7 @@ test('no two port labels of any catalog device overlap, at any rotation', () => 
   for (const def of Object.values(catalog)) {
     for (const r of [0, 90, 180, 270] as Rotation[]) {
       const pins = pinLayout(def, r, 16)
-      expect({ device: def.id, r, clash: clash(pins.map(x => x.label)) }).toEqual({ device: def.id, r, clash: [] })
+      expect({ device: def.id, r, clash: clash(pins.filter(x => !x.port.quietLabel).map(x => x.label)) }).toEqual({ device: def.id, r, clash: [] })
     }
   }
 })

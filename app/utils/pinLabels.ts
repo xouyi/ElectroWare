@@ -135,7 +135,8 @@ export function pinLayout(def: DeviceDef, rotation: Rotation, cell: number) {
     let near = Infinity
     let alongY = true
     for (const o of def.ports) {
-      if (o === port) continue
+      // A hover-only neighbour never shows beside this label, so it does not decide which way the label goes.
+      if (o === port || (o.quietLabel && !port.quietLabel)) continue
       const q = rot(o.x, o.y)
       const d = Math.hypot(q.x - p.x, q.y - p.y)
       if (d < near) { near = d; alongY = Math.abs(q.y - p.y) >= Math.abs(q.x - p.x) }
@@ -146,10 +147,10 @@ export function pinLayout(def: DeviceDef, rotation: Rotation, cell: number) {
     return { port, p, size, side }
   })
   const slots = slotCentres(def, pins).map(s => ({ l: s.x - SLOT_W / 2, r: s.x + SLOT_W / 2, t: s.y - SLOT_H / 2, b: s.y + SLOT_H / 2 }))
-  const labels = layoutLabels(
-    pins.map(x => ({ x: x.p.x, y: x.p.y, side: x.side, gap: x.size / 2 + 2, text: x.port.label })),
-    { l: 0, t: 0, r: center.x * 2, b: center.y * 2 },
-    slots,
-  )
-  return pins.map((x, i) => ({ ...x, label: labels[i]! }))
+  const body = { l: 0, t: 0, r: center.x * 2, b: center.y * 2 }
+  const input = (x: typeof pins[number]) => ({ x: x.p.x, y: x.p.y, side: x.side, gap: x.size / 2 + 2, text: x.port.label })
+  const loud = pins.filter(x => !x.port.quietLabel)
+  const labels = layoutLabels(loud.map(input), body, slots)
+  // Hover-only labels show one at a time, so each is laid out alone.
+  return pins.map(x => ({ ...x, label: x.port.quietLabel ? layoutLabels([input(x)], body, slots)[0]! : labels[loud.indexOf(x)]! }))
 }

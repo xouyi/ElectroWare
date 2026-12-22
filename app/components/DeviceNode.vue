@@ -162,7 +162,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
     <span
       v-for="pin in pins"
-      v-show="showLabels || hovered === pin.port.id"
+      v-show="(showLabels && !pin.port.quietLabel) || hovered === pin.port.id"
       :key="`t${pin.port.id}`"
       class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
       :style="{ left: `${pin.label.cx}px`, top: `${pin.label.cy}px`, transform: `translate(-50%, -50%)${pin.label.vertical ? ' rotate(-90deg)' : ''}` }"
