@@ -26,11 +26,10 @@ test('a project with no CAN device gives no CAN finding', () => {
   expect(can({ ...emptyProject(), nodes: [{ id: 'rio', device: 'roborio', x: 0, y: 0, rotation: 0 }] })).toEqual([])
 })
 
-test('CAN devices without a roboRIO give one error', () => {
-  const f = can(removeNode(referenceRobot(), 'rio'))
-  expect(f).toHaveLength(1)
-  expect(f[0]!.severity).toBe('error')
-  expect(f[0]!.message).toContain('roboRIO')
+test('CAN devices without a roboRIO give one error, R701, and no CAN duplicate', () => {
+  const p = removeNode(referenceRobot(), 'rio')
+  expect(can(p)).toEqual([])
+  expect(validate(p).filter(x => x.rule !== 'R709').map(x => [x.severity, x.rule])).toEqual([['error', 'R701']])
 })
 
 test('a terminated device with a device chained past it is an error', () => {

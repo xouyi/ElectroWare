@@ -49,10 +49,8 @@ function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nod
 const missing: Rule = (ctx) => {
   const { list, canNodes, devices } = buses(ctx)
   const p = ctx.project
-  if (devices.length && !p.nodes.some(n => defOf(p, n.id)?.role === 'controller')) {
-    return [finding('error', 'CAN hattı için roboRIO yok; CAN cihazlarının bağlanacağı bir roboRIO ekleyin.', devices.map(n => n.id))]
-  }
-  if (!list.length) return []
+  // With no roboRIO at all, R701 already reports it.
+  if (!list.length || !p.nodes.some(n => defOf(p, n.id)?.role === 'controller')) return []
   const roots = list.map(b => nameOf(p, b.root)).join(' ya da ')
   // A controller with bare CAN ports is not on any chain by choice; another bus's root says nothing about it.
   const skip = (id: string) => defOf(p, id)?.role === 'junction' || (defOf(p, id)?.role === 'controller' && !hasCanWire(p, id))
