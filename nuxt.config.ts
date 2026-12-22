@@ -12,6 +12,8 @@ export default defineNuxtConfig({
       title: 'Devre Tasarımı',
       titleTemplate: '%s — Novatron Sim',
       htmlAttrs: { lang: 'tr' },
+      // The light theme was elfwood before ElfUI 1.x (seaelf now): carry a stored choice over before the theme loads.
+      script: [{ innerHTML: "try{localStorage.getItem('elfui-theme')==='elfwood'&&localStorage.setItem('elfui-theme','seaelf')}catch(e){}" }],
       meta: [
       ],
     },
@@ -19,7 +21,7 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
-  elfui: { theme: 'nova', themes: ['nova', 'elfwood'], persist: 'localStorage' },
+  elfui: { theme: 'nova', themes: ['nova', 'seaelf'], persist: 'localStorage', locale: 'tr' },
 
   vite: { plugins: [tailwindcss()] },
 

@@ -20,7 +20,7 @@
   --color-wire-orange: #ea580c;
 }
 
-/* Sharp geometry in every theme: elfwood ships rounded tokens. */
+/* Sharp geometry in every theme: seaelf ships rounded tokens. */
 html[data-theme] {
   --elf-radius: 0px;
   --elf-radius-pill: 0px;

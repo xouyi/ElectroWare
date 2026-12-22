@@ -95,7 +95,7 @@ function askNew(next: () => Project) {
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
         <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>
-        <ElfThemeSwitcher variant="toggle" label="Tema" :labels="{ nova: 'Koyu', elfwood: 'Açık' }" />
+        <ElfThemeSwitcher variant="toggle" label="Tema" :labels="{ nova: 'Koyu', seaelf: 'Açık' }" />
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
             <ElfButton variant="outline" size="sm">Dışa Aktar</ElfButton>
