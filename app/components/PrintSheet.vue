@@ -29,7 +29,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
   <!-- Print-only page: white paper, black ink (the app itself is dark on screen). -->
   <article id="print-sheet" class="hidden bg-white p-6 text-sm text-black print:block">
     <h1 class="text-xl font-semibold">{{ project.name }}</h1>
-    <p class="mb-4 text-xs">Novatron Sim — {{ date }}</p>
+    <p class="mb-4 text-xs">Electroware — {{ date }}</p>
     <img v-if="image" :src="image" alt="Devre şeması" class="mb-4 max-h-[45vh] w-full border border-black object-contain">
 
     <!-- Zone and note text is too small to read in the scaled diagram, so it is also listed. -->
