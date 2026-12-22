@@ -196,15 +196,15 @@ export function swerveRobot(): Project {
   // RSL: S along Lb's lead row, GND to N, La-Lb jumper (WPILib wiring, R709). The two roboRIO RSL pins are stacked, so
   // S leaves along the body's bottom edge.
   const lbRow = pin('rsl', 'lb')[1] + 1
-  link(['rio', 'rsl_s'], ['rsl', 'lb'], [[35, 82], [35, lbRow]])
-  link(['rio', 'rsl_gnd'], ['rsl', 'n'], [[pin('rio', 'rsl_gnd')[0], 94.5], [pin('rsl', 'n')[0], 94.5]])
-  link(['rsl', 'la'], ['rsl', 'lb'], [[pin('rsl', 'la')[0], lbRow + 0.75]])
+  link(['rio', 'rsl_s'], ['rsl', 'lb'], [[35, 82], [35, lbRow]], 22)
+  link(['rio', 'rsl_gnd'], ['rsl', 'n'], [[pin('rio', 'rsl_gnd')[0], 94.5], [pin('rsl', 'n')[0], 94.5]], 22)
+  link(['rsl', 'la'], ['rsl', 'lb'], [[pin('rsl', 'la')[0], lbRow + 0.75]], 22)
 
   // Encoder, 3-wire on DIO 0: S, 5V and GND run down their own columns inside the roboRIO, clear of the header pins.
   const lead1 = (port: string) => pin('rio', port)[0] - 1
-  link(['rio', 'dio0'], ['enc', 'abs'], [[lead1('dio0'), pin('enc', 'abs')[1]]])
-  link(['rio', 'dio0_5v'], ['enc', 'pos'], [[lead1('dio0_5v'), pin('enc', 'pos')[1]]])
-  link(['rio', 'dio0_gnd'], ['enc', 'neg'], [[lead1('dio0_gnd'), 94], [pin('enc', 'neg')[0], 94]])
+  link(['rio', 'dio0'], ['enc', 'abs'], [[lead1('dio0'), pin('enc', 'abs')[1]]], 22)
+  link(['rio', 'dio0_5v'], ['enc', 'pos'], [[lead1('dio0_5v'), pin('enc', 'pos')[1]]], 22)
+  link(['rio', 'dio0_gnd'], ['enc', 'neg'], [[lead1('dio0_gnd'), 94], [pin('enc', 'neg')[0], 94]], 22)
 
   // Subsystem areas (no electrical meaning): both drive sides and the control parts.
   p = {
