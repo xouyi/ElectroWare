@@ -61,7 +61,7 @@ export const roborio: DeviceDef = {
     { text: 'RSL', x: 3.25, y: 15.3 },
     { text: 'RELAY', x: 7.11, y: 15.3 },
     { text: 'ANALOG IN', x: 10.74, y: 15.3 },
-    { text: 'RESET', x: 13.97, y: 15.3 },
-    { text: 'USER', x: 15.08, y: 15.3 },
+    { text: 'RESET', x: 13.75, y: 15.3 },
+    { text: 'USER', x: 15.3, y: 15.3 },
   ],
 }

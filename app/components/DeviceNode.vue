@@ -141,7 +141,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :src="def.image"
       alt=""
       draggable="false"
-      class="pointer-events-none absolute max-w-none select-none outline outline-1 -outline-offset-1 outline-border"
+      class="pointer-events-none absolute max-w-none select-none"
       :style="{
         width: `${def.width * CELL}px`,
         height: `${def.height * CELL}px`,
@@ -160,11 +160,12 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       {{ def.shortName ?? def.name }}
     </div>
 
+    <!-- Printed captions turn with a quarter-turned body (read bottom to top) so they keep their place on the image. -->
     <span
       v-for="(l, i) in def.labels ?? []"
       :key="`l${i}`"
       class="pointer-events-none absolute bg-background/70 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground/85"
-      :style="{ left: `${rot(l.x, l.y).x}px`, top: `${rot(l.x, l.y).y}px`, transform: 'translate(-50%, -50%)' }"
+      :style="{ left: `${rot(l.x, l.y).x}px`, top: `${rot(l.x, l.y).y}px`, transform: `translate(-50%, -50%)${turned ? ' rotate(-90deg)' : ''}` }"
     >{{ l.text }}</span>
 
     <span
