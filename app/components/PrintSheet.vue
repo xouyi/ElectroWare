@@ -32,6 +32,15 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
     <p class="mb-4 text-xs">Novatron Sim — {{ date }}</p>
     <img v-if="image" :src="image" alt="Devre şeması" class="mb-4 max-h-[45vh] w-full border border-black object-contain">
 
+    <!-- Zone and note text is too small to read in the scaled diagram, so it is also listed. -->
+    <template v-if="project.zones?.length || project.notes?.some(n => n.text)">
+      <h2 class="font-semibold">Alanlar ve notlar</h2>
+      <ul class="mt-1 list-disc pl-5">
+        <li v-for="z in project.zones" :key="z.id" class="break-inside-avoid"><span class="font-semibold">{{ z.name || 'Alan' }}</span><template v-if="z.description"> — {{ z.description }}</template></li>
+        <li v-for="n in project.notes?.filter(x => x.text)" :key="n.id" class="break-inside-avoid whitespace-pre-line">Not: {{ n.text }}</li>
+      </ul>
+    </template>
+
     <h2 class="mt-4 font-semibold">Parça listesi</h2>
     <table class="w-full border-collapse text-left">
       <thead>
@@ -41,7 +50,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
         </tr>
       </thead>
       <tbody>
-        <tr v-for="p in bom.parts" :key="p.name">
+        <tr v-for="p in bom.parts" :key="p.name" class="break-inside-avoid">
           <td class="border border-black p-1">{{ p.name }}</td><td class="border border-black p-1">{{ p.count }}</td>
           <td v-if="project.zones?.length" class="border border-black p-1">{{ zonesOf.get(p.name)?.join(', ') || '—' }}</td>
         </tr>
@@ -57,7 +66,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
         </tr>
       </thead>
       <tbody>
-        <tr v-for="c in bom.channels" :key="c.channel">
+        <tr v-for="c in bom.channels" :key="c.channel" class="break-inside-avoid">
           <td class="border border-black p-1">{{ channelNo(c.channel) }}</td>
           <td class="border border-black p-1">{{ protection(c) }}</td>
           <td class="border border-black p-1">{{ c.load || '—' }}</td>
@@ -70,7 +79,7 @@ const channelNo = (id: string) => `Kanal ${Number(id.replace(/\D/g, ''))}`
     <table class="w-full border-collapse text-left">
       <thead><tr><th class="border border-black p-1">Cihaz</th><th class="w-24 border border-black p-1">CAN ID</th></tr></thead>
       <tbody>
-        <tr v-for="(d, i) in bom.canDevices" :key="i"><td class="border border-black p-1">{{ d.name }}</td><td class="border border-black p-1">{{ d.canId ?? '—' }}</td></tr>
+        <tr v-for="(d, i) in bom.canDevices" :key="i" class="break-inside-avoid"><td class="border border-black p-1">{{ d.name }}</td><td class="border border-black p-1">{{ d.canId ?? '—' }}</td></tr>
       </tbody>
     </table>
 
