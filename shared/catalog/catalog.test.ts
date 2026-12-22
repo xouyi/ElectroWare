@@ -58,14 +58,16 @@ test('mpm has six fused channels, each with a pos and neg port', () => {
   }
 })
 
-test('every maxWires is at least 1, and Kraken CAN terminals take two wires', () => {
+test('every maxWires is at least 1, and Kraken CAN is an in and out pair of single-wire pins', () => {
   for (const d of Object.values(catalog)) for (const p of d.ports) {
     if (p.maxWires !== undefined) expect(p.maxWires).toBeGreaterThanOrEqual(1)
   }
   for (const id of ['kraken_x60', 'kraken_x44']) {
     const d = catalog[id]!
     expect(d.name).toEndWith('(Talon FX)')
-    expect(d.ports.filter(p => p.kind === 'can_h' || p.kind === 'can_l').map(p => p.maxWires)).toEqual([2, 2])
+    expect(d.ports.filter(p => p.kind === 'can_h' || p.kind === 'can_l').map(p => [p.id, p.maxWires])).toEqual(
+      ['can_h_1', 'can_l_1', 'can_h_2', 'can_l_2'].map(id => [id, undefined]))
+    expect(d.internal).toEqual([['can_h_1', 'can_h_2'], ['can_l_1', 'can_l_2']])
   }
 })
 

@@ -40,7 +40,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isRef = (v: unknown): v is PortRef => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string'
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 
-/** Validates untrusted JSON; throws an Error with a Turkish message. Does not repair anything. */
+/** Validates untrusted JSON; throws an Error with a Turkish message. Only repair: old Kraken CAN pin ids (see below). */
 export function parseProject(input: unknown): Project {
   if (!isObj(input)) throw new Error('Geçersiz proje dosyası.')
   if (input.version !== 1) throw new Error('Desteklenmeyen proje sürümü.')
@@ -63,9 +63,18 @@ export function parseProject(input: unknown): Project {
     }
     defs.set(n.id, def)
   }
+  // Older saves put up to two wires on a Kraken's single can_h/can_l pin: the first keeps pair 1, a second moves to pair 2.
+  const taken = new Set<string>()
+  const migrate = (r: unknown) => {
+    if (!isRef(r) || !defs.get(r[0])?.id.startsWith('kraken_')) return r
+    const id = r[1] === 'can_h' || r[1] === 'can_l' ? (taken.has(`${r[0]}\0${r[1]}_1`) ? `${r[1]}_2` : `${r[1]}_1`) : r[1]
+    taken.add(`${r[0]}\0${id}`)
+    return [r[0], id]
+  }
+  const wires = input.wires.map(w => (isObj(w) ? { ...w, from: migrate(w.from), to: migrate(w.to) } : w))
   const wireIds = new Set<string>()
   const hasPort = (r: PortRef) => !!defs.get(r[0])?.ports.some(p => p.id === r[1])
-  for (const w of input.wires) {
+  for (const w of wires) {
     if (!isObj(w) || typeof w.id !== 'string' || !isRef(w.from) || !isRef(w.to) || !isNum(w.awg)
       || typeof w.color !== 'string' || !Array.isArray(w.waypoints)) throw new Error('Geçersiz kablo kaydı.')
     if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(`Geçersiz yol noktası: ${w.id}`)
@@ -73,7 +82,7 @@ export function parseProject(input: unknown): Project {
     wireIds.add(w.id)
     if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(`Kablo olmayan bir pine bağlı: ${w.id}`)
   }
-  return input as unknown as Project
+  return { ...input, wires } as unknown as Project
 }
 
 export function canConnect(a: PortDef, b: PortDef): boolean {

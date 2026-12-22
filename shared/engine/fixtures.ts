@@ -22,7 +22,7 @@ export function referenceRobot(): Project {
       node('kr1', 'kraken_x60', 70, 0, { canId: 10 }),
       node('sm1', 'spark_max', 70, 14, { canId: 11 }),
       node('neo1', 'neo', 84, 12),
-      // The Kraken has one CAN pair, so it joins the chain through a splice per line.
+      // The Kraken joins the chain through a splice per line, so the reference keeps a legal WAGO stub.
       node('wh', 'wago', 66, 30),
       node('wl', 'wago', 69, 30),
     ],
@@ -43,7 +43,7 @@ export function referenceRobot(): Project {
   // CAN chain: roboRIO -> Kraken (splice) -> SPARK MAX -> PDH (terminated).
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
     wire(['rio', `can_${s}`], [w, 'p1'])
-    wire([w, 'p2'], ['kr1', `can_${s}`])
+    wire([w, 'p2'], ['kr1', `can_${s}_1`])
     wire([w, 'p3'], ['sm1', `can_${s}_1`])
     wire(['sm1', `can_${s}_2`], ['pdh', `can_${s}_1`])
   }
@@ -172,22 +172,23 @@ export function swerveRobot(): Project {
   out('out_12v_500ma_pos', 'br_cc', 'pos', [[c - 0.5, 71], [c - 0.5, 74], [113, 74], [113, 49]])
 
   // CAN chain: roboRIO -> FL -> BL -> BR -> FR -> Pigeon -> PDH (terminated).
-  link(['rio', 'can_h'], [krakens(modules[0])[0], 'can_h'], [[15, 0]])
-  link(['rio', 'can_l'], [krakens(modules[0])[0], 'can_l'], [[17, 0]])
+  link(['rio', 'can_h'], [krakens(modules[0])[0], 'can_h_1'], [[15, 0]])
+  link(['rio', 'can_l'], [krakens(modules[0])[0], 'can_l_1'], [[17, 0]])
   modules.forEach((m, i) => {
     const [first, second] = krakens(m)
     const at = (pts: Pt[]) => pts.map(([x, y]) => m.f(x, y))
-    link([first, 'can_h'], [second, 'can_h'], at([[16, 10], [15, 10]]))
-    link([first, 'can_l'], [second, 'can_l'], at([[15, 9], [17, 9]]))
-    link([second, 'can_h'], [`${m.key}_cc`, 'can_h_1'], at([[16, 27]]))
-    link([second, 'can_l'], [`${m.key}_cc`, 'can_l_1'], at([[15, 28]]))
+    // Each Kraken takes the chain in on pair 1 and passes it on from pair 2.
+    link([first, 'can_h_2'], [second, 'can_h_1'], at([[15, 7], [15, 18]]))
+    link([first, 'can_l_2'], [second, 'can_l_1'], at([[16, 7.5], [16, 18.5]]))
+    link([second, 'can_h_2'], [`${m.key}_cc`, 'can_h_1'], at([[16, 27]]))
+    link([second, 'can_l_2'], [`${m.key}_cc`, 'can_l_1'], at([[15, 28]]))
     const next = modules[i + 1]
     if (!next) return
     // FL -> BL and BR -> FR stay in one frame; BL -> BR crosses the bottom to the turned module.
     const nh = krakens(next)[0]
     const far = next.turned !== m.turned
-    link([`${m.key}_cc`, 'can_h_2'], [nh, 'can_h'], far ? [m.f(19.75, 29), [next.f(15, 0)[0], m.f(0, 29)[1]]] : at([[19.75, 29], [15, 29]]))
-    link([`${m.key}_cc`, 'can_l_2'], [nh, 'can_l'], far ? [m.f(18.75, 30), [next.f(17, 0)[0], m.f(0, 30)[1]]] : at([[18.75, 30], [17, 30]]))
+    link([`${m.key}_cc`, 'can_h_2'], [nh, 'can_h_1'], far ? [m.f(19.75, 29), [next.f(15, 0)[0], m.f(0, 29)[1]]] : at([[19.75, 29], [15, 29]]))
+    link([`${m.key}_cc`, 'can_l_2'], [nh, 'can_l_1'], far ? [m.f(18.75, 30), [next.f(17, 0)[0], m.f(0, 30)[1]]] : at([[18.75, 30], [17, 30]]))
   })
   link(['fr_cc', 'can_h_2'], ['pg', 'can_h_1'], [[pin('fr_cc', 'can_h_2')[0], -6]])
   link(['fr_cc', 'can_l_2'], ['pg', 'can_l_1'], [[pin('fr_cc', 'can_l_2')[0], -7]])

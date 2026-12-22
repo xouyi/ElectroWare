@@ -61,7 +61,7 @@ test('device missing from the chain is an error naming that device', () => {
 })
 
 test('swapped H and L is an error', () => {
-  const p = wire(dropWire(referenceRobot(), ['wh', 'p2'], ['kr1', 'can_h']), ['wh', 'p2'], ['kr1', 'can_l'])
+  const p = wire(dropWire(referenceRobot(), ['wh', 'p2'], ['kr1', 'can_h_1']), ['wh', 'p2'], ['kr1', 'can_l_2'])
   const f = can(p)
   expect(f.some(x => x.severity === 'error' && x.nodeIds.includes('kr1') && x.nodeIds.includes('wh'))).toBe(true)
 })
@@ -91,7 +91,7 @@ test('a mid-chain splice with a single-device stub is not a star', () => {
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
     p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
     p = wire(p, ['pdh', `can_${s}_2`], [w, 'p1'])
-    p = wire(p, [w, 'p2'], ['kr1', `can_${s}`])
+    p = wire(p, [w, 'p2'], ['kr1', `can_${s}_1`])
     p = wire(p, [w, 'p3'], ['sm1', `can_${s}_1`])
     p = wire(p, ['sm1', `can_${s}_2`], ['pg1', `can_${s}_1`])
   }
@@ -135,8 +135,8 @@ test('a terminator on a WAGO stub in the middle of the bus is an error', () => {
   p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
   p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
-    p = wire(p, ['rio', `can_${s}`], ['kr1', `can_${s}`])
-    p = wire(p, ['kr1', `can_${s}`], [w, 'p1'])
+    p = wire(p, ['rio', `can_${s}`], ['kr1', `can_${s}_1`])
+    p = wire(p, ['kr1', `can_${s}_2`], [w, 'p1'])
     p = wire(p, [w, 'p2'], ['t1', `can_${s}`])
     p = wire(p, [w, 'p3'], ['sm1', `can_${s}_1`])
     p = wire(p, ['sm1', `can_${s}_2`], ['pg1', `can_${s}_1`])

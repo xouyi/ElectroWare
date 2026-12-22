@@ -3,6 +3,8 @@ import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
 import { addWire, canConnect, emptyProject, parseProject, partnerPort, portPosition, removeNode, rotatePoint } from './project'
 import type { Project } from './project'
+import { swerveRobot } from './engine/fixtures'
+import { validate } from './engine/validate'
 
 const twoNodes = (a: string, b: string): Project => ({
   ...emptyProject(),
@@ -11,6 +13,16 @@ const twoNodes = (a: string, b: string): Project => ({
 const port = (d: string, id: string) => catalog[d]!.ports.find(p => p.id === id)!
 
 describe('parseProject', () => {
+  test('migrates old single-terminal Kraken CAN wires onto the in and out pairs', () => {
+    const now = swerveRobot()
+    const kr = new Set(now.nodes.filter(n => n.device === 'kraken_x60').map(n => n.id))
+    const old = (r: [string, string]) => (kr.has(r[0]) ? [r[0], r[1].replace(/_[12]$/, '')] : r)
+    const saved = JSON.parse(JSON.stringify({ ...now, wires: now.wires.map(w => ({ ...w, from: old(w.from), to: old(w.to) })) }))
+    expect(saved.wires.filter((w: { to: string[] }) => kr.has(w.to[0]!) && w.to[1] === 'can_h').length).toBeGreaterThan(4)
+    const p = parseProject(saved)
+    expect(p).toEqual(now)
+    expect(validate(p)).toEqual([])
+  })
   test('accepts an empty project and a valid one', () => {
     expect(parseProject(emptyProject())).toEqual(emptyProject())
     const p = addWire(twoNodes('battery', 'main_breaker'), ['a', 'pos'], ['b', 'batt'], false)

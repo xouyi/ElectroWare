@@ -41,13 +41,12 @@ test('the swerve VRM feeds real loads', () => {
   expect(fed.length).toBeGreaterThan(0)
 })
 
-test('a third wire on a Kraken CAN H terminal is refused by addWire', () => {
+test('a second wire on one Kraken CAN H pin is refused by addWire', () => {
   const p = swerveRobot()
   const kr = p.nodes.find(n => n.device === 'kraken_x60')!.id
-  const krPorts = p.wires.filter(w => [w.from, w.to].some(r => r[0] === kr && r[1] === 'can_h'))
-  expect(krPorts).toHaveLength(2)
+  for (const pin of ['can_h_1', 'can_h_2']) expect(p.wires.filter(w => [w.from, w.to].some(r => r[0] === kr && r[1] === pin))).toHaveLength(1)
   const q = withNodes(p, node('t9', 'can_terminator', 0, 0))
-  expect(wire(q, ['t9', 'can_h'], [kr, 'can_h'])).toBe(q)
+  expect(wire(q, ['t9', 'can_h'], [kr, 'can_h_1'])).toBe(q)
 })
 
 test('a WAGO end is never refused, the other end still is', () => {
