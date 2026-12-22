@@ -276,7 +276,7 @@ const encoder: Rule = ({ project: p, nets }) => p.nodes.filter(n => isEncoder(p,
 /** Voltage a source terminal puts on its net: VRM outputs per group, every other supply terminal the 12V system. */
 const sourceVolts = (p: Project, r: PortRef): number | undefined => {
   const role = defOf(p, r[0])?.role
-  if (role === 'regulator') return /^out_5v_\w+_pos$/.test(r[1]) ? 5 : /^out_12v_\w+_pos$/.test(r[1]) ? 12 : undefined
+  if (role === 'regulator') return /^out_5v_\w+_pos(_2)?$/.test(r[1]) ? 5 : /^out_12v_\w+_pos(_2)?$/.test(r[1]) ? 12 : undefined
   if (role === 'pd' || role === 'sub_pd') return /^(ch\d+|main)_pos$/.test(r[1]) ? 12 : undefined
   return role === 'battery' && r[1] === 'pos' ? 12 : role === 'main_breaker' ? 12 : undefined
 }

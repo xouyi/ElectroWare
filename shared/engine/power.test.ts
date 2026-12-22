@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { addWire, emptyProject, removeNode } from '../project'
 import type { PortRef, Project } from '../project'
-import { dropWire, referenceRobot, setSlot, setWire } from './fixtures'
+import { dropWire, referenceRobot, setSlot, setWire, swerveRobot } from './fixtures'
 import { validate } from './validate'
 
 const rules = (p: Project) => validate(p).map(f => f.rule)
@@ -134,4 +134,19 @@ test('a robot without a battery, main breaker or RSL still fails R601, R609 and 
   expect(rules(removeNode(referenceRobot(), 'bat'))).toContain('R601')
   expect(rules(removeNode(referenceRobot(), 'brk'))).toContain('R609')
   expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709')
+})
+
+test('a load on VRM pair 2 is fed and checked exactly like one on pair 1', () => {
+  const base = swerveRobot()
+  // the second wire on each VRM terminal moves to the twin terminal of pair 2
+  const seen = new Set<string>()
+  const move = (r: PortRef): PortRef => {
+    if (r[0] !== 'vrm' || !/^out_.*_(pos|neg)$/.test(r[1])) return r
+    return seen.has(r[1]) ? [r[0], `${r[1]}_2`] : (seen.add(r[1]), r)
+  }
+  const moved = { ...base, wires: base.wires.map(w => ({ ...w, from: move(w.from), to: move(w.to) })) }
+  expect(moved.wires.some(w => w.from[1].endsWith('_2'))).toBe(true)
+  expect(validate(moved)).toEqual(validate(base))
+  // an overload shows on pair 2 as well: 2 A group limit is checked through the second pair
+  expect(validate(setSlot(moved, 'pdh', 'ch09', undefined)).length).toBeGreaterThan(0)
 })

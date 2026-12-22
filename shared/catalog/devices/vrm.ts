@@ -4,7 +4,7 @@
 //   discontinued) (section 1: 12Vin on top, red + left of black -; 12V/2A above 12V/500mA on the left, 5V/2A above 5V/500mA on the right,
 //    each group four Weidmuller terminals = two red/black pairs; 1.1: 16-24 AWG; 1.3: 2.220 x 2.030 in;
 //    section 2: feed from a 20A fused PD supply)
-// Each output group has two identical pairs; one pair is modelled per group and takes two wires.
+// Each output group has two identical pairs: `<group>_pos`/`_neg` is the first, `_pos_2`/`_neg_2` the second (joined inside).
 // The guide does not say whether input and output grounds are common, so no internal group is declared.
 // Pair order from the section 1 photo's red/black markings: red above black on the 12V (left) side, black above red on
 // the 5V (right) side. The VRM in the REV PDH wiring diagram (https://docs.revrobotics.com/ion-control/pdh/gs/wiring)
@@ -13,9 +13,15 @@ import type { DeviceDef, PortDef } from '../types'
 
 const AWG: [number, number] = [16, 24]
 
+const GROUPS = ['out_12v_2a', 'out_12v_500ma', 'out_5v_2a', 'out_5v_500ma']
+const PAIR_PITCH = 0.77 // measured between the two pairs of a group on vrm.png
+const pair = (group: string, label: string, x: number, y: number, negFirst: boolean, sfx = ''): PortDef[] => [
+  { id: `${group}_pos${sfx}`, label: `${label} +`, kind: 'power_pos', x, y: negFirst ? y + 0.39 : y, group, awg: AWG, ...(sfx ? {} : { maxWires: 2 }) },
+  { id: `${group}_neg${sfx}`, label: `${label} -`, kind: 'power_neg', x, y: negFirst ? y : y + 0.39, group, awg: AWG, ...(sfx ? {} : { maxWires: 2 }) },
+]
 const out = (group: string, label: string, x: number, y: number, negFirst = false): PortDef[] => [
-  { id: `${group}_pos`, label: `${label} +`, kind: 'power_pos', x, y: negFirst ? y + 0.39 : y, group, awg: AWG, maxWires: 2 },
-  { id: `${group}_neg`, label: `${label} -`, kind: 'power_neg', x, y: negFirst ? y : y + 0.39, group, awg: AWG, maxWires: 2 },
+  ...pair(group, label, x, y, negFirst),
+  ...pair(group, label, x, y + PAIR_PITCH, negFirst, '_2'),
 ]
 
 export const vrm: DeviceDef = {
@@ -27,7 +33,7 @@ export const vrm: DeviceDef = {
   height: 6, // 51.6 mm
   image: '/devices/vrm.png',
   role: 'regulator',
-  // Port x/y measured from public/devices/vrm.png: each group's pins sit on its first pair of terminals.
+  // Port x/y measured from public/devices/vrm.png: pins sit on each group's two terminal pairs.
   ports: [
     { id: 'pos', label: '12Vin +', kind: 'power_pos', x: 3.32, y: 0.71, group: 'in', awg: AWG },
     { id: 'neg', label: '12Vin -', kind: 'power_neg', x: 3.68, y: 0.71, group: 'in', awg: AWG },
@@ -36,6 +42,7 @@ export const vrm: DeviceDef = {
     ...out('out_5v_2a', '5V/2A', 6.04, 1.68, true),
     ...out('out_5v_500ma', '5V/500mA', 6.04, 3.21, true),
   ],
+  internal: GROUPS.flatMap(g => [[`${g}_pos`, `${g}_pos_2`], [`${g}_neg`, `${g}_neg_2`]]),
   labels: [
     { text: '12V', x: 1.3, y: 1.2 },
     { text: '5V', x: 5.7, y: 1.2 },
