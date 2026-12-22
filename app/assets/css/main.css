@@ -9,7 +9,8 @@
   --font-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@theme {
+/* static: wire colours are looked up by name at runtime, so unused-looking tokens must still be emitted. */
+@theme static {
   --color-wire-red: #dc2626;
   --color-wire-black: #171717;
   --color-wire-yellow: #facc15;
