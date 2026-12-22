@@ -235,3 +235,15 @@ test('equal part names get a number, labels stay as typed', () => {
   expect(mount).toContain('SPARK MAX 4: şasiye sabitle.')
   expect(mount.some(t => t.startsWith('REV PDH:'))).toBe(true)
 })
+
+test('swerve: an end line most items of a step share is said once under the intro', () => {
+  const g = buildGuide(swerveRobot())
+  const s = g.find(x => x.id === 'branches')!
+  const { common, items } = stepLines(s)
+  expect(common).toContain('REV PDH ucu: 12 mm soy, kolu kaldır-tak')
+  expect(common).toContain('Kraken X60 ucu: halka terminal, vidayı sık')
+  for (const ls of items.values()) for (const l of common) expect(ls).not.toContain(l)
+  // A line only a few items have stays on those items.
+  const md = guideMarkdown('x', g)
+  expect(md.split('REV PDH ucu: 12 mm soy, kolu kaldır-tak').length - 1).toBeLessThan(5)
+})

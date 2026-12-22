@@ -448,13 +448,15 @@ export function endLines(w: GuideWire, unit: LengthUnit = 'metric'): string[] {
 }
 
 /**
- * The end lines every wire of a step shares (said once under the step intro) and each item's own remaining lines.
- * A step with a single wire keeps its lines on the item.
+ * End lines most wires of a step share (at least 3 and half of them: said once under the step intro, dropped from those
+ * items) and each item's own remaining lines. Items whose end differs keep their own line.
  */
 export function stepLines(step: GuideStep, unit: LengthUnit = 'metric'): { common: string[]; items: Map<string, string[]> } {
   const wires = step.items.filter(i => i.wire)
   const all = new Map(wires.map(i => [i.id, endLines(i.wire!, unit)]))
-  const common = wires.length < 2 ? [] : [...all.values()][0]!.filter(l => [...all.values()].every(ls => ls.includes(l)))
+  const count = new Map<string, number>()
+  for (const ls of all.values()) for (const l of new Set(ls)) count.set(l, (count.get(l) ?? 0) + 1)
+  const common = [...count].filter(([, n]) => n >= 3 && n >= wires.length / 2).map(([l]) => l)
   return { common, items: new Map([...all].map(([id, ls]) => [id, ls.filter(l => !common.includes(l))])) }
 }
 
