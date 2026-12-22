@@ -2,7 +2,7 @@
 // https://docs.revrobotics.com/brushless/neo/550 (REV-21-1651; 44.5 mm body, 35 mm diameter; 16 AWG phase wires)
 // https://docs.revrobotics.com/brushless/spark-max/gs/wiring (red, black, white motor wires go to SPARK MAX A, B, C)
 // https://www.revrobotics.com/content/cad/REV-21-1651.STEP (REV's CAD model, linked from https://www.revrobotics.com/rev-21-1651/)
-// Side view rendered orthographically from the STEP model (no colours in the model: drawn dark grey), shaft on the left.
+// Side view rendered orthographically from the STEP model (no colours in the model: shaft drawn steel, front flange aluminium, can dark grey), shaft on the left.
 // The leads leave through the round strain relief on top near the shaft end (CAD model and REV's iso product photo);
 // the three phase pins sit at its tip. Encoder cable not modelled.
 import type { DeviceDef } from '../types'
