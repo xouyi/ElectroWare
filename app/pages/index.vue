@@ -85,7 +85,7 @@ function askNew(next: () => Project) {
       />
       <div class="ml-auto flex items-center gap-2">
         <ElfButton variant="ghost" size="sm" :disabled="!canUndo" title="Geri Al (Ctrl+Z)" @click="undo">Geri Al</ElfButton>
-        <ElfButton variant="ghost" size="sm" :disabled="!canRedo" title="Yinele (Ctrl+Shift+Z)" @click="redo">Yinele</ElfButton>
+        <ElfButton variant="ghost" size="sm" :disabled="!canRedo" title="Yinele (Ctrl+Y)" @click="redo">Yinele</ElfButton>
         <label class="ml-2 flex items-center gap-2 text-sm text-muted-foreground">
           <ElfSwitch v-model="paired" size="sm" />
           Çift kablo

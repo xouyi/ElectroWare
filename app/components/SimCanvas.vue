@@ -26,7 +26,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
 const { project, selection, findings, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject } = useProject()
-const { screenToFlowCoordinate, setCenter, findNode, fitView, viewport } = useVueFlow('sim')
+const { screenToFlowCoordinate, setCenter, findNode, fitView, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick } = useGuide()
@@ -364,7 +364,14 @@ function onKey(e: KeyboardEvent) {
     if (e.shiftKey) redo()
     else undo()
   }
-  else if (!mod && (e.key === 'r' || e.key === 'R') && selection.value.nodeId) rotateNode(selection.value.nodeId)
+  else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
+  else if (mod || e.altKey) return
+  else if (e.key === 'Escape') select({})
+  else if (e.key === 'r' || e.key === 'R') { if (selection.value.nodeId) rotateNode(selection.value.nodeId) }
+  else if (e.key === 'f' || e.key === 'F') fitAll()
+  else if (e.key === '+' || e.key === '=') zoomIn({ duration: 150 })
+  else if (e.key === '-') zoomOut({ duration: 150 })
+  else if (e.key === '?') keysOpen.value = !keysOpen.value
   else if (e.key === 'Delete' || e.key === 'Backspace') {
     // Only when the canvas (or nothing) has focus: a focused button or switch must not delete the part.
     const a = document.activeElement
@@ -429,14 +436,39 @@ function armWheel(e: WheelEvent) {
   root.value?.querySelector('.vue-flow__pane')?.dispatchEvent(new WheelEvent('wheel', e))
 }
 
+const fitAll = () => fitView({ padding: 0.05, duration: 300 })
+/** Zooms to the selected part, or to the two parts a selected wire joins. */
+function zoomToSelection() {
+  const { nodeId, wireId } = selection.value
+  const w = wireId ? project.value.wires.find(x => x.id === wireId) : undefined
+  const ids = nodeId ? [nodeId] : w ? [w.from[0], w.to[0]] : []
+  if (ids.length) fitView({ nodes: ids, padding: 0.3, maxZoom: 2, duration: 300 })
+}
+const keysOpen = ref(false)
+const KEYS: [string, string][] = [
+  ['Uca tıkla', 'Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir'],
+  ['Esc / sağ tık', 'Çizimi ya da seçimi bırak'],
+  ['Backspace', 'Çizerken son köşeyi sil'],
+  ['Delete', 'Seçili parçayı, kabloyu, alanı ya da notu sil'],
+  ['R', 'Seçili parçayı döndür'],
+  ['Ctrl+Z', 'Geri al'],
+  ['Ctrl+Y / Ctrl+Shift+Z', 'Yinele'],
+  ['Boşlukta sürükle', 'Tuvali kaydır (Space basılıyken her yerde)'],
+  ['Tekerlek', 'Yakınlaş / uzaklaş (+ ve − tuşları da)'],
+  ['F', 'Hepsini sığdır'],
+  ['Kabloda çift tık', 'Köşe ekle; köşede çift tık: köşeyi sil'],
+  ['?', 'Bu listeyi aç / kapat'],
+]
+
 async function openExample(make: () => Project) {
   newProject(make)
   await nextTick()
   await settled()
-  fitView({ padding: 0.05, duration: 300 })
+  fitAll()
 }
 
-defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 }) })
+// After a new project lands, its parts need a frame or two to be measured before the fit can see them.
+defineExpose({ focusNode, fitView: async () => { await nextTick(); await settled(); fitAll() } })
 </script>
 
 <template>
@@ -525,6 +557,34 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
         :node-border-radius="0"
       />
     </VueFlow>
+    <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
+    <div data-export-skip class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
+      <button type="button" class="px-2 py-1 hover:bg-accent" title="Uzaklaş (−)" aria-label="Uzaklaş" @click="zoomOut({ duration: 150 })">−</button>
+      <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" aria-label="Yakınlık">{{ Math.round(viewport.zoom * 100) }}%</span>
+      <button type="button" class="px-2 py-1 hover:bg-accent" title="Yakınlaş (+)" aria-label="Yakınlaş" @click="zoomIn({ duration: 150 })">+</button>
+      <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Hepsini sığdır (F)" @click="fitAll">Sığdır</button>
+      <button
+        type="button"
+        class="border-l border-border px-2 py-1 hover:bg-accent disabled:opacity-40"
+        title="Seçili öğeye yakınlaş"
+        :disabled="!selection.nodeId && !selection.wireId"
+        @click="zoomToSelection"
+      >Seçime git</button>
+      <ElfPopover v-model:open="keysOpen">
+        <ElfPopoverTrigger as-child>
+          <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Kısayollar (?)">Kısayollar</button>
+        </ElfPopoverTrigger>
+        <ElfPopoverContent side="top" align="start" class="w-96 p-3 text-xs">
+          <div class="mb-2 font-semibold">Kısayollar</div>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <template v-for="[k, v] in KEYS" :key="k">
+              <dt class="font-mono whitespace-nowrap">{{ k }}</dt>
+              <dd class="text-muted-foreground">{{ v }}</dd>
+            </template>
+          </dl>
+        </ElfPopoverContent>
+      </ElfPopover>
+    </div>
     <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
     <div v-if="!project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
       <div class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
