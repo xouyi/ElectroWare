@@ -155,3 +155,33 @@ test('a PDH off the CAN chain is only a warning about telemetry; other devices s
   expect(f.map(x => [x.severity, x.rule])).toEqual([['warning', 'iyi-uygulama']])
   expect(f[0]!.message).toContain('telemetri')
 })
+
+test('a terminator next to the roboRIO on one WAGO, with the chain on another arm, is an error', () => {
+  // rio (terminated) -> splice {t1, kr1 -> sm1 -> pdh (termination off)}: both terminations at one end, far end open.
+  let p = add(referenceRobot(), ['t1', 'can_terminator'])
+  p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
+  p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
+  for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
+    p = wire(p, ['rio', `can_${s}`], [w, 'p1'])
+    p = wire(p, [w, 'p2'], ['t1', `can_${s}`])
+    p = wire(p, [w, 'p3'], ['kr1', `can_${s}_1`])
+    p = wire(p, ['kr1', `can_${s}_2`], ['sm1', `can_${s}_1`])
+    p = wire(p, ['sm1', `can_${s}_2`], ['pdh', `can_${s}_1`])
+  }
+  expect(can(p).map(x => [x.severity, x.nodeIds])).toEqual([['error', ['t1']]])
+})
+
+test('a terminator on a one-part WAGO stub at the far end is fine', () => {
+  // rio -> kr1 -> sm1 -> splice {t1, pdh (termination off)}.
+  let p = add(referenceRobot(), ['t1', 'can_terminator'])
+  p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
+  p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
+  for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
+    p = wire(p, ['rio', `can_${s}`], ['kr1', `can_${s}_1`])
+    p = wire(p, ['kr1', `can_${s}_2`], ['sm1', `can_${s}_1`])
+    p = wire(p, ['sm1', `can_${s}_2`], [w, 'p1'])
+    p = wire(p, [w, 'p2'], ['t1', `can_${s}`])
+    p = wire(p, [w, 'p3'], ['pdh', `can_${s}_1`])
+  }
+  expect(can(p)).toEqual([])
+})

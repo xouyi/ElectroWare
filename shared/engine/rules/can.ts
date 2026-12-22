@@ -117,12 +117,17 @@ const termination: Rule = (ctx) => {
     if (ends.length === 2) {
       const edges = hEdges(ctx, b.hNet)
       // An end has one H link. Hanging off a junction it is still mid-bus when two other arms carry 2+ parts each
-      // (a single-part stub, like the usual WAGO splice, does not move the end).
+      // (a single-part stub, like the usual WAGO splice, does not move the end). It is also not an end when the other
+      // terminated part alone forms one arm and the chain runs on in another: both terminations then sit at one end.
+      const devs = (a: Set<string>) => [...a].filter(isDevice).length
       const mid = (id: string) => {
         const links = [...(edges.get(id) ?? [])]
         if (links.length > 1) return true
         const j = links[0]
-        return !!j && !isDevice(j) && arms(edges, j, id).filter(a => [...a].filter(isDevice).length >= 2).length >= 2
+        if (!j || isDevice(j)) return false
+        const as = arms(edges, j, id), other = ends.find(e => e.id !== id)!.id
+        return as.filter(a => devs(a) >= 2).length >= 2
+          || (id !== b.root && as.some(a => a.has(other) && devs(a) === 1) && as.some(a => devs(a) >= 2))
       }
       return ends.filter(n => mid(n.id)).map(n => finding('error',
         `${nameOf(p, n.id)} sonlandırılmış ama zincirin ortasında; sonlandırma direnci zincirin iki ucunda olmalı, ondan sonra cihaz bağlanmaz.`, [n.id]))
