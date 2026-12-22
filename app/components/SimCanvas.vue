@@ -442,7 +442,7 @@ defineExpose({ focusNode, fitView: () => fitView({ padding: 0.05, duration: 300 
         >
           <div class="font-semibold">{{ tagInfo.title }}</div>
           <div class="flex items-center gap-1.5">
-            <span class="inline-block size-3 border border-border" :style="{ background: `var(--color-wire-${tagInfo.colorId})` }" />{{ tagInfo.awg }} AWG · {{ tagInfo.colorName }}
+            <span class="inline-block size-3 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${tagInfo.colorId})` }" />{{ tagInfo.awg }} AWG · {{ tagInfo.colorName }}
           </div>
           <div class="text-muted-foreground">{{ tagInfo.from }} → {{ tagInfo.to }}</div>
           <div v-if="tagInfo.fuse" class="text-muted-foreground">{{ tagInfo.fuse }}</div>

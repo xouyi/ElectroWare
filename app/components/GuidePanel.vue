@@ -47,7 +47,7 @@ function printNow() {
             </p>
             <template v-if="it.wire">
               <p class="mt-1 flex items-center gap-2 text-xs">
-                <span v-if="!it.wire.cable" class="inline-block h-2 w-5 shrink-0 border border-border" :style="{ background: `var(--color-wire-${it.wire.color}, ${it.wire.color})` }" />
+                <span v-if="!it.wire.cable" class="inline-block h-2.5 w-5 shrink-0 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${it.wire.color}, ${it.wire.color})` }" />
                 {{ wireLine(it.wire) }}
               </p>
               <p class="mt-1 text-xs text-muted-foreground"><span class="font-medium text-foreground">Başlangıç ucu:</span> {{ endLine(it.wire.from) }}</p>
