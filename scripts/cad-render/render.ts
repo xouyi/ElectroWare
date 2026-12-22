@@ -1,5 +1,5 @@
 // bun render.ts <file.step> <out.png> [--view top|bottom|front|back|left|right] [--px 1600] [--rot deg]
-//   [--color <meshIndex|name-substring>=r,g,b ...] [--default r,g,b] [--skip 0-25,69-72] [--list]
+//   [--color <meshIndex|name-substring>=r,g,b ...] [--default r,g,b] [--skip 0-25,69-72] [--band x:0:11.5=r,g,b ...] [--list]
 // Orthographic software render of a STEP model (occt-import-js), z-buffer, flat shading, 2x2 supersampling,
 // silhouette/crease darkening, transparent background; PNG written through ImageMagick.
 import occtimportjs from 'occt-import-js'
@@ -14,6 +14,9 @@ const rot = (+opt('rot', '0')! * Math.PI) / 180
 const overrides: [string, number[]][] = []
 args.forEach((a, i) => { if (a === '--color') { const [k, v] = args[i + 1]!.split('='); overrides.push([k!, v!.split(',').map(Number)]) } })
 const defColor = opt('default')?.split(',').map(Number)
+// --band x:0:11.5=190,190,195 : colour triangles whose model-space centroid lies in [min, max] on that axis (later wins)
+const bands: { a: number; lo: number; hi: number; c: number[] }[] = []
+args.forEach((a, i) => { if (a === '--band') { const [k, v] = args[i + 1]!.split('='); const [ax, lo, hi] = k!.split(':'); bands.push({ a: 'xyz'.indexOf(ax!), lo: +lo!, hi: +hi!, c: v!.split(',').map(Number) }) } })
 // --skip 0-25,69-72 : mesh index ranges left out of the render
 const skip = new Set((opt('skip') ?? '').split(',').filter(Boolean).flatMap(r => {
   const [a, b] = r.split('-').map(Number); return Array.from({ length: (b ?? a!) - a! + 1 }, (_, k) => a! + k)
@@ -61,9 +64,11 @@ meshes.forEach((m, mi) => {
     return f?.color ?? m.color ?? (defColor ? defColor.map(x => x / 255) : [0.6, 0.6, 0.6])
   }
   for (let t = 0; t < idx.length / 3; t++) {
+    const cen = [0, 1, 2].map(a => (pos[idx[t * 3]! * 3 + a]! + pos[idx[t * 3 + 1]! * 3 + a]! + pos[idx[t * 3 + 2]! * 3 + a]!) / 3)
+    const band = bands.filter(b => cen[b.a]! >= b.lo && cen[b.a]! <= b.hi).pop()
     const p: number[] = []
     for (let k = 0; k < 3; k++) { const j = idx[t * 3 + k]! * 3; p.push(...project(pos[j]!, pos[j + 1]!, pos[j + 2]!)) }
-    tris.push({ p, c: faceColor(t), id: mi })
+    tris.push({ p, c: band ? band.c.map(x => x / 255) : faceColor(t), id: mi })
   }
 })
 
