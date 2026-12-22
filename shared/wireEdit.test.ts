@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { chain, elbow, movable, moveCorner, moveSegment, simplify, turns } from './wireEdit'
+import { chain, elbow, movable, moveCorner, moveSegment, simplify, turns, withCorner } from './wireEdit'
 import type { Pt } from './route'
 
 const P = (x: number, y: number): Pt => ({ x, y })
@@ -78,5 +78,19 @@ describe('the runs that leave a pin', () => {
   test('every run is draggable once the wire has a run besides the pin ends', () => {
     expect(f.slice(1).map((_, k) => movable(f, k))).toEqual([true, true, true, true, true])
     expect(movable([P(0, 0), P(8, 0)], 0)).toBe(false)
+  })
+})
+
+describe('a corner added on a straight run', () => {
+  // pin -> stub (16,0) -> (16,40) -> (80,40) -> stub (80,0) -> pin
+  const f = [P(0, 0), P(16, 0), P(16, 40), P(80, 40), P(80, 0), P(96, 0)]
+  test('stays in the stored waypoints, without the pin stubs', () => {
+    expect(withCorner(f, 2, P(48, 40))).toEqual([P(16, 0), P(16, 40), P(48, 40), P(80, 40), P(80, 0)])
+  })
+  test('splits the run in the chain, so the half after it can be dragged into a step', () => {
+    const keep = [P(48, 40)]
+    const g = chain([P(0, 0), P(16, 0), P(16, 40), P(48, 40), P(80, 40), P(80, 0), P(96, 0)], keep)
+    expect(g).toEqual([P(0, 0), P(16, 0), P(16, 40), P(48, 40), P(80, 40), P(80, 0), P(96, 0)])
+    expect(moveSegment(g, 3, P(60, 56))).toEqual([P(16, 0), P(16, 40), P(48, 40), P(48, 56), P(80, 56), P(80, 0)])
   })
 })

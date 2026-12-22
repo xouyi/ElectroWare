@@ -5,25 +5,34 @@ import type { Pt } from './route'
 const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y
 const collinear = (a: Pt, q: Pt, p: Pt) => (a.x === q.x && q.x === p.x) || (a.y === q.y && q.y === p.y)
 
-/** The polyline without repeated or collinear points; a run that doubles back is cut at its turning point. */
-export function simplify(points: Pt[]): Pt[] {
+/**
+ * The polyline without repeated or collinear points; a run that doubles back is cut at its turning point. Points in
+ * `keep` (corners the user added on a straight run) stay even when collinear.
+ */
+export function simplify(points: Pt[], keep: Pt[] = []): Pt[] {
+  const kept = (p: Pt) => keep.some(k => same(k, p))
   const out: Pt[] = []
   for (const p of points) {
-    while (out.length >= 2 && collinear(out.at(-2)!, out.at(-1)!, p)) out.pop()
+    while (out.length >= 2 && collinear(out.at(-2)!, out.at(-1)!, p) && !kept(out.at(-1)!)) out.pop()
     if (!out.length || !same(out.at(-1)!, p)) out.push(p)
   }
   return out
 }
 
 /** Pin, simplified inner points (the stub ends stay even on a straight run), pin. */
-export function chain(pts: Pt[]): Pt[] {
-  return [pts[0]!, ...simplify(pts.slice(1, -1)), pts.at(-1)!]
+export function chain(pts: Pt[], keep: Pt[] = []): Pt[] {
+  return [pts[0]!, ...simplify(pts.slice(1, -1), keep), pts.at(-1)!]
 }
 
 /** Waypoints of a full chain: a stub end that only continues the pin's straight line is not a corner and is dropped. */
-const inner = (f: Pt[]) => {
-  const all = simplify(f)
+const inner = (f: Pt[], keep: Pt[] = []) => {
+  const all = simplify(f, keep)
   return all.length > 2 ? all.slice(1, -1) : []
+}
+
+/** Waypoints with a corner added at `at` on run k (between f[k] and f[k+1]); it stays though it lies on a straight line. */
+export function withCorner(f: Pt[], k: number, at: Pt): Pt[] {
+  return inner([...f.slice(0, k + 1), at, ...f.slice(k + 1)], [at])
 }
 
 /** Runs [k, k+1] that can be moved sideways: every run of a wire with at least one point between its pins. */
@@ -49,6 +58,11 @@ export function moveSegment(f: Pt[], k: number, to: Pt): Pt[] {
     if (f[k]!.x === f[k + 1]!.x && f[k]!.y === f[k + 1]!.y) return inner(f)
     return moveSegment(splitEnd(f, last), last ? k : 2, to)
   }
+  // A run that only continues the one before (or after) it, split there by an added corner: that end stays put and a
+  // knee is inserted, so only this part of the line moves.
+  const through = (a: Pt, b: Pt, c: Pt) => !same(a, b) && !same(b, c) && collinear(a, b, c)
+  if (k > 1 && through(f[k - 1]!, f[k]!, f[k + 1]!)) return moveSegment([...f.slice(0, k + 1), { ...f[k]! }, ...f.slice(k + 1)], k + 1, to)
+  if (k + 2 < f.length - 1 && through(f[k]!, f[k + 1]!, f[k + 2]!)) return moveSegment([...f.slice(0, k + 2), { ...f[k + 1]! }, ...f.slice(k + 2)], k, to)
   const horiz = f[k]!.y === f[k + 1]!.y
   const next = f.map(p => ({ ...p }))
   for (const j of [k, k + 1]) {

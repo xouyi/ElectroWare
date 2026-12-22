@@ -5,7 +5,7 @@ import type { ShallowRef } from 'vue'
 import type { Wire } from '../../shared/project'
 import { route, splitLeads, toPath, toRoundedPath } from '../../shared/route'
 import { WIRE_STROKE } from '../../shared/wire'
-import { chain, movable, moveCorner, moveSegment, simplify, turns } from '../../shared/wireEdit'
+import { chain, movable, moveCorner, moveSegment, simplify, turns, withCorner } from '../../shared/wireEdit'
 import { wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
@@ -62,13 +62,15 @@ const toCells = (q: Pt[]): [number, number][] => q.map(p => [p.x / CELL, p.y / C
 
 /** The shown route with its two pin stubs kept, so even a straight wire has a run between them that can be grabbed. */
 const line = computed(() => simplify(pts.value))
-const f = computed(() => chain(pts.value))
+// Stored corners stay in the chain even on a straight line, so a corner just added by double-click splits its run.
+const kept = computed(() => waypoints.value.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
+const f = computed(() => chain(pts.value, kept.value))
 const segments = computed(() => f.value.slice(1).map((b, i) => {
   const a = f.value[i]!
   return { i, a, b, horiz: a.y === b.y, movable: movable(f.value, i) }
 }))
 const handles = computed(() => ({
-  corners: turns(f.value).map(i => ({ i, p: f.value[i]! })),
+  corners: f.value.flatMap((p, i) => (i > 0 && i < f.value.length - 1 && (turns(f.value).includes(i) || kept.value.some(k => k.x === p.x && k.y === p.y)) ? [{ i, p }] : [])),
   mids: segments.value.filter(sg => sg.movable && sg.i > 0 && sg.i < f.value.length - 2 && Math.hypot(sg.b.x - sg.a.x, sg.b.y - sg.a.y) >= 10)
     .map(sg => ({ i: sg.i, horiz: sg.horiz, p: { x: (sg.a.x + sg.b.x) / 2, y: (sg.a.y + sg.b.y) / 2 } })),
 }))
@@ -107,7 +109,8 @@ function startDrag(e: PointerEvent, shape: (base: Pt[], to: Pt) => Pt[]) {
   })
 }
 const dragSegment = (k: number, e: PointerEvent) => startDrag(e, (base, to) => moveSegment(base, k, to))
-const dragCorner = (i: number, e: PointerEvent) => startDrag(e, (base, to) => moveCorner(base, i, to))
+// A corner added on a straight line has no turn to move yet: dragging it moves the run after it into a step.
+const dragCorner = (i: number, e: PointerEvent) => (turns(f.value).includes(i) ? startDrag(e, (base, to) => moveCorner(base, i, to)) : dragSegment(i, e))
 
 /** Follows the pointer until it is released (one undo step) or lost (nothing changes). */
 function finishWith(el: SVGElement, move: (ev: PointerEvent) => void) {
@@ -134,8 +137,7 @@ function addCorner(k: number, e: MouseEvent) {
   if (!seg) return
   const p = flowAt(e)
   const at = seg.horiz ? { x: snap(p.x), y: seg.a.y } : { x: seg.a.x, y: snap(p.y) }
-  const mid = f.value.slice(1, -1)
-  patchWire(props.id, { waypoints: toCells([...mid.slice(0, k), at, ...mid.slice(k)]) })
+  patchWire(props.id, { waypoints: toCells(withCorner(f.value, k, at)) })
 }
 
 function removeCorner(i: number) {
