@@ -7,6 +7,8 @@ import type { DeviceDef } from '../types'
 export const neo550: DeviceDef = {
   id: 'neo_550',
   name: 'NEO 550',
+  description: 'REV NEO 550: SPARK MAX ile sürülen küçük ve hafif fırçasız motor.',
+  hint: "A, B ve C faz kablolarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
   category: 'motor',
   width: 6, // 44.5 mm
   height: 4, // 35 mm

@@ -14,6 +14,8 @@ import type { DeviceDef } from '../types'
 export const canivore: DeviceDef = {
   id: 'canivore',
   name: 'CTRE CANivore',
+  description: "CTRE CANivore: roboRIO'ya USB ile takılan ikinci bir CAN hattı.",
+  hint: "USB ucunu roboRIO'nun USB portuna tak; güç de buradan gelir. Kendi CAN zincirini H ve L uçlarından başlat; zincirin iki ucu da sonlandırılmalı.",
   shortName: 'CANivore',
   category: 'control',
   width: 5, // 39.4 mm

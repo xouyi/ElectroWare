@@ -82,3 +82,10 @@ test('roborio exposes ten DIO signal ports, 0 at the top', () => {
   expect(dio.every(p => p.kind === 'signal')).toBe(true)
   for (let i = 1; i < 10; i++) expect(dio[i]!.y).toBeGreaterThan(dio[i - 1]!.y)
 })
+
+test('every device has a Turkish description and wiring hint of at most 240 characters', () => {
+  for (const d of Object.values(catalog)) {
+    expect({ id: d.id, description: !!d.description && d.description.length <= 240, hint: !!d.hint && d.hint.length <= 240 })
+      .toEqual({ id: d.id, description: true, hint: true })
+  }
+})

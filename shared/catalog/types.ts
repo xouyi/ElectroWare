@@ -29,6 +29,10 @@ export interface SlotDef {
 export interface DeviceDef {
   id: string
   name: string
+  /** What the part is and does, in Turkish (shown in the inspector). */
+  description?: string
+  /** How the part is wired, in Turkish, 1-3 short sentences (shown in the inspector as "Nasıl bağlanır"). */
+  hint?: string
   /** Short name drawn on the body on the canvas. */
   shortName?: string
   category: 'power' | 'control' | 'motor' | 'sensor'

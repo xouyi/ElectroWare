@@ -13,6 +13,8 @@ import type { DeviceDef } from '../types'
 export const radio: DeviceDef = {
   id: 'radio',
   name: 'Vivid-Hosting VH-109 Radio',
+  description: 'Vivid-Hosting VH-109: robotu sahaya ve sürücü istasyonuna bağlayan Wi-Fi radyo.',
+  hint: "12V girişini PDH'de 10A'lik kendi kanalına bağla. roboRIO'yu RIO portuna, kamera gibi cihazları AUX1 ya da AUX2 portuna Ethernet ile tak.",
   category: 'control',
   width: 14, // 115 mm
   height: 7, // 54 mm

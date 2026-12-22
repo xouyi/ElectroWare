@@ -11,6 +11,8 @@ import type { DeviceDef } from '../types'
 export const pigeon2: DeviceDef = {
   id: 'pigeon2',
   name: 'Pigeon 2.0',
+  description: 'CTRE Pigeon 2.0: robotun yönünü ve dönüşünü ölçen jiroskop (IMU); CAN üzerinden bildirir.',
+  hint: 'Gücü 6–28V veren bir çıkıştan (PDH kanalı ya da VRM 12V) al. CAN zinciri bir CANH/CANL çiftinden girer, diğerinden çıkar.',
   category: 'sensor',
   width: 6, // 45 mm
   height: 6,

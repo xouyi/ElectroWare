@@ -15,6 +15,8 @@ import type { DeviceDef } from '../types'
 export const sparkFlex: DeviceDef = {
   id: 'spark_flex',
   name: 'SPARK Flex',
+  description: "REV SPARK Flex: NEO Vortex'in arkasına takılan ya da ayrı kullanılan fırçasız motor sürücüsü.",
+  hint: "V+ ve V− uçlarını PDH'de kendi sigortalı kanalına bağla. Motorun A, B, C fazlarını aynı harfli uçlara bağla. CAN bir çiftten girer, diğerinden çıkar.",
   category: 'control',
   width: 8, // 60 mm footprint plus the wire grommet, docking face
   height: 7, // 50.8 mm narrow side

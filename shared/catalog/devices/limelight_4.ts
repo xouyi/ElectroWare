@@ -10,6 +10,8 @@ import type { DeviceDef } from '../types'
 export const limelight4: DeviceDef = {
   id: 'limelight_4',
   name: 'Limelight 4',
+  description: "Limelight 4: hedefleri ve AprilTag'leri tanıyan akıllı kamera; sonuçları ağ üzerinden robota gönderir.",
+  hint: "Güç uçlarını PDH'de 5A ya da 10A korumalı bir kanala 18–20 AWG kabloyla bağla. Ethernet'i radyonun AUX portuna ya da radyoya bağlı bir switch'e tak; PoE desteklenmez.",
   shortName: 'Limelight 4',
   category: 'sensor',
   width: 10, // 80.11 mm

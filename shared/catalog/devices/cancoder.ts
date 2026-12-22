@@ -12,6 +12,8 @@ import type { DeviceDef } from '../types'
 export const cancoder: DeviceDef = {
   id: 'cancoder',
   name: 'CANcoder',
+  description: 'CTRE CANcoder: mutlak manyetik açı sensörü; swerve modülünün yönünü ölçüp CAN üzerinden bildirir.',
+  hint: '12V ve GND uçlarını 6–16V veren bir çıkışa (PDH kanalı ya da VRM 12V) bağla. CAN zinciri bir CANH/CANL çiftinden girer, diğerinden çıkar.',
   category: 'sensor',
   width: 4, // 21.7 mm housing, widened for the six pins
   height: 3, // 26.9 mm

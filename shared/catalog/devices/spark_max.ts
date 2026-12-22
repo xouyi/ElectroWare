@@ -14,6 +14,8 @@ import type { DeviceDef } from '../types'
 export const sparkMax: DeviceDef = {
   id: 'spark_max',
   name: 'SPARK MAX',
+  description: 'REV SPARK MAX: NEO ve NEO 550 gibi fırçasız motorları süren motor sürücüsü.',
+  hint: "V+ ve V− uçlarını PDH'de kendi sigortalı kanalına bağla. Motorun A, B, C fazlarını aynı harfli uçlara bağla. CAN bir çiftten girer, diğerinden çıkar.",
   category: 'control',
   width: 9, // 70 mm
   height: 4, // 35 mm

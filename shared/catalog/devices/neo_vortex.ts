@@ -8,6 +8,8 @@ import type { DeviceDef } from '../types'
 export const neoVortex: DeviceDef = {
   id: 'neo_vortex',
   name: 'NEO Vortex',
+  description: "REV NEO Vortex: SPARK Flex'in doğrudan arkasına takılabilen fırçasız motor.",
+  hint: "A, B ve C fazlarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
   category: 'motor',
   width: 10, // 79.7 mm
   height: 8, // 60 mm

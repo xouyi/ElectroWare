@@ -19,6 +19,8 @@ import type { DeviceDef } from '../types'
 export const krakenX60: DeviceDef = {
   id: 'kraken_x60',
   name: 'Kraken X60 (Talon FX)',
+  description: 'Kraken X60: içinde Talon FX sürücüsü olan fırçasız motor; ayrı bir motor sürücüsü gerekmez.',
+  hint: "V+ ve V− uçlarını PDH'de 40A'lik kendi kanalına bağla. CAN zinciri 1. CANH/CANL çiftinden girer, 2. çiftten sonraki cihaza çıkar.",
   category: 'motor',
   width: 8, // 60.2 mm diameter, seen from the rear
   height: 9, // 66 mm including the terminal area below the round cap

@@ -8,6 +8,8 @@ import type { DeviceDef } from '../types'
 export const battery: DeviceDef = {
   id: 'battery',
   name: '12V SLA Battery + SB50',
+  description: 'Robotun tek enerji kaynağı: SB50 konnektörlü 12V kurşun-asit akü.',
+  hint: "Akünün + ucunu ana şalterin BATT ucuna, − ucunu doğrudan PDH'nin ana − girişine 6 AWG kabloyla bağla.",
   category: 'power',
   width: 23, // 181 mm
   height: 10, // 76 mm

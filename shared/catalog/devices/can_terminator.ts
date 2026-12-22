@@ -7,6 +7,8 @@ import type { DeviceDef } from '../types'
 export const canTerminator: DeviceDef = {
   id: 'can_terminator',
   name: '120 Ω CAN Terminator',
+  description: '120 Ω CAN sonlandırıcı: CAN zincirinin ucuna takılan direnç.',
+  hint: "Zincirin son cihazından gelen CAN H'yi H'ye, CAN L'yi L'ye bağla. Zincirin iki ucunda da sonlandırma olmalı; roboRIO kendi ucunu sonlandırır.",
   category: 'control',
   width: 2, // 10 mm board, grid minimum
   height: 2,

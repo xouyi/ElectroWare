@@ -7,6 +7,8 @@ import type { DeviceDef } from '../types'
 export const wago: DeviceDef = {
   id: 'wago',
   name: 'WAGO 221-413 Splicing Connector',
+  description: 'WAGO 221-413: kabloları vidasız birleştiren üç girişli, kollu ek klemensi.',
+  hint: "Birleştirmek istediğin kabloları girişlerine tak; içeride hepsi birbirine bağlıdır. PDH'de terminal başına tek kablo kuralı için bununla ek yap.",
   shortName: 'WAGO',
   category: 'power',
   width: 2, // 18.8 mm

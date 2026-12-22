@@ -9,6 +9,8 @@ import type { DeviceDef } from '../types'
 export const networkSwitch: DeviceDef = {
   id: 'network_switch',
   name: 'Brainboxes SW-005 Ethernet Switch',
+  description: 'Brainboxes SW-005: radyonun portları yetmediğinde Ethernet cihazlarını çoğaltan 5 portlu switch.',
+  hint: "Gücü PDH'de küçük sigortalı bir kanaldan al (5–30V). Bir portu radyonun AUX portuna, diğerlerini kamera gibi cihazlara tak.",
   shortName: 'ETH switch',
   category: 'control',
   width: 13, // 100.8 mm

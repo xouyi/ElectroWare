@@ -9,6 +9,8 @@ import type { DeviceDef } from '../types'
 export const neo: DeviceDef = {
   id: 'neo',
   name: 'NEO Brushless Motor V1.1',
+  description: 'REV NEO: SPARK MAX ya da SPARK Flex ile sürülen fırçasız motor.',
+  hint: "A, B ve C faz kablolarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
   category: 'motor',
   width: 12, // 93 mm
   height: 8, // 60 mm

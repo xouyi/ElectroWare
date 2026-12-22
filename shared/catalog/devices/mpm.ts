@@ -33,6 +33,8 @@ const slots: SlotDef[] = Array.from({ length: 6 }, (_, n) => ({
 export const mpm: DeviceDef = {
   id: 'mpm',
   name: 'REV Mini Power Module',
+  description: "REV Mini Power Module: PDH'nin bir kanalından beslenip altı küçük sigortalı çıkış verir (toplam en çok 40A).",
+  hint: "Girişini PDH'nin bir kanalına bağla, sensör gibi küçük yükleri çıkışlara bağla. Motor sürücüleri buraya değil, doğrudan PDH'ye bağlanır.",
   shortName: 'MPM',
   category: 'power',
   width: 6, // 47.6 mm
