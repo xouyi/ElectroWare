@@ -29,6 +29,8 @@ const history = createHistory<Project>()
 // Bumped on every history change so canUndo/canRedo stay reactive.
 const rev = ref(0)
 let timer: ReturnType<typeof setTimeout> | undefined
+// True while the last change here was adopted from another tab; reset by any change made in this tab.
+let adopted = false
 
 function write() {
   clearTimeout(timer)
@@ -52,15 +54,20 @@ window.addEventListener('storage', (e) => {
   try { next = parseProject(JSON.parse(e.newValue)) } catch { return }
   clearTimeout(timer)
   timer = undefined
-  history.push(project.value)
+  // A run of saves from the other tab is one undo step, so it does not push this tab's own history out.
+  if (!adopted) {
+    history.push(project.value)
+    toast('Proje başka bir sekmede değiştirildi; bu sekme güncellendi. Önceki hâli "Geri Al" ile geri gelir.')
+  }
+  adopted = true
   project.value = next
   findings.value = null
   selection.value = {}
   rev.value++
-  toast('Proje başka bir sekmede değiştirildi; bu sekme güncellendi. Önceki hâli "Geri Al" ile geri gelir.')
 })
 
 function set(next: Project) {
+  adopted = false
   project.value = next
   findings.value = null
   rev.value++
