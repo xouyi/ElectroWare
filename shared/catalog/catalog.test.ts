@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { catalog } from './index'
+import { vendorOf } from './vendors'
 
 test('every device has unique port ids inside its body', () => {
   for (const d of Object.values(catalog)) {
@@ -81,4 +82,8 @@ test('roborio exposes ten DIO signal ports, 0 at the top', () => {
   expect(dio.map(p => p.id)).toEqual(Array.from({ length: 10 }, (_, i) => `dio${i}`))
   expect(dio.every(p => p.kind === 'signal')).toBe(true)
   for (let i = 1; i < 10; i++) expect(dio[i]!.y).toBeGreaterThan(dio[i - 1]!.y)
+})
+
+test('every catalog device has a vendor', () => {
+  for (const id of Object.keys(catalog)) expect(vendorOf(id)).not.toBe('')
 })
