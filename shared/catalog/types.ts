@@ -6,6 +6,8 @@ export interface PortDef {
   id: string
   /** Text printed on the device. */
   label: string
+  /** Label shows only while the pin is hovered: for headers too dense to label every pin at once. */
+  quietLabel?: boolean
   kind: PortKind
   /** Grid cells from the device's top-left corner; may be fractional. */
   x: number
@@ -55,4 +57,6 @@ export interface DeviceDef {
   integratedMotor?: boolean
   /** Accepted supply voltage [min, max] in volts, when the device does not run on the 12V system voltage. */
   supply?: [number, number]
+  /** Current rating in amps of a junction (WAGO); a breaker above it on the circuit gets a warning. */
+  maxAmps?: number
 }

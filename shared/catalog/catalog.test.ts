@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { catalog } from './index'
+import { vendorOf } from './vendors'
 
 test('every device has unique port ids inside its body', () => {
   for (const d of Object.values(catalog)) {
@@ -88,4 +89,8 @@ test('every device has a Turkish description and wiring hint of at most 240 char
     expect({ id: d.id, description: !!d.description && d.description.length <= 240, hint: !!d.hint && d.hint.length <= 240 })
       .toEqual({ id: d.id, description: true, hint: true })
   }
+})
+
+test('every catalog device has a vendor', () => {
+  for (const id of Object.keys(catalog)) expect(vendorOf(id)).not.toBe('')
 })

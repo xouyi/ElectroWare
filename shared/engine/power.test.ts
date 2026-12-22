@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
 import { addWire, emptyProject, removeNode } from '../project'
 import type { PortRef, Project } from '../project'
-import { dropWire, referenceRobot, setSlot, setWire } from './fixtures'
+import { dropWire, referenceRobot, setSlot, setWire, swerveRobot } from './fixtures'
 import { validate } from './validate'
 
 const rules = (p: Project) => validate(p).map(f => f.rule)
 const withWago = (p: Project, id: string): Project =>
-  ({ ...p, nodes: [...p.nodes, { id, device: 'wago', x: 40, y: 40, rotation: 0 }] })
+  ({ ...p, nodes: [...p.nodes, { id, device: 'wago_221_613', x: 40, y: 40, rotation: 0 }] })
 
 test('reference robot has no findings', () => { expect(validate(referenceRobot())).toEqual([]) })
 test('roboRIO on a 40A breaker fails R615', () => {
@@ -134,4 +134,31 @@ test('a robot without a battery, main breaker or RSL still fails R601, R609 and 
   expect(rules(removeNode(referenceRobot(), 'bat'))).toContain('R601')
   expect(rules(removeNode(referenceRobot(), 'brk'))).toContain('R609')
   expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709')
+})
+
+test('a load on VRM pair 2 is fed and checked exactly like one on pair 1', () => {
+  const base = swerveRobot()
+  // the second wire on each VRM terminal moves to the twin terminal of pair 2
+  const seen = new Set<string>()
+  const move = (r: PortRef): PortRef => {
+    if (r[0] !== 'vrm' || !/^out_.*_(pos|neg)$/.test(r[1])) return r
+    return seen.has(r[1]) ? [r[0], `${r[1]}_2`] : (seen.add(r[1]), r)
+  }
+  const moved = { ...base, wires: base.wires.map(w => ({ ...w, from: move(w.from), to: move(w.to) })) }
+  expect(moved.wires.some(w => w.from[1].endsWith('_2'))).toBe(true)
+  expect(validate(moved)).toEqual(validate(base))
+  // an overload shows on pair 2 as well: 2 A group limit is checked through the second pair
+  expect(validate(setSlot(moved, 'pdh', 'ch09', undefined)).length).toBeGreaterThan(0)
+})
+
+test('a WAGO on a circuit with a breaker above its rating gets a warning', () => {
+  const spliced = (device: string) => {
+    let p = { ...referenceRobot(), nodes: [...referenceRobot().nodes, { id: 'wx', device, x: 40, y: 40, rotation: 0 }] }
+    p = dropWire(p, ['pdh', 'ch00_pos'], ['kr1', 'pos'])
+    p = addWire(p, ['pdh', 'ch00_pos'], ['wx', 'p1'], false)
+    return addWire(p, ['wx', 'p2'], ['kr1', 'pos'], false)
+  }
+  const msgs = (device: string) => validate(spliced(device)).filter(f => f.message.includes('WAGO'))
+  expect(msgs('wago').length).toBe(1) // 40 A breaker through a 32 A 221-413
+  expect(msgs('wago_221_613').length).toBe(0) // 41 A part
 })
