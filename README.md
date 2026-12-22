@@ -79,7 +79,7 @@ of these manufacturers or by *FIRST*.
 | REV Power Distribution Hub (`pdh.png`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
 | REV Mini Power Module (`mpm.png`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
 | CTRE Voltage Regulator Module (`vrm.png`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
-| roboRIO 2.0 (`roborio.png`) | Not recorded | Not recorded |
+| roboRIO 2.0 (`roborio.png`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
 | Vivid-Hosting VH-109 Radio (`radio.png`) | Vivid-Hosting STEP model | Render from vendor CAD |
 | Robot Signal Light (`rsl.png`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
 | CTRE CANivore (`canivore.png`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
@@ -90,8 +90,8 @@ of these manufacturers or by *FIRST*.
 | NEO Brushless Motor V1.1 (`neo.png`) | REV Robotics dimensions and product photo | Own illustration |
 | NEO 550 (`neo_550.png`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
 | NEO Vortex (`neo_vortex.png`) | REV Robotics STEP model (Vortex + SPARK Flex) | Render from vendor CAD |
-| CANcoder (`cancoder.png`) | Not recorded (the catalog cites the CTRE CANcoder User's Guide outline and housing photo) | Not recorded |
-| Pigeon 2.0 (`pigeon2.png`) | Not recorded (the catalog cites the CTRE Pigeon 2.0 User's Guide) | Not recorded |
+| CANcoder (`cancoder.png`) | CTRE CANcoder User's Guide (outline drawing and housing photo) | Illustration based on the vendor photo |
+| Pigeon 2.0 (`pigeon2.png`) | CTRE Pigeon 2.0 User's Guide (drawing and product photo) | Illustration based on the vendor photo |
 | REV Through Bore Encoder (`through_bore_encoder.png`) | REV Robotics product photo (REV-11-3174) | Vendor photo, markings removed |
 | Limelight 4 (`limelight_4.png`) | Limelight drawing | Own illustration |
 | Brainboxes SW-005 Ethernet Switch (`network_switch.png`) | Brainboxes front product photo | Vendor photo |
