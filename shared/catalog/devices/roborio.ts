@@ -16,6 +16,7 @@ import type { DeviceDef } from '../types'
 export const roborio: DeviceDef = {
   id: 'roborio',
   name: 'roboRIO 2.0',
+  abbr: 'RIO',
   description: 'NI roboRIO 2.0: robotun ana bilgisayarı. Kodu çalıştırır; CAN, DIO ve Ethernet üzerinden robotu yönetir.',
   hint: "V/C girişini PDH'de 10A'lik kendi kanalına bağla. Ethernet'i radyonun RIO portuna, CAN H/L'yi zincire, RSL'yi lambaya bağla. Her DIO başlığında S, 5V ve GND pini var.",
   category: 'control',

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { catalog } from './index'
+import { catalog, shortOf } from './index'
 import { vendorOf } from './vendors'
 
 test('every device has unique port ids inside its body', () => {
@@ -75,6 +75,14 @@ test('every maxWires is at least 1, and Kraken CAN is an in and out pair of sing
 test('every shortName fits in 12 characters', () => {
   for (const d of Object.values(catalog)) if (d.shortName !== undefined) expect(d.shortName.length).toBeLessThanOrEqual(12)
   expect(catalog.wago!.shortName).toBe('WAGO')
+})
+
+test('abbreviations are the ones the community uses and win in tight places', () => {
+  const abbr = Object.values(catalog).filter(d => d.abbr).map(d => [d.id, d.abbr])
+  expect(Object.fromEntries(abbr)).toEqual({ pdh: 'PDH', mpm: 'MPM', vrm: 'VRM', rsl: 'RSL', roborio: 'RIO' })
+  expect(shortOf(catalog.rsl)).toBe('RSL')
+  expect(shortOf(catalog.battery)).toBe('12V battery')
+  expect(shortOf(catalog.neo)).toBe('NEO Brushless Motor V1.1')
 })
 
 test('roborio exposes ten DIO signal ports, 0 at the top', () => {

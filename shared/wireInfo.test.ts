@@ -10,7 +10,7 @@ describe('wireInfo', () => {
   test('power wire names kind, ends, gauge, colour and the protecting channel', () => {
     const i = wireInfo(p, find('pdh.ch00_pos', 'kr1.pos').id)!
     expect(i.title).toBe('Güç +')
-    expect(i.from).toBe('REV PDH 0+')
+    expect(i.from).toBe('PDH 0+')
     expect(i.awg).toBe(12)
     expect(i.colorName).toBe('Kırmızı')
     expect(i.fuse).toBe('CH00 · 40 A şalter')

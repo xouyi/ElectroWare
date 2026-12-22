@@ -58,7 +58,7 @@ const slots: SlotDef[] = Array.from({ length: 24 }, (_, n) => ({
 export const pdh: DeviceDef = {
   id: 'pdh',
   name: 'REV Power Distribution Hub',
-  shortName: 'REV PDH',
+  abbr: 'PDH',
   description: 'REV Power Distribution Hub: akünün gücünü sigortalı kanallarla her yüke dağıtır ve kanal akımlarını CAN üzerinden raporlar.',
   hint: 'Ana girişe ana şalter (+) ve akü (−) gelir. Her yükü kendi kanalının + ve − terminaline bağla, yuvasına uygun sigorta tak. CAN zincirinin ucundaysa sonlandırmayı aç.',
   category: 'power',

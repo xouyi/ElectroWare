@@ -39,6 +39,8 @@ export interface DeviceDef {
   hint?: string
   /** Short name drawn on the body on the canvas. */
   shortName?: string
+  /** Abbreviation the FRC community really uses (PDH, RSL); wins over `shortName` where space is tight and shows as a chip in the palette. */
+  abbr?: string
   category: 'power' | 'control' | 'motor' | 'sensor'
   /** Grid cells. */
   width: number

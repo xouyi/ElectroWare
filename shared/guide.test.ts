@@ -39,14 +39,14 @@ describe('buildGuide', () => {
     expect(step('rio').wireIds.length).toBeGreaterThan(0)
     const can = step('can')
     const first = can.items.find(i => i.wire)!
-    expect(first.wire!.from.label).toContain('roboRIO')
+    expect(first.wire!.from.label).toContain('RIO')
     expect(can.items.some(i => i.text.includes('TERM'))).toBe(true)
   })
 
   test('PDH and WAGO ends carry strip lengths and wire facts', () => {
     const g = buildGuide(swerveRobot())
     const wires = g.flatMap(s => s.items).filter(i => i.wire)
-    const pdh = wires.find(i => i.wire!.from.label.startsWith('REV PDH ') && /kanal \+$/.test(i.wire!.from.label))!
+    const pdh = wires.find(i => i.wire!.from.label.startsWith('PDH ') && /kanal \+$/.test(i.wire!.from.label))!
     expect(pdh.wire!.from.stripMm).toBeGreaterThan(0)
     expect(pdh.wire!.colorName).toBeTruthy()
     expect(terminalFact('pdh', 'ch05_pos').stripMm).toBe(12)
@@ -74,9 +74,9 @@ describe('buildGuide', () => {
 
 test('end lines name the part, say what to do, and leave out an end with nothing to say', () => {
   const e = (part: string, f: object) => ({ label: 'x', part, ...f })
-  const w = (from: object, to: object) => ({ color: 'red', colorName: 'Kırmızı', awg: 12, from: e('REV PDH', from), to: e('SPARK MAX', to) })
-  expect(endLines(w({ stripMm: 12, stripIn: 0.5, act: 'kolu kaldır-tak' }, {}))).toEqual(['REV PDH ucu: 12 mm soy, kolu kaldır-tak'])
-  expect(endLines(w({ stripMm: 12, stripIn: 0.5, act: 'kolu kaldır-tak' }, {}), 'inch')).toEqual(['REV PDH ucu: 0,5 in soy, kolu kaldır-tak'])
+  const w = (from: object, to: object) => ({ color: 'red', colorName: 'Kırmızı', awg: 12, from: e('PDH', from), to: e('SPARK MAX', to) })
+  expect(endLines(w({ stripMm: 12, stripIn: 0.5, act: 'kolu kaldır-tak' }, {}))).toEqual(['PDH ucu: 12 mm soy, kolu kaldır-tak'])
+  expect(endLines(w({ stripMm: 12, stripIn: 0.5, act: 'kolu kaldır-tak' }, {}), 'inch')).toEqual(['PDH ucu: 0,5 in soy, kolu kaldır-tak'])
   expect(endLines(w({}, {}))).toEqual([])
   const same = { color: 'yellow', colorName: 'Sarı', awg: 22, from: e('Kraken X60', { act: 'vidayı sık' }), to: e('Kraken X60', { act: 'vidayı sık' }) }
   expect(endLines(same)).toEqual(['İki uç: vidayı sık'])
@@ -95,7 +95,7 @@ test('wire items carry the zones of their two parts and the mounting step names 
   expect(touching.length).toBeLessThan(wires.length)
   const zoneItem = steps[0]!.items.find(i => i.nodeIds?.includes(pdh.id))!
   expect(zoneItem.text.startsWith('Güç: ')).toBe(true)
-  expect(zoneItem.text).toContain('REV PDH')
+  expect(zoneItem.text).toContain('PDH')
   expect(guideMarkdown('x', steps)).toContain('[Güç]')
 })
 
@@ -147,17 +147,17 @@ test('kitbot: a spliced channel reads source, splice, load with the plus lead fi
   const branches = textOf(g, 'branches')
   const i = branches.findIndex(t => t.includes('3. kanal +'))
   expect(branches.slice(i, i + 3)).toEqual([
-    'REV PDH 3. kanal + → Sağ arka güç eki 1. giriş',
+    'PDH 3. kanal + → Sağ arka güç eki 1. giriş',
     'Sağ arka güç eki 2. giriş → Sağ arka SPARK MAX V+',
-    'REV PDH 3. kanal − → Sağ arka SPARK MAX V-',
+    'PDH 3. kanal − → Sağ arka SPARK MAX V-',
   ])
   expect(stripOf(g, 'Sağ arka güç eki 1. giriş')).toMatchObject({ part: 'WAGO', stripMm: 12, act: 'kolu kaldır-tak' })
   const can = g.find(s => s.id === 'can')!.items.filter(x => x.wire).map(x => x.text)
   expect(can.filter(t => t.includes('CANH')).map(t => t.split(' → ')[0]!.replace(/ (\d )?CANH| H \(YEL\)| CAN H/, '')))
-    .toEqual(['roboRIO 2.0', 'Sol ön SPARK MAX', 'Sol arka SPARK MAX', 'Sağ ön SPARK MAX', 'Sağ arka SPARK MAX'])
-  expect(textOf(g, 'can').some(t => t.includes('REV PDH: TERM anahtarını AÇ'))).toBe(true)
+    .toEqual(['RIO', 'Sol ön SPARK MAX', 'Sol arka SPARK MAX', 'Sağ ön SPARK MAX', 'Sağ arka SPARK MAX'])
+  expect(textOf(g, 'can').some(t => t.includes('PDH: TERM anahtarını AÇ'))).toBe(true)
   expect(stripOf(g, 'Sol ön SPARK MAX 1 CANH')).toMatchObject({ act: 'fişi tak' })
-  expect(stripOf(g, 'REV PDH akü girişi +')!.stripMm).toBe(20)
+  expect(stripOf(g, 'PDH akü girişi +')!.stripMm).toBe(20)
 })
 
 test('vendor-sourced facts: every row names its source, none carries an invented strip length', () => {
@@ -181,11 +181,11 @@ test('vendor-sourced facts: every row names its source, none carries an invented
 test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the chain, VRM outputs list load by load', () => {
   const g = buildGuide(swervePairRobot())
   const can = textOf(g, 'can')
-  expect(can.some(t => t.includes('REV PDH: TERM anahtarı KAPALI'))).toBe(true)
+  expect(can.some(t => t.includes('PDH: TERM anahtarı KAPALI'))).toBe(true)
   expect(can.some(t => t.includes('AÇ'))).toBe(false)
   expect(can.some(t => t.startsWith('CAN sonlandırıcı: Pigeon 2 sonrasına tak'))).toBe(true)
   const order = can.filter(t => t.includes('→') && t.includes('CANH')).map(t => t.split(' → ')[0]!)
-  expect(order.slice(-3)).toEqual(['Ön sağ CANcoder CANH', 'REV PDH CAN H', 'Pigeon 2 CANH'])
+  expect(order.slice(-3)).toEqual(['Ön sağ CANcoder CANH', 'PDH CAN H', 'Pigeon 2 CANH'])
   expect(textOf(g, 'regulators')).toEqual([
     'VRM 12V/2A + → Pigeon 2 Vdd', 'VRM 12V/2A - → Pigeon 2 GND',
     'VRM 12V/2A + → Ön sol CANcoder 12V', 'VRM 12V/2A - → Ön sol CANcoder GND',
@@ -193,12 +193,12 @@ test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the 
     'VRM 5V/2A + → Dönüş enkoderi +V', 'VRM 5V/2A - → Dönüş enkoderi GND',
   ])
   expect(stripOf(g, 'VRM 12Vin +')).toMatchObject({ stripMm: 9.5, act: 'düğmeye bas-tak' })
-  expect(stripOf(g, 'REV PDH 22. kanal +')!.stripMm).toBe(8)
-  expect(stripOf(g, 'REV PDH 0. kanal +')!.stripMm).toBe(12)
+  expect(stripOf(g, 'PDH 22. kanal +')!.stripMm).toBe(8)
+  expect(stripOf(g, 'PDH 0. kanal +')!.stripMm).toBe(12)
   expect(stripOf(g, 'Ön sol sürüş V+')!.act).toBe('halka terminal, vidayı sık')
-  expect(textOf(g, 'io').slice(0, 3)).toEqual(['roboRIO 2.0 DIO0 S → Kol enkoderi ABS', 'roboRIO 2.0 DIO0 5V → Kol enkoderi +V', 'roboRIO 2.0 DIO0 GND → Kol enkoderi GND'])
-  expect(stripOf(g, 'roboRIO 2.0 DIO0 S')).toMatchObject({ act: '3 pinli fişi tak' })
-  expect(stripOf(g, 'roboRIO 2.0 S')).toEqual({ label: 'roboRIO 2.0 S', ref: ['rio', 'rsl_s'], part: 'roboRIO 2.0' })
+  expect(textOf(g, 'io').slice(0, 3)).toEqual(['RIO DIO0 S → Kol enkoderi ABS', 'RIO DIO0 5V → Kol enkoderi +V', 'RIO DIO0 GND → Kol enkoderi GND'])
+  expect(stripOf(g, 'RIO DIO0 S')).toMatchObject({ act: '3 pinli fişi tak' })
+  expect(stripOf(g, 'RIO S')).toEqual({ label: 'RIO S', ref: ['rio', 'rsl_s'], part: 'RIO' })
 })
 
 test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight on the MPM, cables without gauge', () => {
@@ -206,10 +206,10 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   const buses = g.filter(s => s.id.startsWith('can'))
   expect(buses.map(s => s.id)).toEqual(['can', 'can:civ'])
   expect(buses[0]!.items.map(i => i.text).join('\n')).not.toContain('CANivore')
-  expect(buses[1]!.items.map(i => i.text).join('\n')).not.toContain('REV PDH')
+  expect(buses[1]!.items.map(i => i.text).join('\n')).not.toContain('PDH')
   expect(buses[1]!.items.map(i => i.text)).toContain('CANivore: sonlandırma açık kalsın (hattın başı).')
   expect(buses[1]!.items.some(i => i.text.startsWith('CAN sonlandırıcı: Intake Kraken X44 sonrasına tak'))).toBe(true)
-  expect(buses[0]!.items.map(i => i.text)).toContain('REV PDH: TERM anahtarını AÇ (zincirin sonu).')
+  expect(buses[0]!.items.map(i => i.text)).toContain('PDH: TERM anahtarını AÇ (zincirin sonu).')
   expect(stripOf(g, 'MPM +')!.act).toBeUndefined()
   expect(stripOf(g, 'MPM +')!.stripMm).toBe(12)
   expect(stripOf(g, 'MPM 1. kanal +')).toMatchObject({ stripMm: 8, act: 'kolu kaldır-tak' })
@@ -219,13 +219,13 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   const net = g.find(s => s.id === 'net')!.items.map(i => i.wire!)
   expect(net).toHaveLength(4)
   expect(net.map(w => w.cable)).toEqual(['ethernet', 'ethernet', 'ethernet', 'usb'])
-  expect(net.at(-1)!.from.label).toBe('roboRIO 2.0 USB')
+  expect(net.at(-1)!.from.label).toBe('RIO USB')
   const md = guideMarkdown('x', g)
   expect(md).toContain('  - Hazır USB kablosu')
   expect(md).not.toMatch(/Ethernet kablosu.*AWG/)
   // MPM fuses come after the PDH fuses (the MPM is fed from a PDH channel).
   const fuses = textOf(g, 'fuses')
-  expect(fuses.findIndex(t => t.startsWith('MPM'))).toBeGreaterThan(fuses.findIndex(t => t.startsWith('REV PDH 22.')))
+  expect(fuses.findIndex(t => t.startsWith('MPM'))).toBeGreaterThan(fuses.findIndex(t => t.startsWith('PDH 22.')))
   expect(g.flatMap(s => s.items).find(i => i.text.startsWith('MPM 0. kanal'))?.zones).toEqual(['Kontrol'])
 })
 
@@ -255,10 +255,10 @@ test('swerve: an end line most items of a step share is said once under the intr
   const g = buildGuide(swerveRobot())
   const s = g.find(x => x.id === 'branches')!
   const { common, items } = stepLines(s)
-  expect(common).toContain('REV PDH ucu: 12 mm soy, kolu kaldır-tak')
+  expect(common).toContain('PDH ucu: 12 mm soy, kolu kaldır-tak')
   expect(common).toContain('Kraken X60 ucu: halka terminal, vidayı sık')
   for (const ls of items.values()) for (const l of common) expect(ls).not.toContain(l)
   // A line only a few items have stays on those items.
   const md = guideMarkdown('x', g)
-  expect(md.split('REV PDH ucu: 12 mm soy, kolu kaldır-tak').length - 1).toBeLessThan(5)
+  expect(md.split('PDH ucu: 12 mm soy, kolu kaldır-tak').length - 1).toBeLessThan(5)
 })

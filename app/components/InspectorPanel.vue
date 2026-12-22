@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { catalog } from '../../shared/catalog'
+import { catalog, shortOf } from '../../shared/catalog'
 import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
 import { ZONE_COLORS, nodesInZone } from '../../shared/project'
@@ -17,7 +17,7 @@ const zone = computed(() => project.value.zones?.find(z => z.id === selection.va
 const note = computed(() => project.value.notes?.find(n => n.id === selection.value.noteId))
 const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.value.id) : []).map((id) => {
   const n = project.value.nodes.find(x => x.id === id)!
-  return { id, text: n.label ?? catalog[n.device]?.shortName ?? catalog[n.device]?.name ?? n.device }
+  return { id, text: n.label ?? shortOf(catalog[n.device]) ?? n.device }
 }))
 const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor', orange: 'Turuncu', cyan: 'Turkuaz' }
 

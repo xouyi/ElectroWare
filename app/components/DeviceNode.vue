@@ -4,6 +4,7 @@ import { Handle, Position, useVueFlow } from '@vue-flow/core'
 import type { NodeProps } from '@vue-flow/core'
 import { canConnect, rotatePoint } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
+import { shortOf } from '../../shared/catalog'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
 import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
@@ -132,7 +133,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       data-export-skip
       class="pointer-events-none absolute bottom-[calc(100%+9px)] left-0 z-10 border border-border bg-card px-1 py-px font-sans text-[10px] leading-tight whitespace-nowrap text-foreground"
       :class="selected ? 'block' : 'hidden group-hover:block'"
-    ><template v-if="data.node.label"><span class="font-semibold">{{ data.node.label }}</span> · </template>{{ def.shortName ?? def.name }}</span>
+    ><template v-if="data.node.label"><span class="font-semibold">{{ data.node.label }}</span> · </template>{{ shortOf(def) }}</span>
     <img
       v-if="def.image && !imgFailed"
       :src="def.image"

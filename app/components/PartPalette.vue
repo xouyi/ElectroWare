@@ -22,7 +22,7 @@ const groupOf = (d: DeviceDef) => (d.role === 'junction' || d.role === 'terminat
 
 const groups = computed(() => {
   const q = query.value.trim().toLocaleLowerCase('tr')
-  const all = Object.values(catalog).filter(d => !q || d.name.toLocaleLowerCase('tr').includes(q))
+  const all = Object.values(catalog).filter(d => !q || [d.name, d.abbr, d.shortName].some(t => t?.toLocaleLowerCase('tr').includes(q)))
   return GROUPS.map(g => ({ ...g, items: all.filter(d => groupOf(d) === g.id) })).filter(g => g.items.length)
 })
 
@@ -85,6 +85,7 @@ function addAtCenter(d: DeviceDef) {
           @click="addAtCenter(d)"
         >
           <span class="min-w-0 flex-1 truncate">{{ d.name }}</span>
+          <span v-if="d.abbr" class="border border-border bg-muted px-1 font-mono text-[10px] text-foreground">{{ d.abbr }}</span>
           <span class="font-mono text-[10px] text-muted-foreground">{{ d.width }}×{{ d.height }}</span>
         </button>
       </section>

@@ -19,7 +19,7 @@
 //   FRC 2026 manual R622     https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
 // Where no source gives a strip length the row has no `stripMm` and the guide says nothing about it; never add a number
 // without a page behind it.
-import { catalog } from './catalog'
+import { catalog, shortOf } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
@@ -162,7 +162,7 @@ export function buildGuide(p: Project): GuideStep[] {
   const roleOf = (r: PortRef | string) => def(typeof r === 'string' ? r : r[0])?.role
 
   // Part names: label, else the short catalog name; equal names get a number so two unlabelled SPARK MAXes stay apart.
-  const base = new Map(p.nodes.map(n => [n.id, n.label ?? catalog[n.device]?.shortName ?? catalog[n.device]?.name ?? n.id]))
+  const base = new Map(p.nodes.map(n => [n.id, n.label ?? shortOf(catalog[n.device]) ?? n.id]))
   const taken = new Map<string, number>(), total = new Map<string, number>()
   for (const v of base.values()) total.set(v, (total.get(v) ?? 0) + 1)
   const names = new Map(p.nodes.map((n) => {
@@ -198,7 +198,7 @@ export function buildGuide(p: Project): GuideStep[] {
 
   const end = (r: PortRef): GuideEnd => {
     const d = def(r[0])!
-    const part = d.role === 'junction' ? 'WAGO' : d.shortName ?? d.name.replace(/\s*\(.*\)$/, '')
+    const part = d.role === 'junction' ? 'WAGO' : d.abbr ?? d.shortName ?? d.name.replace(/\s*\(.*\)$/, '')
     return { label: portName(r), ref: r, part, ...terminalFact(d.id, r[1]) }
   }
 
@@ -451,7 +451,7 @@ export function endText(e: GuideEnd, unit: LengthUnit = 'metric'): string | unde
   return [strip, e.act].filter(Boolean).join(', ') || undefined
 }
 
-/** One line per end with something to do ("REV PDH ucu: 12 mm soy, kolu kaldır-tak"); one "İki uç" line when both say the same. */
+/** One line per end with something to do ("PDH ucu: 12 mm soy, kolu kaldır-tak"); one "İki uç" line when both say the same. */
 export function endLines(w: GuideWire, unit: LengthUnit = 'metric'): string[] {
   const [a, b] = [endText(w.from, unit), endText(w.to, unit)]
   if (a && a === b && w.from.part === w.to.part) return [`İki uç: ${a}`]

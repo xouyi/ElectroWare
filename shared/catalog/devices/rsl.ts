@@ -13,6 +13,7 @@ import type { DeviceDef } from '../types'
 export const rsl: DeviceDef = {
   id: 'rsl',
   name: 'Robot Signal Light',
+  abbr: 'RSL',
   description: 'Robot Signal Light: robotun açık ve etkin olduğunu gösteren, kurallarca zorunlu turuncu uyarı lambası.',
   hint: "roboRIO'nun RSL çıkışından S ucunu Lb'ye, GND ucunu N'ye bağla. La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.",
   category: 'control',

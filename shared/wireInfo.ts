@@ -1,4 +1,4 @@
-import { catalog } from './catalog'
+import { catalog, shortOf } from './catalog'
 import type { PortKind } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
@@ -30,7 +30,7 @@ function resolve(p: Project, r: PortRef) {
   const n = p.nodes.find(x => x.id === r[0])
   const def = n && catalog[n.device]
   const port = def?.ports.find(x => x.id === r[1])
-  return n && def && port ? { text: `${n.label ?? def.shortName ?? def.name} ${port.label}`, port } : undefined
+  return n && def && port ? { text: `${n.label ?? shortOf(def)} ${port.label}`, port } : undefined
 }
 
 /** "Part name pin label" for a pin, e.g. "Kraken X60 (Talon FX) V+". */
