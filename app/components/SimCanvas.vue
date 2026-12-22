@@ -138,7 +138,7 @@ const edges = computed<Edge<WireData>[]>(() => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
-      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
+      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
         callout: highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
@@ -228,7 +228,10 @@ function refusal(from: PortRef, to: PortRef): string {
   if (a && b && !canConnect(a, b)) return 'uyumsuz'
   return portFull(project.value, to) ? 'dolu' : 'uyumsuz'
 }
+// Panels floating over the canvas (wire list, view controls, empty-state card) are not the canvas underneath.
+const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-overlay]')
 function onPointerDownCapture(e: PointerEvent) {
+  if (onOverlay(e)) { pressedPin = undefined; down = undefined; return }
   down = { x: e.clientX, y: e.clientY }
   pressedPin = drawing.value ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
   // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
@@ -238,6 +241,7 @@ function onPointerDownCapture(e: PointerEvent) {
   if (drawing.value && handleAt(e.target)) e.stopPropagation()
 }
 function onClickCapture(e: MouseEvent) {
+  if (onOverlay(e)) return
   // A press near a pin tolerates a slightly longer slip than a plain click.
   if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (pressedPin ? 10 : 4)) return
   const h = handleAt(e.target)
@@ -270,6 +274,7 @@ function onClickCapture(e: MouseEvent) {
   d.steps.push(el ? 2 : 1)
 }
 function onPointerMove(e: PointerEvent) {
+  if (onOverlay(e)) { hoverPin.value = null; return }
   const d = drawing.value
   if (!d) {
     const q = e.buttons ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
@@ -332,9 +337,39 @@ const wireTag = ref<{ id: string; x: number; y: number }>()
 // A reshaped wire no longer runs where it was clicked: the tag goes rather than float off the wire.
 watch(() => project.value.wires.find(w => w.id === wireTag.value?.id)?.waypoints, () => { wireTag.value = undefined })
 const tagInfo = computed(() => (wireTag.value && selection.value.wireId === wireTag.value.id ? wireInfo(project.value, wireTag.value.id) : undefined))
+// A click where several wires run within the hit width opens a short list of them at the pointer; one wire: selected.
+/** Wires whose drawn hit area lies under the point or within 3 screen px of it (closer than that cannot be aimed at). */
+function wiresAt(x: number, y: number): string[] {
+  const ids = new Set<string>()
+  for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) {
+    for (const el of document.elementsFromPoint(x + dx!, y + dy!)) {
+      const id = el.closest('.vue-flow__edge')?.getAttribute('data-id')
+      if (id && project.value.wires.some(w => w.id === id)) ids.add(id)
+    }
+  }
+  return [...ids]
+}
+const chooser = ref<{ x: number; y: number; at: Pt; ids: string[]; peek?: string } | null>(null)
+const chooserRows = computed(() => (chooser.value?.ids ?? []).flatMap((id) => {
+  const i = wireInfo(project.value, id, false)
+  return i ? [{ id, ...i }] : []
+}))
 function onEdgeClick({ edge, event }: EdgeMouseEvent) {
-  select({ wireId: edge.id })
-  if ('clientX' in event) wireTag.value = { id: edge.id, ...flowAt(event) }
+  const at = 'clientX' in event ? flowAt(event) : undefined
+  const ids = 'clientX' in event ? wiresAt(event.clientX, event.clientY) : []
+  const r = root.value?.getBoundingClientRect()
+  if (ids.length > 1 && at && r && 'clientX' in event) {
+    // The press on the top wire selected it; nothing stays selected while the list is open, only the row under the pointer glows.
+    selection.value = {}
+    chooser.value = { x: event.clientX - r.left + 8, y: event.clientY - r.top + 8, at, ids: [edge.id, ...ids.filter(id => id !== edge.id)] }
+    return
+  }
+  pickWire(edge.id, at)
+}
+function pickWire(id: string, at?: Pt) {
+  chooser.value = null
+  select({ wireId: id })
+  if (at) wireTag.value = { id, ...at }
 }
 
 // Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
@@ -351,6 +386,7 @@ function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
 }
 
 function select(next: { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string }) {
+  chooser.value = null
   selection.value = next
   if (next.nodeId !== focused.value) focused.value = undefined
 }
@@ -366,6 +402,11 @@ function onDrop(e: DragEvent) {
 function onKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  if (chooser.value && e.key === 'Escape') {
+    e.preventDefault()
+    chooser.value = null
+    return
+  }
   if (armed.value && e.key === 'Escape') {
     e.preventDefault()
     armed.value = null
@@ -582,8 +623,36 @@ defineExpose({ focusNode, fitView: async () => { await nextTick(); await settled
         :node-border-radius="0"
       />
     </VueFlow>
+    <!-- Wires under one click: pick the one meant; hovering a row lights it on the canvas. -->
+    <div
+      v-if="chooser"
+      data-export-skip
+      data-overlay
+      role="listbox"
+      aria-label="Buradaki kablolar"
+      class="absolute z-30 w-max max-w-[28rem] border border-border bg-background py-1 text-xs"
+      :style="{ left: `${chooser.x}px`, top: `${chooser.y}px` }"
+      @pointerdown.stop
+      @click.stop
+      @mouseleave="chooser.peek = undefined"
+    >
+      <div class="px-2 pb-1 text-muted-foreground">Burada {{ chooserRows.length }} kablo var · Esc: kapat</div>
+      <button
+        v-for="w in chooserRows"
+        :key="w.id"
+        type="button"
+        role="option"
+        class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent"
+        @mouseenter="chooser.peek = w.id"
+        @click.stop="pickWire(w.id, chooser.at)"
+      >
+        <span class="inline-block size-3 shrink-0 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${w.colorId})` }" />
+        <span class="min-w-0 truncate">{{ w.from }} → {{ w.to }}</span>
+        <span class="ml-auto shrink-0 font-mono text-muted-foreground">{{ w.awg }} AWG</span>
+      </button>
+    </div>
     <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
-    <div data-export-skip class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
+    <div data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
       <button type="button" class="px-2 py-1 hover:bg-accent" title="Uzaklaş (−)" aria-label="Uzaklaş" @click="zoomOut({ duration: 150 })">−</button>
       <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" aria-label="Yakınlık">{{ Math.round(viewport.zoom * 100) }}%</span>
       <button type="button" class="px-2 py-1 hover:bg-accent" title="Yakınlaş (+)" aria-label="Yakınlaş" @click="zoomIn({ duration: 150 })">+</button>
@@ -612,7 +681,7 @@ defineExpose({ focusNode, fitView: async () => { await nextTick(); await settled
     </div>
     <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
     <div v-if="!project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-      <div class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
+      <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
         <h2 class="mb-2 font-semibold">Tuval boş</h2>
         <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
           <li>Soldaki listeden bir parçaya <span class="text-foreground">tıkla</span> ya da onu tuvale <span class="text-foreground">sürükle</span>.</li>

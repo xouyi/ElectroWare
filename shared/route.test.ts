@@ -212,3 +212,4 @@ test('crosses: a leg through a box counts, one along its edge or beside it does 
   expect(crosses([{ x: 0, y: 0 }, { x: 0, y: 40 }, { x: 5, y: 40 }], b)).toBe(false)
   expect(crosses([{ x: 20, y: 0 }, { x: 20, y: 15 }], b)).toBe(true)
 })
+

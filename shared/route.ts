@@ -315,3 +315,4 @@ export function crosses(pts: Pt[], b: Box): boolean {
     return x2 > b.x && x1 < b.x + b.w && y2 > b.y && y1 < b.y + b.h
   })
 }
+
