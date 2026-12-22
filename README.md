@@ -1,13 +1,23 @@
 # ElectroWare
 
-ElectroWare is a browser-based FRC robot electrical wiring simulator. Place parts on a 16px grid, wire them, run a basic rule
-check against the FRC 2026 robot rules, and export the diagram (PNG, SVG, print/PDF) or the project (JSON).
-No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps the current project in `localStorage`.
+ElectroWare is a browser-based FRC robot electrical wiring simulator. Place parts on a 16px grid, wire them, run a rule
+check against the electrical rules of the FRC 2026 game manual, and export the diagram (PNG, SVG, print/PDF) or the
+project (JSON). No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps the current project and settings
+in `localStorage`. The interface is in Turkish.
 
-Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI (`nova` theme), Tailwind CSS v4, Vue Flow.
+Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow.
 
-- Theme: ElfUI `nova` (dark) by default, with the optional light `elfwood` theme selectable in the app.
-- "Yeni → Örnek: Swerve şasi" loads a built-in swerve chassis example (`swerveRobot()` in `shared/engine/fixtures.ts`).
+- **Rule check** ("Doğrula"): battery and main power path, PD channel protection and wire gauge (R609-R624), roboRIO,
+  radio and RSL power (R615-R617, R709), Ethernet (R703), CAN chains per bus including a CANivore (R717), plus
+  good-practice checks the manual does not state (marked `iyi-uygulama`). "Önerilen sigortaları tak" fills every wired,
+  empty channel with the largest fuse or breaker the rules allow.
+- **Build guide** ("Rehber"): ordered assembly steps for the current project, one item lit on the canvas at a time,
+  with tick boxes, print and Markdown download. Strip lengths appear only where a vendor page gives them.
+- **Canvas**: click-to-wire with corners, paired +/- and CAN H/L wires, wire reshaping, a list to pick from where wires
+  overlap, subsystem zones and free notes, undo/redo, keyboard shortcuts ("Kısayollar").
+- **Settings** ("Ayarlar"): length unit (mm or inch). Themes: ElfUI `nova` (dark, default) and `seaelf` (light).
+- **Examples**: "Yeni → Örnek: Swerve şasi" and "Örnek: Shooter ve intake" (`shared/engine/fixtures.ts`); more
+  projects to open with "Aç" are in `examples/*.json`.
 - `patches/` holds a Bun patch for `@xouyi/elfui` (a type fix in its Nuxt module), applied on `bun install`.
 
 ## Commands
@@ -29,10 +39,11 @@ Dependencies point one way: app -> engine -> catalog.
 - `shared/engine/` — pure TypeScript validation. `nets.ts` builds electrical nets from wires and internal
   connections, `power.ts` traces each power distribution channel to its loads, `rules/` holds the power and CAN
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
-- `shared/project.ts`, `shared/route.ts`, `shared/history.ts`, `shared/bom.ts` — project model and parsing,
-  orthogonal wire routing, undo history and parts list; also pure and tested with `bun test`.
+- `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
+  `wireEdit.ts`), undo history, parts list, build guide (`guide.ts`, `guideFocus.ts`), storage migration and length
+  units; also pure and tested with `bun test`.
 - `app/` — the Nuxt app: the canvas (`SimCanvas`, `DeviceNode`, `WireEdge`), part palette, inspector,
-  findings panel, export and print sheet. Project state lives in `app/composables/useProject.ts`.
+  findings panel, guide panel, zones and notes, export and print sheet. Project state lives in `app/composables/useProject.ts`.
 
 Code under `shared/` uses relative imports only, so `bun test` runs it without Nuxt.
 
@@ -53,3 +64,36 @@ Code under `shared/` uses relative imports only, so `bun test` runs it without N
 4. Run `bun test`. The catalog tests check that port ids are unique, ports and labels lie inside the body, fuse
    slots have both terminals and internal groups reference real ports. Add an engine test when the device brings
    a new rule or role.
+
+## Image sources
+
+The device pictures under `public/devices/` come from the sources below; the header comment of each
+`shared/catalog/devices/<id>.ts` file lists the exact pages. Product photos, renders, drawings and trademarks belong to
+their manufacturers. ElectroWare is an independent project and is not affiliated with, endorsed by or sponsored by any
+of these manufacturers or by *FIRST*.
+
+| Device (image) | Source | Kind |
+| :--- | :--- | :--- |
+| 12V SLA Battery + SB50 (`battery.png`) | MK ES17-12 datasheet (hosted by REV), WPILib | Own illustration |
+| 120A Main Circuit Breaker (`main_breaker.png`) | Bussmann Series 180 datasheet | Own illustration |
+| REV Power Distribution Hub (`pdh.png`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
+| REV Mini Power Module (`mpm.png`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
+| CTRE Voltage Regulator Module (`vrm.png`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
+| roboRIO 2.0 (`roborio.png`) | Not recorded | Not recorded |
+| Vivid-Hosting VH-109 Radio (`radio.png`) | Vivid-Hosting STEP model | Render from vendor CAD |
+| Robot Signal Light (`rsl.png`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
+| CTRE CANivore (`canivore.png`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
+| Kraken X60 (`kraken_x60.png`) | WestCoast Products rear-end render | Vendor render, markings removed |
+| Kraken X44 (`kraken_x44.png`) | WestCoast Products wiring-page render | Vendor render |
+| SPARK MAX (`spark_max.png`) | REV Robotics power connection figure | Vendor figure, text removed |
+| SPARK Flex (`spark_flex.png`) | REV Robotics product photo (REV-11-2159) | Vendor photo, wire stubs removed |
+| NEO Brushless Motor V1.1 (`neo.png`) | REV Robotics dimensions and product photo | Own illustration |
+| NEO 550 (`neo_550.png`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
+| NEO Vortex (`neo_vortex.png`) | REV Robotics STEP model (Vortex + SPARK Flex) | Render from vendor CAD |
+| CANcoder (`cancoder.png`) | Not recorded (the catalog cites the CTRE CANcoder User's Guide outline and housing photo) | Not recorded |
+| Pigeon 2.0 (`pigeon2.png`) | Not recorded (the catalog cites the CTRE Pigeon 2.0 User's Guide) | Not recorded |
+| REV Through Bore Encoder (`through_bore_encoder.png`) | REV Robotics product photo (REV-11-3174) | Vendor photo, markings removed |
+| Limelight 4 (`limelight_4.png`) | Limelight drawing | Own illustration |
+| Brainboxes SW-005 Ethernet Switch (`network_switch.png`) | Brainboxes front product photo | Vendor photo |
+| WAGO 221 connectors (`wago*.png`) | WAGO product-page gallery renders | Vendor render |
+| 120 Ω CAN Terminator (`can_terminator.png`) | REV Robotics CAN terminator top-view photo | Vendor photo, cropped |
