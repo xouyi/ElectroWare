@@ -140,7 +140,7 @@ function askNew(next: () => Project) {
       </aside>
       <aside v-else class="grid min-h-0 grid-rows-2 border-l border-border">
         <section class="min-h-0 overflow-y-auto border-b border-border p-3">
-          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili parça</h2>
+          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili öğe</h2>
           <InspectorPanel />
         </section>
         <section class="min-h-0 overflow-y-auto p-3">
