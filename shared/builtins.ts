@@ -1,12 +1,12 @@
 // The projects the app ships with. An untouched one follows the interface language; an edited one is the user's.
 import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
-import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import { kitbotRobot, mechanismRobot, swervePairRobot, virtualRobot } from './engine/guideSchematics'
 import { systemcoreRobot } from './engine/systemcoreFixtures'
 import type { Lang } from './i18n'
 import { emptyProject } from './project'
 import type { Project } from './project'
 
-export const BUILTINS = [emptyProject, referenceRobot, swerveRobot, subsystemRobot, kitbotRobot, swervePairRobot, mechanismRobot, systemcoreRobot]
+export const BUILTINS = [emptyProject, referenceRobot, swerveRobot, subsystemRobot, kitbotRobot, swervePairRobot, mechanismRobot, systemcoreRobot, virtualRobot]
 
 /** JSON with sorted keys, so two structurally equal projects give the same text. */
 const canon = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)

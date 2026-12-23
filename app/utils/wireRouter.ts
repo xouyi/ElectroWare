@@ -70,7 +70,8 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
 
   function run(only?: Set<string>) {
     const my = ++gen
-    const wires = project.value.wires
+    // Virtual wires have no path (WireBody draws their stubs), so they take no lane either.
+    const wires = project.value.wires.filter(w => !w.virtual)
     const e = ends.value
     const next = new Map(routes.value)
     const taken: Pt[][] = []
@@ -105,7 +106,8 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
         next.set(w.id, r)
         taken.push(r)
       }
-      for (const id of [...next.keys()]) if (!e.has(id)) next.delete(id)
+      const drawn = new Set(wires.map(w => w.id))
+      for (const id of [...next.keys()]) if (!e.has(id) || !drawn.has(id)) next.delete(id)
       routes.value = new Map(next)
       if (i < todo.length) setTimeout(step)
     }

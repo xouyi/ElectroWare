@@ -8,6 +8,7 @@ import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
+import { dropStaleCorners, outgoingWires, setVirtual } from '../../shared/virtual'
 import { moveEnd, removeJoining, spliceEnd, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
 import type { Pt } from '../../shared/route'
 import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, moveZone, parseClip, pasteClip, removeGroup } from '../../shared/group'
@@ -94,13 +95,16 @@ function set(next: Project) {
   save()
 }
 
-/** One history entry per call; `change` returns the same object to signal a no-op. */
-function commit(change: (p: Project) => Project) {
+/**
+ * One history entry per call; `change` returns the same object to signal a no-op. `replaced`: another project takes the
+ * place of this one, so nothing carries over by id.
+ */
+function commit(change: (p: Project) => Project, replaced = false) {
   const prev = project.value
   const next = change(prev)
   if (next === prev) return
   history.push(prev)
-  set(next)
+  set(replaced ? next : dropStaleCorners(prev, next))
 }
 
 /** Shallow: nested arrays/objects count as changed unless they are the same reference. */
@@ -217,6 +221,9 @@ export function useProject() {
       const next = old && { ...old, ...patch }
       return !old || !next || unchanged(old, next) ? p : { ...p, wires: p.wires.map(w => w === old ? next : w) }
     }),
+    setVirtual: (ids: string[], on: boolean) => commit(p => setVirtual(p, ids, on)),
+    /** Every wire leaving these parts (one end inside, one outside) becomes virtual, or normal again: one undo step. */
+    setOutgoingVirtual: (nodeIds: string[], on: boolean) => commit(p => setVirtual(p, outgoingWires(p, nodeIds).map(w => w.id), on)),
     addZone(z: Omit<Zone, 'id'>) {
       commit((p) => {
         const next = addZone(p, z, uiLang.value)
@@ -274,11 +281,11 @@ export function useProject() {
       commit(p => next === p.name ? p : { ...p, name: next })
     },
     /** Replaces the project with a blank one, or with `start()` (e.g. the swerve example). */
-    newProject(start: () => Project = () => emptyProject(uiLang.value)) { commit(() => start()); selection.value = {} },
+    newProject(start: () => Project = () => emptyProject(uiLang.value)) { commit(() => start(), true); selection.value = {} },
     importJson(text: string) {
       try {
         const next = parseProject(JSON.parse(text), uiLang.value)
-        commit(() => next)
+        commit(() => next, true)
         selection.value = {}
       } catch (e) {
         toast(e instanceof SyntaxError ? L('Dosya geçerli bir JSON değil.', 'The file is not valid JSON.') : (e as Error).message, { variant: 'destructive' })

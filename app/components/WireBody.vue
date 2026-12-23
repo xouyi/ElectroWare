@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useVueFlow } from '@vue-flow/core'
 import type { GraphNode } from '@vue-flow/core'
-import type { ShallowRef } from 'vue'
+import type { ComputedRef, ShallowRef } from 'vue'
 import type { Wire } from '../../shared/project'
 import { dragOffset } from '../../shared/reroute'
 import { route, splitLeads, toPath, toRoundedPath } from '../../shared/route'
@@ -12,9 +12,11 @@ import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
 import { useFlowPoint } from '../utils/flowPoint'
 import { CANCEL_DRAG } from '../utils/pointerFollow'
+import type { Tag } from '../../shared/virtual'
 import type { DeviceData } from './DeviceNode.vue'
+import VirtualWire from './VirtualWire.vue'
 
-export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean; current: boolean; done: boolean; callout?: string }
+export interface WireData { wire: Wire; isoLine?: boolean; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean; current: boolean; done: boolean; callout?: string }
 
 // Drawn by WireEdge with only these props: Vue Flow hands every edge a fresh `events` object on each render, which would
 // re-render all wires whenever any part moves.
@@ -25,6 +27,9 @@ const { project, selection, patchWire } = useProject()
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
 // Pulling an end off its pin (SimCanvas drags it to another pin or onto a wire).
 const dragEnd = inject<(wireId: string, end: 'from' | 'to', e: PointerEvent) => void>('sim-end-drag')!
+// A virtual wire's stubs and tags (laid out by SimCanvas); it has no path to shape.
+const tags = inject<ComputedRef<Map<string, [Tag & { text: string }, Tag & { text: string }]>>>('sim-tags')!
+const stubs = computed(() => (props.data.wire.virtual ? tags.value.get(props.id) : undefined))
 const plugEnds = computed(() => [{ end: 'from' as const, p: ends.value[0]!.p }, { end: 'to' as const, p: ends.value[1]!.p }])
 
 const kind = (n: typeof props.sourceNode, port: string) => (n.data as DeviceData).def.ports.find(p => p.id === port)?.kind
@@ -88,6 +93,8 @@ const handles = computed(() => ({
 const hovered = ref<number>()
 /** The point halfway along the drawn route (where the guide's tag and the done mark sit). */
 const mid = computed(() => {
+  // A virtual wire: the guide's tag and the done mark sit at the far end of its first tag.
+  if (stubs.value) { const r = stubs.value[0].rect; return { x: r.x + r.w / 2, y: r.y + r.h / 2 } }
   const q = line.value
   const len = q.slice(1).map((b, i) => Math.hypot(b.x - q[i]!.x, b.y - q[i]!.y))
   let half = len.reduce((a, b) => a + b, 0) / 2
@@ -162,6 +169,8 @@ function removeCorner(i: number) {
 <template>
   <!-- While the guide is open, wires outside the current step fade back (exportDiagram undoes it via data-dim). -->
   <g :opacity="data.dimmed ? 0.35 : undefined" :data-dim="data.dimmed || undefined">
+    <VirtualWire v-if="data.wire.virtual" :id="id" :data="data" :stubs="stubs" :color="color" :width="width" :ends="[ends[0]!.p, ends[1]!.p]" @hover="loadTip" :tip="tip" />
+    <template v-else>
     <!-- A canvas-coloured band under the wire and its highlights (which it would otherwise paint over): where it crosses a wire drawn before it, that wire shows a gap. -->
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
     <path v-if="data.selected" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
@@ -199,6 +208,7 @@ function removeCorner(i: number) {
       @pointerdown="sg.movable && ($event.stopPropagation(), dragSegment(sg.i, $event))"
       @dblclick.stop="addCorner(sg.i, $event)"
     ><title v-if="tip">{{ tip }}</title></line>
+    </template>
     <!-- The two ends of the chosen wire: drag one onto another pin or onto a wire. -->
     <template v-if="selection.wireId === id">
       <rect
@@ -218,7 +228,7 @@ function removeCorner(i: number) {
         @pointerdown.stop="dragEnd(id, x.end, $event)"
       />
     </template>
-    <template v-if="data.selected">
+    <template v-if="data.selected && !data.wire.virtual">
       <!-- Midpoint of every movable run: a small solid square. -->
       <rect
         v-for="m in handles.mids"

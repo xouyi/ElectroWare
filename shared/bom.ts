@@ -76,7 +76,7 @@ export function wireTotals(p: Project, routes: ReadonlyMap<string, Pt[]>, lang: 
     const info = wireInfo(p, w.id, false, lang)
     if (!info) continue
     const a = pin(w.from)!, b = pin(w.to)!
-    const route = routes.get(w.id)
+    const route = w.virtual ? undefined : routes.get(w.id)
     const mm = (route && route.length > 1 ? pathMm(route) : (Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) * 16 * MM_PER_PX) + WIRE_ALLOWANCE_MM
     const key = `${info.colorName}\0${w.awg}`
     const g = groups.get(key) ?? { color: info.colorName, awg: w.awg, count: 0, mm: 0 }

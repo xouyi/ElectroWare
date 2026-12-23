@@ -27,6 +27,8 @@ export interface Wire {
   awg: number
   color: string
   waypoints: [number, number][]
+  /** Drawn as a stub and a tag at each end, not as a path (shared/virtual.ts); electrically an ordinary wire. */
+  virtual?: boolean
 }
 
 /** A named rectangle (cells) that groups parts on the canvas, e.g. a subsystem. It has no electrical meaning. */
@@ -136,6 +138,7 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
     if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(L(`Geçersiz yol noktası: ${w.id}`, `Invalid corner point: ${w.id}`))
     if (wireIds.has(w.id)) throw new Error(L(`Yinelenen kablo kimliği: ${w.id}`, `Duplicate wire id: ${w.id}`))
     wireIds.add(w.id)
+    if (typeof w.virtual !== 'boolean') delete w.virtual
     if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(L(`Kablo olmayan bir pine bağlı: ${w.id}`, `Wire connected to a pin that does not exist: ${w.id}`))
   }
   if (input.zones !== undefined) {

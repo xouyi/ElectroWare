@@ -9,6 +9,8 @@ import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '..
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { connected } from '../../shared/connected'
+import { layoutTags, tagLength, tagText } from '../../shared/virtual'
+import type { Tag, TagEnd } from '../../shared/virtual'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
 import type { Project } from '../../shared/project'
@@ -86,7 +88,10 @@ watch([() => (guideOpen.value ? guideCurrent.value?.id : undefined), focusTick, 
 }, { flush: 'post' })
 function showCurrent() {
   const ids = highlight.value.current.nodeIds
-  if (ids.length) fitView({ nodes: ids, padding: props.readonly ? 0.15 : 0.4, maxZoom: 1.5, duration: 400 })
+  // A virtual wire: its two ends with their tags, which reach past the parts.
+  const tagged = highlight.value.current.wireIds.flatMap(id => tags.value.get(id) ?? [])
+  if (tagged.length) fitRects([...boxes.value.filter(b => ids.includes(b.id)), ...tagged.map(t => t.rect)], props.readonly ? 0.1 : 0.2, 1.5)
+  else if (ids.length) fitView({ nodes: ids, padding: props.readonly ? 0.15 : 0.4, maxZoom: 1.5, duration: 400 })
   else if (props.readonly) fitAll()
 }
 // The thumbnail has no first change to react to, and a project opened from a link replaces what it shows.
@@ -150,6 +155,29 @@ const boxes = computed((old?: BoxOf[]) => {
 const { routes, snapshot } = useWireRouter(project, boxes, findNode)
 provide('sim-routes', routes)
 
+// Stubs and tags of the virtual wires, laid out together so those on neighbouring pins stay apart. They follow a drag.
+const tags = computed(() => {
+  const ends: TagEnd[] = []
+  for (const w of project.value.wires) {
+    if (!w.virtual) continue
+    const a = findNode(w.from[0]), b = findNode(w.to[0])
+    if (!a || !b) continue
+    for (const [i, node, ref, other] of [[0, a, w.from, w.to], [1, b, w.to, w.from]] as const) {
+      const e = wireEnd(node, ref[1]), text = tagText(project.value, other, uiLang.value)
+      ends.push({ key: `${w.id}|${i}`, node: ref[0], pin: e.p, dir: e.dir, box: e.box, length: tagLength(text) })
+    }
+  }
+  const laid = layoutTags(ends)
+  const out = new Map<string, [DrawnTag, DrawnTag]>()
+  for (const w of project.value.wires) {
+    const s = laid.get(`${w.id}|0`), t = laid.get(`${w.id}|1`)
+    if (s && t) out.set(w.id, [{ ...s, text: tagText(project.value, w.to, uiLang.value) }, { ...t, text: tagText(project.value, w.from, uiLang.value) }])
+  }
+  return out
+})
+type DrawnTag = Tag & { text: string }
+provide('sim-tags', tags)
+
 const edges = computed<Edge<WireData>[]>((old) => {
   const pairCount = new Map<string, number>()
   const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
@@ -170,7 +198,7 @@ const edges = computed<Edge<WireData>[]>((old) => {
       targetHandle: w.to[1],
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
-      zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
+      zIndex: highlight.value.curWires.has(w.id) ? 2100 : w.virtual ? 2050 : 2000,
       data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id) || !!linked.value?.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: drawing.value?.moving?.id === w.id || (highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id)),
@@ -281,6 +309,8 @@ function refusal(from: PortRef, to: PortRef): string {
 }
 // Panels floating over the canvas (wire list, view controls, empty-state card) are not the canvas underneath.
 const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-overlay]')
+// A virtual wire's tag names one wire: a click on it means that wire, not a nearby pin or the wires beside it.
+const onTag = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-tag] rect')
 function onPointerDownCapture(e: PointerEvent) {
   // A drag whose stop never came must not swallow later undo steps.
   dragNode = undefined
@@ -302,7 +332,7 @@ function onPointerDownCapture(e: PointerEvent) {
   }
   // A plain press on a part outside the group lets the group go first, so only that part is dragged.
   if (nodeId && e.button === 0 && selection.value.nodeIds && !groupIds.value.has(nodeId)) selection.value = {}
-  pressedPin = drawing.value ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
+  pressedPin = drawing.value || onTag(e) ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
   // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
   // starts a part drag from, so the click that follows starts the wire and the part stays put.
   if (pressedPin && !handleAt(e.target) && e.button === 0) e.preventDefault()
@@ -316,7 +346,7 @@ function onClickCapture(e: MouseEvent) {
     e.preventDefault()
     return
   }
-  if (onOverlay(e) || (!drawing.value && mod(e))) return
+  if (onOverlay(e) || (!drawing.value && (mod(e) || onTag(e)))) return
   // A press near a pin tolerates a slightly longer slip than a plain click.
   if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (pressedPin ? 10 : 4)) return
   const h = handleAt(e.target)
@@ -362,7 +392,7 @@ function onPointerMove(e: PointerEvent) {
   const d = drawing.value
   if (!d) {
     if (linking) followLink(e)
-    const q = e.buttons ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
+    const q = e.buttons || onTag(e) ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
     if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
     return
   }
@@ -384,7 +414,16 @@ function wireTarget(from: PortRef, id: string, at: Pt): Drawing['wire'] {
   const dev = why ? undefined : spliceDevice(p, w)
   return { id, at, ok: !!dev, text: dev ? L(`ek yap: ${spliceName(dev)}`, `splice: ${spliceName(dev)}`) : why! }
 }
-const routeOf = (id: string) => routes.value.get(id)
+/** The drawn route; for a virtual wire, which has none, the plain path between its pins (where a splice then lands). */
+function routeOf(id: string): Pt[] | undefined {
+  const w = project.value.wires.find(x => x.id === id)
+  if (!w?.virtual) return routes.value.get(id)
+  const a = findNode(w.from[0]), b = findNode(w.to[0])
+  if (!a || !b) return undefined
+  const s = wireEnd(a, w.from[1]), t = wireEnd(b, w.to[1])
+  return route(s.p, s.dir, t.p, t.dir)
+}
+provide('sim-route-of', routeOf)
 
 // A wire dragged out of a pin (Vue Flow's own connection drag) and let go on a wire splices it, as a click there does.
 let linking: { from: PortRef; x: number; y: number } | undefined
@@ -566,7 +605,7 @@ const chooserRows = computed(() => (chooser.value?.ids ?? []).flatMap((id) => {
 }))
 function onEdgeClick({ edge, event }: EdgeMouseEvent) {
   const at = 'clientX' in event ? flowAt(event) : undefined
-  const ids = 'clientX' in event ? wiresAt(event.clientX, event.clientY) : []
+  const ids = 'clientX' in event && !onTag(event) ? wiresAt(event.clientX, event.clientY) : []
   const r = root.value?.getBoundingClientRect()
   if (ids.length > 1 && at && r && 'clientX' in event) {
     // The press on the top wire selected it; nothing stays selected while the list is open, only the row under the pointer glows.
@@ -897,12 +936,19 @@ function armWheel(e: WheelEvent) {
   root.value?.querySelector('.vue-flow__pane')?.dispatchEvent(new WheelEvent('wheel', e))
 }
 
-/** Fits parts, zones and notes (a zone or note reaching past the parts would otherwise be cut). */
-function fitAll() {
-  const r = [...boxes.value, ...[...(project.value.zones ?? []), ...(project.value.notes ?? [])].map(z => ({ x: z.x * CELL, y: z.y * CELL, w: z.w * CELL, h: z.h * CELL }))]
-  if (!r.length) return fitView({ padding: 0.05, duration: 300 })
+function fitRects(r: { x: number; y: number; w: number; h: number }[], padding: number, maxZoom = 4) {
   const x = Math.min(...r.map(b => b.x)), y = Math.min(...r.map(b => b.y))
-  fitBounds({ x, y, width: Math.max(...r.map(b => b.x + b.w)) - x, height: Math.max(...r.map(b => b.y + b.h)) - y }, { padding: 0.05, duration: 300 })
+  const width = Math.max(...r.map(b => b.x + b.w)) - x, height = Math.max(...r.map(b => b.y + b.h)) - y
+  const el = root.value
+  // Room is added around a small target instead of zooming in past maxZoom.
+  const grow = el ? { w: Math.max(0, el.clientWidth / maxZoom - width), h: Math.max(0, el.clientHeight / maxZoom - height) } : { w: 0, h: 0 }
+  fitBounds({ x: x - grow.w / 2, y: y - grow.h / 2, width: width + grow.w, height: height + grow.h }, { padding, duration: 300 })
+}
+/** Fits parts, zones, notes and virtual-wire tags (anything reaching past the parts would otherwise be cut). */
+function fitAll() {
+  const r = [...boxes.value, ...[...tags.value.values()].flat().map(t => t.rect), ...[...(project.value.zones ?? []), ...(project.value.notes ?? [])].map(z => ({ x: z.x * CELL, y: z.y * CELL, w: z.w * CELL, h: z.h * CELL }))]
+  if (!r.length) return fitView({ padding: 0.05, duration: 300 })
+  fitRects(r, 0.05)
 }
 /** Zooms to the selected part, or to the two parts a selected wire joins. */
 function zoomToSelection() {
@@ -950,7 +996,7 @@ async function openExample(make: (lang: 'tr' | 'en') => Project) {
 // After a new project lands, its parts need a frame or two to be measured before the fit can see them.
 /** Splices a wire (and its pair) in the middle of its longest run; the inspector's "Ek yap" buttons. */
 function spliceMid(id: string, pair = false) {
-  const q = simplify(routes.value.get(id) ?? [])
+  const q = simplify(routeOf(id) ?? [])
   const len = (i: number) => Math.hypot(q[i + 1]!.x - q[i]!.x, q[i + 1]!.y - q[i]!.y)
   let k = 0
   for (let i = 1; i < q.length - 1; i++) if (len(i) > len(k)) k = i

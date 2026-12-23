@@ -12,7 +12,7 @@ import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/sp
 
 const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, align, distribute, copySelection, duplicate } = useProject()
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, setVirtual, align, distribute, copySelection, duplicate } = useProject()
 const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
 const ALIGN = computed(() => [
   ['left', L('Sol', 'Left')], ['hcenter', L('Yatay orta', 'Centre H')], ['right', L('Sağ', 'Right')],
@@ -204,7 +204,14 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>
-      <ElfButton v-if="wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">{{ L('Rotayı sıfırla', 'Reset route') }}</ElfButton>
+      <div class="flex flex-col gap-1">
+        <label class="flex items-center gap-2">
+          <ElfCheckbox :model-value="!!wire.virtual" @update:model-value="setVirtual([wire.id], $event === true)" />
+          {{ L('Sanal kablo', 'Virtual wire') }}
+        </label>
+        <p class="text-xs text-muted-foreground">{{ L('Tuvalde yol çizilmez; iki uçta karşı ucu söyleyen birer etiket durur. Elektriksel olarak aynı kablodur.', 'No path is drawn; each end gets a tag naming the other end. Electrically it is the same wire.') }}</p>
+      </div>
+      <ElfButton v-if="!wire.virtual && wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">{{ L('Rotayı sıfırla', 'Reset route') }}</ElfButton>
       <div class="flex flex-col gap-1">
         <div class="flex flex-wrap gap-2">
           <ElfButton variant="outline" size="sm" :disabled="!!splicing?.why" :title="splicing?.why ?? L(`Kabloyu ortasından kesip ${splicing?.name} takar; üçüncü giriş dal için boş kalır`, `Cuts the wire in the middle and adds a ${splicing?.name}; the third port stays free for a branch`)" @click="emit('splice', wire.id, false)">{{ L('Ek yap', 'Splice') }}</ElfButton>

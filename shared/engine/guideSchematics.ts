@@ -2,8 +2,9 @@
 // corner pair with a VRM, and a mechanism robot with an MPM, a CANivore and Ethernet. Each validates clean.
 import { translator } from '../i18n'
 import type { Lang } from '../i18n'
-import { addNote, addWire, addZone, emptyProject } from '../project'
+import { addNote, addWire, addZone, emptyProject, nodesInZone } from '../project'
 import type { PortRef, Project, ProjectNode } from '../project'
+import { outgoingWires, setVirtual } from '../virtual'
 
 interface Opts { paired?: boolean; awg?: number; color?: string }
 
@@ -193,5 +194,69 @@ export function mechanismRobot(lang: Lang = 'tr'): Project {
   p = addZone(p, { name: 'Shooter', description: 'SPARK Flex, NEO Vortex, Limelight', x: 68, y: 0, w: 42, h: 30, color: 'red' })
   p = addZone(p, { name: 'Intake', description: 'Kraken X44', x: 68, y: 33, w: 42, h: 14, color: 'green' })
   p = addNote(p, { text: L('CANivore hattı roboRIO hattından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.', 'The CANivore bus is separate from the roboRIO bus: only the intake Kraken X44 is on it. Both ends of each bus must be terminated.'), x: 50, y: 42, w: 16, h: 10, color: 'amber' })
+  return p
+}
+
+/**
+ * Virtual wires as subsystems use them: PDH and roboRIO in the middle, swerve, shooter and intake each in a zone, every
+ * wire that leaves a zone virtual. Four drive/steer modules with CANcoders, two shooter Krakens, one intake NEO.
+ */
+export function virtualRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  const b = builder(lang, L('Sanal kablolu robot', 'Virtual-wire robot'))
+  const modules = [['fl', L('Ön sol', 'Front left')], ['fr', L('Ön sağ', 'Front right')], ['bl', L('Arka sol', 'Back left')], ['br', L('Arka sağ', 'Back right')]] as const
+  const ch = (n: number) => `ch${String(n).padStart(2, '0')}`
+  // PDH channels: the left edge (10-19) faces the swerve zone, the right edge (0-9) the shooter and intake.
+  const slots = Object.fromEntries([...[0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17].map(n => [ch(n), 40]), ...[18, 19, 20, 21, 22, 23].map(n => [ch(n), 10])])
+  b.node('pdh', 'pdh', 62, 30, { termination: true, canId: 1, slots })
+  b.node('rio', 'roborio', 60, 0)
+  b.node('radio', 'radio', 90, 70)
+  b.node('rsl', 'rsl', 112, 70)
+  b.node('bat', 'battery', 36, 88)
+  b.node('brk', 'main_breaker', 68, 84)
+  modules.forEach(([k, name], i) => {
+    const y = 4 + 19 * i
+    b.node(`${k}_drive`, 'kraken_x60', 0, y, { canId: 11 + 10 * i, label: L(`${name} sürüş`, `${name} drive`) })
+    b.node(`${k}_steer`, 'kraken_x60', 14, y, { canId: 12 + 10 * i, label: L(`${name} dönüş`, `${name} steer`) })
+    b.node(`${k}_cc`, 'cancoder', 28, y + 3, { canId: 13 + 10 * i, label: L(`${name} enkoder`, `${name} encoder`) })
+  })
+  b.node('sh_top', 'kraken_x60', 106, 4, { canId: 51, label: L('Shooter üst', 'Shooter top') })
+  b.node('sh_bot', 'kraken_x60', 122, 4, { canId: 52, label: L('Shooter alt', 'Shooter bottom') })
+  b.node('in_sm', 'spark_max', 106, 34, { canId: 53, label: L('Intake sürücü', 'Intake controller') })
+  b.node('in_neo', 'neo', 124, 32, { label: L('Intake motoru', 'Intake motor') })
+
+  b.main('bat', 'brk', 'pdh')
+  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['rio', 'ethernet'], ['radio', 'rio'])
+  b.rsl('rio', 'rsl')
+  modules.forEach(([k], i) => {
+    b.wire(['pdh', `${ch(10 + 2 * i)}_pos`], [`${k}_drive`, 'pos'], { paired: true })
+    b.wire(['pdh', `${ch(11 + 2 * i)}_pos`], [`${k}_steer`, 'pos'], { paired: true })
+    b.wire(['pdh', `${ch([18, 19, 22, 23][i]!)}_pos`], [`${k}_cc`, 'pos'], { paired: true, awg: 18 })
+  })
+  b.wire(['pdh', 'ch00_pos'], ['sh_top', 'pos'], { paired: true })
+  b.wire(['pdh', 'ch01_pos'], ['sh_bot', 'pos'], { paired: true })
+  b.wire(['pdh', 'ch02_pos'], ['in_sm', 'pos'], { paired: true })
+  for (const ph of ['a', 'b', 'c']) b.wire(['in_sm', ph], ['in_neo', ph])
+  // CAN: roboRIO -> shooter -> intake -> the four modules -> PDH (terminated).
+  b.can('rio', '', 'sh_top', '_1')
+  b.can('sh_top', '_2', 'sh_bot', '_1')
+  b.can('sh_bot', '_2', 'in_sm', '_1')
+  let last = 'in_sm'
+  for (const [k] of modules) {
+    b.can(last, '_2', `${k}_drive`, '_1')
+    b.can(`${k}_drive`, '_2', `${k}_steer`, '_1')
+    b.can(`${k}_steer`, '_2', `${k}_cc`, '_1')
+    last = `${k}_cc`
+  }
+  b.can(last, '_2', 'pdh', '_1')
+
+  let p = b.p
+  p = addZone(p, { name: 'Swerve', description: L('Dört modül: sürüş, dönüş, CANcoder', 'Four modules: drive, steer, CANcoder'), x: -8, y: -1, w: 48, h: 81, color: 'blue' })
+  p = addZone(p, { name: 'Shooter', description: L('İki Kraken X60', 'Two Kraken X60'), x: 98, y: -1, w: 40, h: 20, color: 'red' })
+  p = addZone(p, { name: 'Intake', description: 'SPARK MAX + NEO', x: 98, y: 27, w: 44, h: 22, color: 'green' })
+  p = addNote(p, { text: L('Alan dışına çıkan kablolar sanal: etikete çift tıkla, karşı uca git.', 'Wires leaving a zone are virtual: double-click a tag to jump to the other end.'), x: 98, y: 54, w: 24, h: 11 })
+  for (const z of p.zones!) p = setVirtual(p, outgoingWires(p, nodesInZone(p, z.id)).map(w => w.id), true)
   return p
 }

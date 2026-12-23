@@ -50,8 +50,10 @@ export function layoutOrder<W>(wires: W[], ends: (w: W) => readonly [End | undef
 export function routeAll(p: Project): Map<string, Pt[]> {
   const out = new Map<string, Pt[]>()
   const taken: Pt[][] = []
-  const ends = new Map(p.wires.map(w => [w.id, [endOf(p, w.from), endOf(p, w.to)] as const]))
-  for (const w of p.wires) {
+  // A virtual wire has no path: it takes no room and no lane.
+  const wires = p.wires.filter(w => !w.virtual)
+  const ends = new Map(wires.map(w => [w.id, [endOf(p, w.from), endOf(p, w.to)] as const]))
+  for (const w of wires) {
     const [s, t] = ends.get(w.id)!
     if (s && t && w.waypoints.length) {
       const r = route(s.p, s.dir, t.p, t.dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
@@ -60,7 +62,7 @@ export function routeAll(p: Project): Map<string, Pt[]> {
     }
   }
   const boxes = p.nodes.map(n => ({ id: n.id, ...(b => ({ x: b.x * CELL, y: b.y * CELL, w: b.w * CELL, h: b.h * CELL }))(nodeBox(n)) }))
-  const todo = layoutOrder(p.wires.filter(w => !w.waypoints.length), w => ends.get(w.id)!, w => w.from[0])
+  const todo = layoutOrder(wires.filter(w => !w.waypoints.length), w => ends.get(w.id)!, w => w.from[0])
   for (const w of todo) {
     const [s, t] = ends.get(w.id)!
     if (!s || !t) continue

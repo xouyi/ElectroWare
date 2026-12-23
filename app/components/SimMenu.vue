@@ -5,6 +5,7 @@ import { zoneAround } from '../../shared/group'
 import type { Align } from '../../shared/group'
 import { NOTE_MIN_H, NOTE_MIN_W, ZONE_COLORS, defaultNoteSize, nodesInZone, notesInZone, wireAwgOptions } from '../../shared/project'
 import type { Pt } from '../../shared/route'
+import { outgoingWires } from '../../shared/virtual'
 import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/splice'
 import { WIRE_COLORS } from '../../shared/wire'
 import { chain, nearestRun, pointOnRun, withCorner } from '../../shared/wireEdit'
@@ -14,12 +15,15 @@ import type { MenuTarget } from '../utils/menuTarget'
 const props = defineProps<{ target: MenuTarget | null }>()
 const emit = defineEmits<{ branch: [nodeId: string, free: string, style: { awg: number; color: string }, at: Pt]; fit: [] }>()
 const CELL = 16
-const { project, selection, picked, pick, deleteSelection, copySelection, duplicate, rotateNode, patchWire, recolorZone, recolorNote, addZone, addNote, align, distribute, paste, canPaste, splice } = useProject()
+const { project, selection, picked, pick, deleteSelection, copySelection, duplicate, rotateNode, patchWire, recolorZone, recolorNote, addZone, addNote, align, distribute, paste, canPaste, splice, setVirtual, setOutgoingVirtual } = useProject()
 const { editing } = useDraw()
 const { viewport } = useVueFlow('sim')
 // Routes of every wire as drawn (set by SimCanvas).
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
-const routeOf = (id: string) => routes.value.get(id)
+const routeOf = inject<(id: string) => Pt[] | undefined>('sim-route-of')!
+// The zone's parts, or the multiple selection: what "outgoing wires" is measured from.
+const group = computed(() => (zone.value ? nodesInZone(project.value, zone.value.id) : t.value?.kind === 'node' && count.value > 1 ? picked().nodes : []))
+const outgoing = computed(() => outgoingWires(project.value, group.value))
 
 const ALIGN = computed<[Align, string][]>(() => [['left', L('Sola', 'Left')], ['hcenter', L('Yatay ortala', 'Centre horizontally')], ['right', L('Sağa', 'Right')],
   ['top', L('Üste', 'Top')], ['vcenter', L('Dikey ortala', 'Centre vertically')], ['bottom', L('Alta', 'Bottom')]])
@@ -104,13 +108,16 @@ const cut = () => { if (copySelection()) deleteSelection() }
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
       <ElfContextMenuItem @select="enclose">{{ L('Alan içine al', 'Put in a zone') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="outgoing.some(w => !w.virtual)" @select="setOutgoingVirtual(group, true)">{{ L('Dışarı çıkan kabloları sanal yap', 'Make outgoing wires virtual') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="outgoing.some(w => w.virtual)" @select="setOutgoingVirtual(group, false)">{{ L('Dışarı çıkan kabloları normal yap', 'Make outgoing wires normal') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
       <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'wire' && wire">
-      <ElfContextMenuItem @select="addCorner">{{ L('Köşe ekle', 'Add corner') }}</ElfContextMenuItem>
-      <ElfContextMenuItem v-if="wire.waypoints.length" @select="patchWire(wire.id, { waypoints: [] })">{{ L('Rotayı sıfırla', 'Reset route') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="!wire.virtual" @select="addCorner">{{ L('Köşe ekle', 'Add corner') }}</ElfContextMenuItem>
+      <ElfContextMenuItem @select="setVirtual([wire.id], !wire.virtual)">{{ wire.virtual ? L('Normal kabloya çevir', 'Turn into a normal wire') : L('Sanal yap', 'Make virtual') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="!wire.virtual && wire.waypoints.length" @select="patchWire(wire.id, { waypoints: [] })">{{ L('Rotayı sıfırla', 'Reset route') }}</ElfContextMenuItem>
       <ElfContextMenuSub v-if="!fixedColor">
         <ElfContextMenuSubTrigger>{{ L('Renk', 'Colour') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
@@ -155,6 +162,8 @@ const cut = () => { if (copySelection()) deleteSelection() }
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
       <ElfContextMenuItem @select="pick(nodesInZone(project, zone.id), notesInZone(project, zone.id))">{{ L('İçindekileri seç', 'Select contents') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="outgoing.some(w => !w.virtual)" @select="setOutgoingVirtual(group, true)">{{ L('Dışarı çıkan kabloları sanal yap', 'Make outgoing wires virtual') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="outgoing.some(w => w.virtual)" @select="setOutgoingVirtual(group, false)">{{ L('Dışarı çıkan kabloları normal yap', 'Make outgoing wires normal') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
       <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>

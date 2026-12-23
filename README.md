@@ -14,6 +14,10 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   Settings) also draws the matching − / CANL wire.
 - **Multi-select**: Shift+click or Shift+drag, copy/paste (also between tabs), duplicate, align and distribute, so one
   swerve module becomes four.
+- **Virtual wires**: net-label style. Tick *Virtual wire* on a wire (or right-click it), or right-click a zone or a
+  selection and make every wire leaving it virtual: each end shows a short stub and a tag naming the other end
+  (hover for a dashed line, double-click to jump there). Electrically nothing changes; the parts list counts the
+  right-angle distance between the pins.
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
 - **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
@@ -24,7 +28,7 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   Markdown download.
 - **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), project (JSON). All under **File**.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
-- **Examples**: a swerve chassis and a shooter with intake under **File**; more projects in `examples/en/` and `examples/tr/`
+- **Examples**: a swerve chassis, a shooter with intake and a virtual-wire robot under **File**; more projects in `examples/en/` and `examples/tr/`
   (open with **File → Open…**; regenerate with `bun scripts/build-examples.ts`).
 
 It is a study and planning tool: the inspectors and the current game manual have the last word.
@@ -111,6 +115,9 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Tuval**: parçayı soldan sürükle, uçtan uca tıkla, köşe ekle, alan ve not çiz. Her şeyde sağ tık menüsü var,
   kısayollar için `?`. "Çift kablo" kapalı başlar; `P` ile ya da Ayarlar'dan açınca + kablosunun yanında − (CANH'ın
   yanında CANL) de çizilir.
+- **Sanal kablo**: kabloyu seçip *Sanal kablo*'yu işaretle ya da bir alana/seçime sağ tıklayıp dışarı çıkan kabloları
+  sanal yap. Yol çizilmez; iki uçta karşı ucu söyleyen birer etiket durur (üzerine gel: kesik çizgi, çift tıkla: oraya
+  git). Elektriksel olarak aynı kablodur.
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. **Systemcore**'lu robotlar için 2027
   önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.

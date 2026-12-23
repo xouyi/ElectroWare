@@ -1,0 +1,1359 @@
+{
+  "version": 1,
+  "name": "Virtual-wire robot",
+  "ruleset": "2026",
+  "nodes": [
+    {
+      "id": "pdh",
+      "device": "pdh",
+      "x": 62,
+      "y": 30,
+      "rotation": 0,
+      "termination": true,
+      "canId": 1,
+      "slots": {
+        "ch00": 40,
+        "ch01": 40,
+        "ch02": 40,
+        "ch10": 40,
+        "ch11": 40,
+        "ch12": 40,
+        "ch13": 40,
+        "ch14": 40,
+        "ch15": 40,
+        "ch16": 40,
+        "ch17": 40,
+        "ch18": 10,
+        "ch19": 10,
+        "ch20": 10,
+        "ch21": 10,
+        "ch22": 10,
+        "ch23": 10
+      }
+    },
+    {
+      "id": "rio",
+      "device": "roborio",
+      "x": 60,
+      "y": 0,
+      "rotation": 0
+    },
+    {
+      "id": "radio",
+      "device": "radio",
+      "x": 90,
+      "y": 70,
+      "rotation": 0
+    },
+    {
+      "id": "rsl",
+      "device": "rsl",
+      "x": 112,
+      "y": 70,
+      "rotation": 0
+    },
+    {
+      "id": "bat",
+      "device": "battery",
+      "x": 36,
+      "y": 88,
+      "rotation": 0
+    },
+    {
+      "id": "brk",
+      "device": "main_breaker",
+      "x": 68,
+      "y": 84,
+      "rotation": 0
+    },
+    {
+      "id": "fl_drive",
+      "device": "kraken_x60",
+      "x": 0,
+      "y": 4,
+      "rotation": 0,
+      "canId": 11,
+      "label": "Front left drive"
+    },
+    {
+      "id": "fl_steer",
+      "device": "kraken_x60",
+      "x": 14,
+      "y": 4,
+      "rotation": 0,
+      "canId": 12,
+      "label": "Front left steer"
+    },
+    {
+      "id": "fl_cc",
+      "device": "cancoder",
+      "x": 28,
+      "y": 7,
+      "rotation": 0,
+      "canId": 13,
+      "label": "Front left encoder"
+    },
+    {
+      "id": "fr_drive",
+      "device": "kraken_x60",
+      "x": 0,
+      "y": 23,
+      "rotation": 0,
+      "canId": 21,
+      "label": "Front right drive"
+    },
+    {
+      "id": "fr_steer",
+      "device": "kraken_x60",
+      "x": 14,
+      "y": 23,
+      "rotation": 0,
+      "canId": 22,
+      "label": "Front right steer"
+    },
+    {
+      "id": "fr_cc",
+      "device": "cancoder",
+      "x": 28,
+      "y": 26,
+      "rotation": 0,
+      "canId": 23,
+      "label": "Front right encoder"
+    },
+    {
+      "id": "bl_drive",
+      "device": "kraken_x60",
+      "x": 0,
+      "y": 42,
+      "rotation": 0,
+      "canId": 31,
+      "label": "Back left drive"
+    },
+    {
+      "id": "bl_steer",
+      "device": "kraken_x60",
+      "x": 14,
+      "y": 42,
+      "rotation": 0,
+      "canId": 32,
+      "label": "Back left steer"
+    },
+    {
+      "id": "bl_cc",
+      "device": "cancoder",
+      "x": 28,
+      "y": 45,
+      "rotation": 0,
+      "canId": 33,
+      "label": "Back left encoder"
+    },
+    {
+      "id": "br_drive",
+      "device": "kraken_x60",
+      "x": 0,
+      "y": 61,
+      "rotation": 0,
+      "canId": 41,
+      "label": "Back right drive"
+    },
+    {
+      "id": "br_steer",
+      "device": "kraken_x60",
+      "x": 14,
+      "y": 61,
+      "rotation": 0,
+      "canId": 42,
+      "label": "Back right steer"
+    },
+    {
+      "id": "br_cc",
+      "device": "cancoder",
+      "x": 28,
+      "y": 64,
+      "rotation": 0,
+      "canId": 43,
+      "label": "Back right encoder"
+    },
+    {
+      "id": "sh_top",
+      "device": "kraken_x60",
+      "x": 106,
+      "y": 4,
+      "rotation": 0,
+      "canId": 51,
+      "label": "Shooter top"
+    },
+    {
+      "id": "sh_bot",
+      "device": "kraken_x60",
+      "x": 122,
+      "y": 4,
+      "rotation": 0,
+      "canId": 52,
+      "label": "Shooter bottom"
+    },
+    {
+      "id": "in_sm",
+      "device": "spark_max",
+      "x": 106,
+      "y": 34,
+      "rotation": 0,
+      "canId": 53,
+      "label": "Intake controller"
+    },
+    {
+      "id": "in_neo",
+      "device": "neo",
+      "x": 124,
+      "y": 32,
+      "rotation": 0,
+      "label": "Intake motor"
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": [
+        "bat",
+        "pos"
+      ],
+      "to": [
+        "brk",
+        "batt"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "red"
+    },
+    {
+      "id": "w2",
+      "from": [
+        "brk",
+        "aux"
+      ],
+      "to": [
+        "pdh",
+        "main_pos"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "red"
+    },
+    {
+      "id": "w3",
+      "from": [
+        "bat",
+        "neg"
+      ],
+      "to": [
+        "pdh",
+        "main_neg"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "black"
+    },
+    {
+      "id": "w4",
+      "from": [
+        "pdh",
+        "ch20_pos"
+      ],
+      "to": [
+        "rio",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red"
+    },
+    {
+      "id": "w5",
+      "from": [
+        "pdh",
+        "ch20_neg"
+      ],
+      "to": [
+        "rio",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black"
+    },
+    {
+      "id": "w6",
+      "from": [
+        "pdh",
+        "ch21_pos"
+      ],
+      "to": [
+        "radio",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red"
+    },
+    {
+      "id": "w7",
+      "from": [
+        "pdh",
+        "ch21_neg"
+      ],
+      "to": [
+        "radio",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black"
+    },
+    {
+      "id": "w8",
+      "from": [
+        "rio",
+        "ethernet"
+      ],
+      "to": [
+        "radio",
+        "rio"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w9",
+      "from": [
+        "rio",
+        "rsl_s"
+      ],
+      "to": [
+        "rsl",
+        "lb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w10",
+      "from": [
+        "rio",
+        "rsl_gnd"
+      ],
+      "to": [
+        "rsl",
+        "n"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w11",
+      "from": [
+        "rsl",
+        "la"
+      ],
+      "to": [
+        "rsl",
+        "lb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w12",
+      "from": [
+        "pdh",
+        "ch10_pos"
+      ],
+      "to": [
+        "fl_drive",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w13",
+      "from": [
+        "pdh",
+        "ch10_neg"
+      ],
+      "to": [
+        "fl_drive",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w14",
+      "from": [
+        "pdh",
+        "ch11_pos"
+      ],
+      "to": [
+        "fl_steer",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w15",
+      "from": [
+        "pdh",
+        "ch11_neg"
+      ],
+      "to": [
+        "fl_steer",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w16",
+      "from": [
+        "pdh",
+        "ch18_pos"
+      ],
+      "to": [
+        "fl_cc",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w17",
+      "from": [
+        "pdh",
+        "ch18_neg"
+      ],
+      "to": [
+        "fl_cc",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w18",
+      "from": [
+        "pdh",
+        "ch12_pos"
+      ],
+      "to": [
+        "fr_drive",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w19",
+      "from": [
+        "pdh",
+        "ch12_neg"
+      ],
+      "to": [
+        "fr_drive",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w20",
+      "from": [
+        "pdh",
+        "ch13_pos"
+      ],
+      "to": [
+        "fr_steer",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w21",
+      "from": [
+        "pdh",
+        "ch13_neg"
+      ],
+      "to": [
+        "fr_steer",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w22",
+      "from": [
+        "pdh",
+        "ch19_pos"
+      ],
+      "to": [
+        "fr_cc",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w23",
+      "from": [
+        "pdh",
+        "ch19_neg"
+      ],
+      "to": [
+        "fr_cc",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w24",
+      "from": [
+        "pdh",
+        "ch14_pos"
+      ],
+      "to": [
+        "bl_drive",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w25",
+      "from": [
+        "pdh",
+        "ch14_neg"
+      ],
+      "to": [
+        "bl_drive",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w26",
+      "from": [
+        "pdh",
+        "ch15_pos"
+      ],
+      "to": [
+        "bl_steer",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w27",
+      "from": [
+        "pdh",
+        "ch15_neg"
+      ],
+      "to": [
+        "bl_steer",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w28",
+      "from": [
+        "pdh",
+        "ch22_pos"
+      ],
+      "to": [
+        "bl_cc",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w29",
+      "from": [
+        "pdh",
+        "ch22_neg"
+      ],
+      "to": [
+        "bl_cc",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w30",
+      "from": [
+        "pdh",
+        "ch16_pos"
+      ],
+      "to": [
+        "br_drive",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w31",
+      "from": [
+        "pdh",
+        "ch16_neg"
+      ],
+      "to": [
+        "br_drive",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w32",
+      "from": [
+        "pdh",
+        "ch17_pos"
+      ],
+      "to": [
+        "br_steer",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w33",
+      "from": [
+        "pdh",
+        "ch17_neg"
+      ],
+      "to": [
+        "br_steer",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w34",
+      "from": [
+        "pdh",
+        "ch23_pos"
+      ],
+      "to": [
+        "br_cc",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w35",
+      "from": [
+        "pdh",
+        "ch23_neg"
+      ],
+      "to": [
+        "br_cc",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w36",
+      "from": [
+        "pdh",
+        "ch00_pos"
+      ],
+      "to": [
+        "sh_top",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w37",
+      "from": [
+        "pdh",
+        "ch00_neg"
+      ],
+      "to": [
+        "sh_top",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w38",
+      "from": [
+        "pdh",
+        "ch01_pos"
+      ],
+      "to": [
+        "sh_bot",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w39",
+      "from": [
+        "pdh",
+        "ch01_neg"
+      ],
+      "to": [
+        "sh_bot",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w40",
+      "from": [
+        "pdh",
+        "ch02_pos"
+      ],
+      "to": [
+        "in_sm",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red",
+      "virtual": true
+    },
+    {
+      "id": "w41",
+      "from": [
+        "pdh",
+        "ch02_neg"
+      ],
+      "to": [
+        "in_sm",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black",
+      "virtual": true
+    },
+    {
+      "id": "w42",
+      "from": [
+        "in_sm",
+        "a"
+      ],
+      "to": [
+        "in_neo",
+        "a"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w43",
+      "from": [
+        "in_sm",
+        "b"
+      ],
+      "to": [
+        "in_neo",
+        "b"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w44",
+      "from": [
+        "in_sm",
+        "c"
+      ],
+      "to": [
+        "in_neo",
+        "c"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "white"
+    },
+    {
+      "id": "w45",
+      "from": [
+        "rio",
+        "can_h"
+      ],
+      "to": [
+        "sh_top",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow",
+      "virtual": true
+    },
+    {
+      "id": "w46",
+      "from": [
+        "rio",
+        "can_l"
+      ],
+      "to": [
+        "sh_top",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green",
+      "virtual": true
+    },
+    {
+      "id": "w47",
+      "from": [
+        "sh_top",
+        "can_h_2"
+      ],
+      "to": [
+        "sh_bot",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w48",
+      "from": [
+        "sh_top",
+        "can_l_2"
+      ],
+      "to": [
+        "sh_bot",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w49",
+      "from": [
+        "sh_bot",
+        "can_h_2"
+      ],
+      "to": [
+        "in_sm",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow",
+      "virtual": true
+    },
+    {
+      "id": "w50",
+      "from": [
+        "sh_bot",
+        "can_l_2"
+      ],
+      "to": [
+        "in_sm",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green",
+      "virtual": true
+    },
+    {
+      "id": "w51",
+      "from": [
+        "in_sm",
+        "can_h_2"
+      ],
+      "to": [
+        "fl_drive",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow",
+      "virtual": true
+    },
+    {
+      "id": "w52",
+      "from": [
+        "in_sm",
+        "can_l_2"
+      ],
+      "to": [
+        "fl_drive",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green",
+      "virtual": true
+    },
+    {
+      "id": "w53",
+      "from": [
+        "fl_drive",
+        "can_h_2"
+      ],
+      "to": [
+        "fl_steer",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w54",
+      "from": [
+        "fl_drive",
+        "can_l_2"
+      ],
+      "to": [
+        "fl_steer",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w55",
+      "from": [
+        "fl_steer",
+        "can_h_2"
+      ],
+      "to": [
+        "fl_cc",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w56",
+      "from": [
+        "fl_steer",
+        "can_l_2"
+      ],
+      "to": [
+        "fl_cc",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w57",
+      "from": [
+        "fl_cc",
+        "can_h_2"
+      ],
+      "to": [
+        "fr_drive",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w58",
+      "from": [
+        "fl_cc",
+        "can_l_2"
+      ],
+      "to": [
+        "fr_drive",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w59",
+      "from": [
+        "fr_drive",
+        "can_h_2"
+      ],
+      "to": [
+        "fr_steer",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w60",
+      "from": [
+        "fr_drive",
+        "can_l_2"
+      ],
+      "to": [
+        "fr_steer",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w61",
+      "from": [
+        "fr_steer",
+        "can_h_2"
+      ],
+      "to": [
+        "fr_cc",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w62",
+      "from": [
+        "fr_steer",
+        "can_l_2"
+      ],
+      "to": [
+        "fr_cc",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w63",
+      "from": [
+        "fr_cc",
+        "can_h_2"
+      ],
+      "to": [
+        "bl_drive",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w64",
+      "from": [
+        "fr_cc",
+        "can_l_2"
+      ],
+      "to": [
+        "bl_drive",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w65",
+      "from": [
+        "bl_drive",
+        "can_h_2"
+      ],
+      "to": [
+        "bl_steer",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w66",
+      "from": [
+        "bl_drive",
+        "can_l_2"
+      ],
+      "to": [
+        "bl_steer",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w67",
+      "from": [
+        "bl_steer",
+        "can_h_2"
+      ],
+      "to": [
+        "bl_cc",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w68",
+      "from": [
+        "bl_steer",
+        "can_l_2"
+      ],
+      "to": [
+        "bl_cc",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w69",
+      "from": [
+        "bl_cc",
+        "can_h_2"
+      ],
+      "to": [
+        "br_drive",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w70",
+      "from": [
+        "bl_cc",
+        "can_l_2"
+      ],
+      "to": [
+        "br_drive",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w71",
+      "from": [
+        "br_drive",
+        "can_h_2"
+      ],
+      "to": [
+        "br_steer",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w72",
+      "from": [
+        "br_drive",
+        "can_l_2"
+      ],
+      "to": [
+        "br_steer",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w73",
+      "from": [
+        "br_steer",
+        "can_h_2"
+      ],
+      "to": [
+        "br_cc",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w74",
+      "from": [
+        "br_steer",
+        "can_l_2"
+      ],
+      "to": [
+        "br_cc",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w75",
+      "from": [
+        "br_cc",
+        "can_h_2"
+      ],
+      "to": [
+        "pdh",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow",
+      "virtual": true
+    },
+    {
+      "id": "w76",
+      "from": [
+        "br_cc",
+        "can_l_2"
+      ],
+      "to": [
+        "pdh",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green",
+      "virtual": true
+    }
+  ],
+  "zones": [
+    {
+      "name": "Swerve",
+      "description": "Four modules: drive, steer, CANcoder",
+      "x": -8,
+      "y": -1,
+      "w": 48,
+      "h": 81,
+      "color": "blue",
+      "id": "z1"
+    },
+    {
+      "name": "Shooter",
+      "description": "Two Kraken X60",
+      "x": 98,
+      "y": -1,
+      "w": 40,
+      "h": 20,
+      "color": "red",
+      "id": "z2"
+    },
+    {
+      "name": "Intake",
+      "description": "SPARK MAX + NEO",
+      "x": 98,
+      "y": 27,
+      "w": 44,
+      "h": 22,
+      "color": "green",
+      "id": "z3"
+    }
+  ],
+  "notes": [
+    {
+      "text": "Wires leaving a zone are virtual: double-click a tag to jump to the other end.",
+      "x": 98,
+      "y": 54,
+      "w": 24,
+      "h": 11,
+      "id": "n1"
+    }
+  ]
+}
