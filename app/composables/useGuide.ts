@@ -38,9 +38,11 @@ export function useGuide() {
     picked.value = id
     if (show) focusTick.value++
   }
-  /** "Sonraki" / "Önceki": the next or previous ITEM, crossing into the neighbouring step only past its last / first item. Never ticks. */
+  /** "Sonraki" / "Önceki": the next or previous ITEM, crossing into the neighbouring step only past its last / first item. "Sonraki" ticks the item it leaves. */
   function step(dir: 1 | -1) {
-    const to = moveItem(steps.value, Math.min(index.value, steps.value.length - 1), current.value?.id, dir)
+    const from = current.value?.id
+    const to = moveItem(steps.value, Math.min(index.value, steps.value.length - 1), from, dir)
+    if (dir === 1 && from) toggle(from, true)
     if (!to) return
     index.value = to.step
     setCurrent(to.id, true)

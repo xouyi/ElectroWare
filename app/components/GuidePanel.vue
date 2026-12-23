@@ -124,7 +124,7 @@ function printNow() {
     <div class="flex flex-col gap-2 border-t border-border p-3">
       <div v-if="real" class="flex gap-2">
         <ElfButton variant="outline" size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n <= 1" :title="L('Önceki madde (←)', 'Previous item (←)')" @click="move(-1)">{{ L('Önceki', 'Previous') }}</ElfButton>
-        <ElfButton size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n >= ordinal.total" :title="L('Sonraki madde (→)', 'Next item (→)')" @click="move(1)">{{ L('Sonraki', 'Next') }}</ElfButton>
+        <ElfButton size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n >= ordinal.total && (!current || done.has(current.id))" :title="L('Sonraki madde (→)', 'Next item (→)')" @click="move(1)">{{ L('Sonraki', 'Next') }}</ElfButton>
       </div>
       <div v-if="!touch && real" class="flex items-center gap-2">
         <label class="flex items-center gap-2 text-xs text-muted-foreground"><ElfSwitch v-model="printGuide" size="sm" />{{ L('Yazdırmaya ekle', 'Include in print') }}</label>
