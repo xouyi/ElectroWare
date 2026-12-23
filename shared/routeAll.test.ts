@@ -23,7 +23,7 @@ test('rows of different parts or edges keep their own order', () => {
 })
 
 test('automatic layout: no wire through a part, overlaps do not regress, and it stays fast', () => {
-  const rehber = parseProject(JSON.parse(readFileSync(new URL('../examples/rehber-2-swerve-vrm.json', import.meta.url), 'utf8')))
+  const rehber = parseProject(JSON.parse(readFileSync(new URL('../examples/tr/swerve-cift-modul-vrm.json', import.meta.url), 'utf8')))
   for (const [name, p, maxOverlaps, maxMs] of [['swerve', swerveRobot(), 10, 400], ['rehber-2', rehber, 13, 1500]] as const) {
     const t0 = performance.now()
     const routes = routeAll(p)

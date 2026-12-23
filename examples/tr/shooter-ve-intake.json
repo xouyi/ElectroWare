@@ -144,7 +144,7 @@
         "pos"
       ],
       "waypoints": [],
-      "awg": 12,
+      "awg": 14,
       "color": "red"
     },
     {
@@ -158,7 +158,7 @@
         "neg"
       ],
       "waypoints": [],
-      "awg": 12,
+      "awg": 14,
       "color": "black"
     },
     {
@@ -172,7 +172,7 @@
         "pos"
       ],
       "waypoints": [],
-      "awg": 12,
+      "awg": 14,
       "color": "red"
     },
     {
@@ -186,7 +186,7 @@
         "neg"
       ],
       "waypoints": [],
-      "awg": 12,
+      "awg": 14,
       "color": "black"
     },
     {
@@ -492,7 +492,7 @@
       "y": 2,
       "w": 36,
       "h": 40,
-      "color": "slate",
+      "color": "cyan",
       "id": "z1"
     },
     {
@@ -502,7 +502,7 @@
       "y": 46,
       "w": 42,
       "h": 18,
-      "color": "amber",
+      "color": "orange",
       "id": "z2"
     },
     {

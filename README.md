@@ -21,7 +21,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   Markdown download.
 - **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), project (JSON). All under **File**.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
-- **Examples**: a swerve chassis and a shooter with intake under **File**; more projects in `examples/*.json`.
+- **Examples**: a swerve chassis and a shooter with intake under **File**; more projects in `examples/en/` and `examples/tr/`
+  (open with **File → Open…**; regenerate with `bun scripts/build-examples.ts`).
 
 It is a study and planning tool: the inspectors and the current game manual have the last word.
 

@@ -1,0 +1,685 @@
+{
+  "version": 1,
+  "name": "Mechanism robot: MPM, Limelight, CANivore",
+  "ruleset": "2026",
+  "nodes": [
+    {
+      "id": "rio",
+      "device": "roborio",
+      "x": 4,
+      "y": 2,
+      "rotation": 0
+    },
+    {
+      "id": "radio",
+      "device": "radio",
+      "x": 4,
+      "y": 22,
+      "rotation": 0
+    },
+    {
+      "id": "rsl",
+      "device": "rsl",
+      "x": 24,
+      "y": 22,
+      "rotation": 0
+    },
+    {
+      "id": "mpm",
+      "device": "mpm",
+      "x": 28,
+      "y": 2,
+      "rotation": 0,
+      "slots": {
+        "ch00": 3,
+        "ch01": 5
+      }
+    },
+    {
+      "id": "sw",
+      "device": "network_switch",
+      "x": 4,
+      "y": 32,
+      "rotation": 0,
+      "label": "Ethernet switch"
+    },
+    {
+      "id": "civ",
+      "device": "canivore",
+      "x": 22,
+      "y": 34,
+      "rotation": 0,
+      "label": "CANivore",
+      "termination": true
+    },
+    {
+      "id": "bat",
+      "device": "battery",
+      "x": 4,
+      "y": 54,
+      "rotation": 0
+    },
+    {
+      "id": "brk",
+      "device": "main_breaker",
+      "x": 30,
+      "y": 52,
+      "rotation": 0
+    },
+    {
+      "id": "pdh",
+      "device": "pdh",
+      "x": 50,
+      "y": 10,
+      "rotation": 0,
+      "termination": true,
+      "canId": 1,
+      "slots": {
+        "ch00": 40,
+        "ch01": 30,
+        "ch20": 10,
+        "ch21": 10,
+        "ch22": 15
+      }
+    },
+    {
+      "id": "flex",
+      "device": "spark_flex",
+      "x": 72,
+      "y": 4,
+      "rotation": 0,
+      "canId": 5,
+      "label": "Shooter SPARK Flex"
+    },
+    {
+      "id": "vortex",
+      "device": "neo_vortex",
+      "x": 92,
+      "y": 3,
+      "rotation": 0,
+      "label": "Shooter NEO Vortex"
+    },
+    {
+      "id": "ll",
+      "device": "limelight_4",
+      "x": 74,
+      "y": 16,
+      "rotation": 0,
+      "label": "Limelight"
+    },
+    {
+      "id": "splice",
+      "device": "wago_221_412",
+      "x": 70,
+      "y": 24,
+      "rotation": 0,
+      "label": "Limelight power splice"
+    },
+    {
+      "id": "x44",
+      "device": "kraken_x44",
+      "x": 72,
+      "y": 36,
+      "rotation": 0,
+      "canId": 6,
+      "label": "Intake Kraken X44"
+    },
+    {
+      "id": "term",
+      "device": "can_terminator",
+      "x": 98,
+      "y": 38,
+      "rotation": 0,
+      "label": "CAN terminator"
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": [
+        "bat",
+        "pos"
+      ],
+      "to": [
+        "brk",
+        "batt"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "red"
+    },
+    {
+      "id": "w2",
+      "from": [
+        "brk",
+        "aux"
+      ],
+      "to": [
+        "pdh",
+        "main_pos"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "red"
+    },
+    {
+      "id": "w3",
+      "from": [
+        "bat",
+        "neg"
+      ],
+      "to": [
+        "pdh",
+        "main_neg"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "black"
+    },
+    {
+      "id": "w4",
+      "from": [
+        "pdh",
+        "ch20_pos"
+      ],
+      "to": [
+        "rio",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red"
+    },
+    {
+      "id": "w5",
+      "from": [
+        "pdh",
+        "ch20_neg"
+      ],
+      "to": [
+        "rio",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black"
+    },
+    {
+      "id": "w6",
+      "from": [
+        "pdh",
+        "ch21_pos"
+      ],
+      "to": [
+        "radio",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red"
+    },
+    {
+      "id": "w7",
+      "from": [
+        "pdh",
+        "ch21_neg"
+      ],
+      "to": [
+        "radio",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black"
+    },
+    {
+      "id": "w8",
+      "from": [
+        "pdh",
+        "ch22_pos"
+      ],
+      "to": [
+        "mpm",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 14,
+      "color": "red"
+    },
+    {
+      "id": "w9",
+      "from": [
+        "pdh",
+        "ch22_neg"
+      ],
+      "to": [
+        "mpm",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 14,
+      "color": "black"
+    },
+    {
+      "id": "w10",
+      "from": [
+        "pdh",
+        "ch00_pos"
+      ],
+      "to": [
+        "flex",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w11",
+      "from": [
+        "pdh",
+        "ch00_neg"
+      ],
+      "to": [
+        "flex",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w12",
+      "from": [
+        "pdh",
+        "ch01_pos"
+      ],
+      "to": [
+        "x44",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 10,
+      "color": "red"
+    },
+    {
+      "id": "w13",
+      "from": [
+        "pdh",
+        "ch01_neg"
+      ],
+      "to": [
+        "x44",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 10,
+      "color": "black"
+    },
+    {
+      "id": "w14",
+      "from": [
+        "mpm",
+        "ch00_pos"
+      ],
+      "to": [
+        "sw",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "red"
+    },
+    {
+      "id": "w15",
+      "from": [
+        "mpm",
+        "ch00_neg"
+      ],
+      "to": [
+        "sw",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "black"
+    },
+    {
+      "id": "w16",
+      "from": [
+        "mpm",
+        "ch01_pos"
+      ],
+      "to": [
+        "splice",
+        "p1"
+      ],
+      "waypoints": [],
+      "awg": 20,
+      "color": "red"
+    },
+    {
+      "id": "w17",
+      "from": [
+        "splice",
+        "p2"
+      ],
+      "to": [
+        "ll",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 20,
+      "color": "red"
+    },
+    {
+      "id": "w18",
+      "from": [
+        "mpm",
+        "ch01_neg"
+      ],
+      "to": [
+        "ll",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 20,
+      "color": "black"
+    },
+    {
+      "id": "w19",
+      "from": [
+        "flex",
+        "a"
+      ],
+      "to": [
+        "vortex",
+        "a"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w20",
+      "from": [
+        "flex",
+        "b"
+      ],
+      "to": [
+        "vortex",
+        "b"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w21",
+      "from": [
+        "flex",
+        "c"
+      ],
+      "to": [
+        "vortex",
+        "c"
+      ],
+      "waypoints": [],
+      "awg": 12,
+      "color": "white"
+    },
+    {
+      "id": "w22",
+      "from": [
+        "rio",
+        "ethernet"
+      ],
+      "to": [
+        "radio",
+        "rio"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w23",
+      "from": [
+        "radio",
+        "aux1"
+      ],
+      "to": [
+        "sw",
+        "eth1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w24",
+      "from": [
+        "sw",
+        "eth2"
+      ],
+      "to": [
+        "ll",
+        "ethernet"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w25",
+      "from": [
+        "civ",
+        "usb"
+      ],
+      "to": [
+        "rio",
+        "usb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w26",
+      "from": [
+        "rio",
+        "rsl_s"
+      ],
+      "to": [
+        "rsl",
+        "lb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w27",
+      "from": [
+        "rio",
+        "rsl_gnd"
+      ],
+      "to": [
+        "rsl",
+        "n"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w28",
+      "from": [
+        "rsl",
+        "la"
+      ],
+      "to": [
+        "rsl",
+        "lb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w29",
+      "from": [
+        "rio",
+        "can_h"
+      ],
+      "to": [
+        "flex",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w30",
+      "from": [
+        "rio",
+        "can_l"
+      ],
+      "to": [
+        "flex",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w31",
+      "from": [
+        "flex",
+        "can_h_2"
+      ],
+      "to": [
+        "pdh",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w32",
+      "from": [
+        "flex",
+        "can_l_2"
+      ],
+      "to": [
+        "pdh",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w33",
+      "from": [
+        "civ",
+        "can_h"
+      ],
+      "to": [
+        "x44",
+        "can_h_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w34",
+      "from": [
+        "civ",
+        "can_l"
+      ],
+      "to": [
+        "x44",
+        "can_l_1"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w35",
+      "from": [
+        "x44",
+        "can_h_2"
+      ],
+      "to": [
+        "term",
+        "can_h"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w36",
+      "from": [
+        "x44",
+        "can_l_2"
+      ],
+      "to": [
+        "term",
+        "can_l"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "green"
+    }
+  ],
+  "zones": [
+    {
+      "name": "Control",
+      "description": "roboRIO, radio, MPM, switch, CANivore",
+      "x": 1,
+      "y": 0,
+      "w": 46,
+      "h": 50,
+      "color": "slate",
+      "id": "z1"
+    },
+    {
+      "name": "Shooter",
+      "description": "SPARK Flex, NEO Vortex, Limelight",
+      "x": 68,
+      "y": 0,
+      "w": 42,
+      "h": 30,
+      "color": "red",
+      "id": "z2"
+    },
+    {
+      "name": "Intake",
+      "description": "Kraken X44",
+      "x": 68,
+      "y": 33,
+      "w": 42,
+      "h": 14,
+      "color": "green",
+      "id": "z3"
+    }
+  ],
+  "notes": [
+    {
+      "text": "The CANivore bus is separate from the roboRIO bus: only the intake Kraken X44 is on it. Both ends of each bus must be terminated.",
+      "x": 50,
+      "y": 42,
+      "w": 16,
+      "h": 10,
+      "color": "amber",
+      "id": "n1"
+    }
+  ]
+}

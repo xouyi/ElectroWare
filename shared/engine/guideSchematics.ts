@@ -1,13 +1,15 @@
-// Three realistic projects used by the guide tests (and saved under examples/rehber-*.json): a kitbot tank drive, a swerve
+// Three realistic projects used by the guide tests (and saved under examples/ by scripts/build-examples.ts): a kitbot tank drive, a swerve
 // corner pair with a VRM, and a mechanism robot with an MPM, a CANivore and Ethernet. Each validates clean.
+import { translator } from '../i18n'
+import type { Lang } from '../i18n'
 import { addNote, addWire, addZone, emptyProject } from '../project'
 import type { PortRef, Project, ProjectNode } from '../project'
 
 interface Opts { paired?: boolean; awg?: number; color?: string }
 
 /** Small builder: `node` places a part, `wire` adds a wire (and its pair) and throws when the project refuses it. */
-function builder(name: string) {
-  let p: Project = { ...emptyProject(), name }
+function builder(lang: Lang, name: string) {
+  let p: Project = { ...emptyProject(lang), name }
   const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}) => {
     p = { ...p, nodes: [...p.nodes, { id, device, x, y, rotation: 0, ...extra }] }
   }
@@ -37,20 +39,21 @@ function builder(name: string) {
 }
 
 /** Kitbot: tank drive, four SPARK MAX + NEO, CAN chain ending at the PDH TERM switch, one WAGO 221-612 splice. */
-export function kitbotRobot(): Project {
-  const b = builder('Kitbot tank sürüş')
+export function kitbotRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  const b = builder(lang, L('Kitbot tank sürüş', 'Kitbot tank drive'))
   b.node('rio', 'roborio', 4, 2)
   b.node('radio', 'radio', 4, 22)
   b.node('rsl', 'rsl', 24, 22)
   b.node('bat', 'battery', 4, 44)
   b.node('brk', 'main_breaker', 30, 40)
   b.node('pdh', 'pdh', 40, 4, { termination: true, canId: 1, slots: { ch00: 40, ch01: 40, ch02: 40, ch03: 40, ch20: 10, ch21: 10 } })
-  const drives = [['lf', 'Sol ön'], ['lb', 'Sol arka'], ['rf', 'Sağ ön'], ['rb', 'Sağ arka']] as const
+  const drives = [['lf', L('Sol ön', 'Front left')], ['lb', L('Sol arka', 'Back left')], ['rf', L('Sağ ön', 'Front right')], ['rb', L('Sağ arka', 'Back right')]] as const
   drives.forEach(([k, name], i) => {
     b.node(`${k}_sm`, 'spark_max', 62, 2 + 9 * i, { canId: 1 + i, label: `${name} SPARK MAX` })
     b.node(`${k}_neo`, 'neo', 78, 0 + 9 * i, { label: `${name} NEO` })
   })
-  b.node('splice', 'wago_221_612', 56, 38, { label: 'Sağ arka güç eki' })
+  b.node('splice', 'wago_221_612', 56, 38, { label: L('Sağ arka güç eki', 'Back right power splice') })
   b.main('bat', 'brk', 'pdh')
   b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
   b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
@@ -79,8 +82,9 @@ export function kitbotRobot(): Project {
  * low-current channel feeding the Pigeon and CANcoders (12 V) and a second encoder (5 V), a through-bore encoder 3-wire on
  * DIO 0. CAN: roboRIO -> FL -> FR -> PDH (TERM off, mid-chain) -> Pigeon -> 120 Ω terminator.
  */
-export function swervePairRobot(): Project {
-  const b = builder('Swerve çift modül ve VRM')
+export function swervePairRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  const b = builder(lang, L('Swerve çift modül ve VRM', 'Swerve module pair and VRM'))
   b.node('rio', 'roborio', 40, 2)
   b.node('radio', 'radio', 40, 24)
   b.node('rsl', 'rsl', 62, 24)
@@ -89,13 +93,13 @@ export function swervePairRobot(): Project {
   b.node('pdh', 'pdh', 44, 36, { canId: 1, slots: { ch00: 40, ch01: 40, ch02: 40, ch03: 40, ch20: 10, ch21: 10, ch22: 10 } })
   b.node('vrm', 'vrm', 62, 40)
   b.node('pg', 'pigeon2', 62, 52, { canId: 30, label: 'Pigeon 2' })
-  b.node('term', 'can_terminator', 72, 54, { label: 'CAN sonlandırıcı' })
-  b.node('enc1', 'through_bore_encoder', 24, 4, { label: 'Kol enkoderi' })
-  b.node('enc2', 'through_bore_encoder', 24, 20, { label: 'Dönüş enkoderi' })
-  const mods = [['fl', 'Ön sol', 4, 36, 1], ['fr', 'Ön sağ', 80, 36, 2]] as const
+  b.node('term', 'can_terminator', 72, 54, { label: L('CAN sonlandırıcı', 'CAN terminator') })
+  b.node('enc1', 'through_bore_encoder', 24, 4, { label: L('Kol enkoderi', 'Arm encoder') })
+  b.node('enc2', 'through_bore_encoder', 24, 20, { label: L('Dönüş enkoderi', 'Steering encoder') })
+  const mods = [['fl', L('Ön sol', 'Front left'), 4, 36, 1], ['fr', L('Ön sağ', 'Front right'), 80, 36, 2]] as const
   for (const [k, name, x, y, i] of mods) {
-    b.node(`${k}_drive`, 'kraken_x60', x, y, { canId: 10 * i + 1, label: `${name} sürüş` })
-    b.node(`${k}_steer`, 'kraken_x60', x + 10, y, { canId: 10 * i + 2, label: `${name} dönüş` })
+    b.node(`${k}_drive`, 'kraken_x60', x, y, { canId: 10 * i + 1, label: L(`${name} sürüş`, `${name} drive`) })
+    b.node(`${k}_steer`, 'kraken_x60', x + 10, y, { canId: 10 * i + 2, label: L(`${name} dönüş`, `${name} steer`) })
     b.node(`${k}_cc`, 'cancoder', x + 20, y + 4, { canId: 10 * i + 3, label: `${name} CANcoder` })
   }
   b.main('bat', 'brk', 'pdh')
@@ -133,8 +137,8 @@ export function swervePairRobot(): Project {
   b.can('pdh', '_2', 'pg', '_1')
   b.can('pg', '_2', 'term', '')
   let p = b.p
-  p = addZone(p, { name: 'Sol modül', x: 1, y: 32, w: 33, h: 14, color: 'blue' })
-  p = addZone(p, { name: 'Sağ modül', x: 77, y: 32, w: 33, h: 14, color: 'blue' })
+  p = addZone(p, { name: L('Sol modül', 'Left module'), x: 1, y: 32, w: 33, h: 14, color: 'blue' })
+  p = addZone(p, { name: L('Sağ modül', 'Right module'), x: 77, y: 32, w: 33, h: 14, color: 'blue' })
   return p
 }
 
@@ -143,8 +147,9 @@ export function swervePairRobot(): Project {
  * Kraken X44 intake alone on a CANivore bus (USB to the roboRIO). Zones Shooter, Intake, Kontrol and a note.
  * CAN: roboRIO -> SPARK Flex -> PDH (TERM on); CANivore (term on) -> Kraken X44 -> 120 Ω terminator.
  */
-export function mechanismRobot(): Project {
-  const b = builder('Mekanizma robotu: MPM, Limelight, CANivore')
+export function mechanismRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  const b = builder(lang, L('Mekanizma robotu: MPM, Limelight, CANivore', 'Mechanism robot: MPM, Limelight, CANivore'))
   b.node('rio', 'roborio', 4, 2)
   b.node('radio', 'radio', 4, 22)
   b.node('rsl', 'rsl', 24, 22)
@@ -157,9 +162,9 @@ export function mechanismRobot(): Project {
   b.node('flex', 'spark_flex', 72, 4, { canId: 5, label: 'Shooter SPARK Flex' })
   b.node('vortex', 'neo_vortex', 92, 3, { label: 'Shooter NEO Vortex' })
   b.node('ll', 'limelight_4', 74, 16, { label: 'Limelight' })
-  b.node('splice', 'wago_221_412', 70, 24, { label: 'Limelight güç eki' })
+  b.node('splice', 'wago_221_412', 70, 24, { label: L('Limelight güç eki', 'Limelight power splice') })
   b.node('x44', 'kraken_x44', 72, 36, { canId: 6, label: 'Intake Kraken X44' })
-  b.node('term', 'can_terminator', 98, 38, { label: 'CAN sonlandırıcı' })
+  b.node('term', 'can_terminator', 98, 38, { label: L('CAN sonlandırıcı', 'CAN terminator') })
   b.main('bat', 'brk', 'pdh')
   b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
   b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
@@ -184,9 +189,9 @@ export function mechanismRobot(): Project {
   b.can('civ', '', 'x44', '_1')
   b.can('x44', '_2', 'term', '')
   let p = b.p
-  p = addZone(p, { name: 'Kontrol', description: 'roboRIO, radyo, MPM, switch, CANivore', x: 1, y: 0, w: 46, h: 50, color: 'slate' })
+  p = addZone(p, { name: L('Kontrol', 'Control'), description: L('roboRIO, radyo, MPM, switch, CANivore', 'roboRIO, radio, MPM, switch, CANivore'), x: 1, y: 0, w: 46, h: 50, color: 'slate' })
   p = addZone(p, { name: 'Shooter', description: 'SPARK Flex, NEO Vortex, Limelight', x: 68, y: 0, w: 42, h: 30, color: 'red' })
   p = addZone(p, { name: 'Intake', description: 'Kraken X44', x: 68, y: 33, w: 42, h: 14, color: 'green' })
-  p = addNote(p, { text: 'CANivore hattı roboRIO hattından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.', x: 50, y: 42, w: 16, h: 10, color: 'amber' })
+  p = addNote(p, { text: L('CANivore hattı roboRIO hattından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.', 'The CANivore bus is separate from the roboRIO bus: only the intake Kraken X44 is on it. Both ends of each bus must be terminated.'), x: 50, y: 42, w: 16, h: 10, color: 'amber' })
   return p
 }

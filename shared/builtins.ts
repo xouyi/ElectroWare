@@ -1,0 +1,22 @@
+// The projects the app ships with. An untouched one follows the interface language; an edited one is the user's.
+import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
+import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import type { Lang } from './i18n'
+import { emptyProject } from './project'
+import type { Project } from './project'
+
+export const BUILTINS = [emptyProject, referenceRobot, swerveRobot, subsystemRobot, kitbotRobot, swervePairRobot, mechanismRobot]
+
+/** JSON with sorted keys, so two structurally equal projects give the same text. */
+const canon = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+  : x))
+
+/** `p` in `lang` when it equals a built-in in the other language, otherwise `p` itself. */
+// shortcut: only the current shape of each built-in is recognised; an example saved by a release that laid it out
+// differently keeps its language. Store old shapes here if that ever matters.
+export function relocalize(p: Project, lang: Lang): Project {
+  const text = canon(p)
+  const make = BUILTINS.find(f => canon(f(lang === 'en' ? 'tr' : 'en')) === text)
+  return make ? make(lang) : p
+}
