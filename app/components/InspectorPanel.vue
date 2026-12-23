@@ -12,7 +12,7 @@ import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/sp
 
 const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, setVirtual, align, distribute, copySelection, duplicate } = useProject()
+const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, setVirtual, align, distribute, copySelection, duplicate, isolateSelection } = useProject()
 const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
 const ALIGN = computed(() => [
   ['left', L('Sol', 'Left')], ['hcenter', L('Yatay orta', 'Centre H')], ['right', L('Sağ', 'Right')],
@@ -167,6 +167,7 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
           <button type="button" class="text-foreground underline underline-offset-2 hover:text-primary" @click="selection = { nodeId: c.id }">{{ c.text }}</button>{{ i < linked.length - 1 ? ', ' : '' }}
         </template>
       </p>
+      <ElfButton variant="outline" size="sm" class="self-start" title="I" @click="isolateSelection()">{{ L('İzole et', 'Isolate') }}</ElfButton>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Parçayı sil', 'Delete part') }}</ElfButton>
     </template>
 
@@ -258,6 +259,7 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
         <p v-else class="text-xs text-muted-foreground">{{ L('Bu alanda henüz parça yok.', 'No parts in this zone yet.') }}</p>
       </div>
       <p class="text-xs text-muted-foreground">{{ L('Alanı adından ya da kenarından sürükleyerek taşı; içindeki parçalar ve notlar da taşınır. Kenar ve köşelerden boyutlandır. Silmek yalnızca alanı kaldırır.', 'Drag the zone by its name or edge; the parts and notes inside move with it. Resize from edges and corners. Deleting removes only the zone.') }}</p>
+      <ElfButton variant="outline" size="sm" class="self-start" title="I" :disabled="!inZone.length" @click="isolateSelection()">{{ L('İzole et', 'Isolate') }}</ElfButton>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Alanı sil', 'Delete zone') }}</ElfButton>
     </template>
 
@@ -312,6 +314,7 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
         </div>
       </div>
       <div class="flex flex-wrap gap-1">
+        <ElfButton variant="outline" size="sm" v-if="group.nodes" title="I" @click="isolateSelection()">{{ L('İzole et', 'Isolate') }}</ElfButton>
         <ElfButton variant="outline" size="sm" title="Ctrl+C" @click="copySelection()">{{ L('Kopyala', 'Copy') }}</ElfButton>
         <ElfButton variant="outline" size="sm" title="Ctrl+D" @click="duplicate">{{ L('Çoğalt', 'Duplicate') }}</ElfButton>
         <ElfButton variant="destructive" size="sm" title="Delete" @click="deleteSelection">{{ L('Sil', 'Delete') }}</ElfButton>

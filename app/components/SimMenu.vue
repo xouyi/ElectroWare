@@ -15,7 +15,8 @@ import type { MenuTarget } from '../utils/menuTarget'
 const props = defineProps<{ target: MenuTarget | null }>()
 const emit = defineEmits<{ branch: [nodeId: string, free: string, style: { awg: number; color: string }, at: Pt]; fit: [] }>()
 const CELL = 16
-const { project, selection, picked, pick, deleteSelection, copySelection, duplicate, rotateNode, patchWire, recolorZone, recolorNote, addZone, addNote, align, distribute, paste, canPaste, splice, setVirtual, setOutgoingVirtual } = useProject()
+const { project, selection, picked, pick, deleteSelection, copySelection, duplicate, rotateNode, patchWire, recolorZone, recolorNote, addZone, addNote, align, distribute, paste, canPaste, splice, setVirtual, setOutgoingVirtual, isolateSelection } = useProject()
+const { open: guideOpen } = useGuide()
 const { editing } = useDraw()
 const { viewport } = useVueFlow('sim')
 // Routes of every wire as drawn (set by SimCanvas).
@@ -107,6 +108,7 @@ const cut = () => { if (copySelection()) deleteSelection() }
           <ElfContextMenuItem v-if="count > 2" @select="distribute('y')">{{ L('Dikey eşit aralık', 'Space evenly, vertical') }}</ElfContextMenuItem>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
+      <ElfContextMenuItem v-if="!guideOpen" @select="isolateSelection()">{{ L('İzole et', 'Isolate') }}<ElfContextMenuShortcut>I</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuItem @select="enclose">{{ L('Alan içine al', 'Put in a zone') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => !w.virtual)" @select="setOutgoingVirtual(group, true)">{{ L('Dışarı çıkan kabloları sanal yap', 'Make outgoing wires virtual') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => w.virtual)" @select="setOutgoingVirtual(group, false)">{{ L('Dışarı çıkan kabloları normal yap', 'Make outgoing wires normal') }}</ElfContextMenuItem>
@@ -161,6 +163,7 @@ const cut = () => { if (copySelection()) deleteSelection() }
           </ElfContextMenuRadioGroup>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
+      <ElfContextMenuItem v-if="!guideOpen" @select="isolateSelection()">{{ L('İzole et', 'Isolate') }}<ElfContextMenuShortcut>I</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuItem @select="pick(nodesInZone(project, zone.id), notesInZone(project, zone.id))">{{ L('İçindekileri seç', 'Select contents') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => !w.virtual)" @select="setOutgoingVirtual(group, true)">{{ L('Dışarı çıkan kabloları sanal yap', 'Make outgoing wires virtual') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => w.virtual)" @select="setOutgoingVirtual(group, false)">{{ L('Dışarı çıkan kabloları normal yap', 'Make outgoing wires normal') }}</ElfContextMenuItem>

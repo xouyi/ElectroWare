@@ -9,6 +9,7 @@ import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '..
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { connected } from '../../shared/connected'
+import { isolated } from '../../shared/isolate'
 import { layoutTags, tagLength, tagText } from '../../shared/virtual'
 import type { Tag, TagEnd } from '../../shared/virtual'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
@@ -36,7 +37,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 const CELL = 16
 // Read only (the phone's guide thumbnail): nothing on it can be touched or typed at; it only follows the guide.
 const props = defineProps<{ readonly?: boolean }>()
-const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate } = useProject()
+const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate, isolation, exitIsolation, isolateSelection, toggleIsolated } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
@@ -63,6 +64,10 @@ const highlight = computed(() => {
 
 // What the one selected part is wired to gets the guide's faint outline; with the guide open the guide wins.
 const linked = computed(() => (!guideOpen.value && selection.value.nodeId ? connected(project.value, selection.value.nodeId) : undefined))
+
+// The isolated view dims everything but these. The guide owns dimming, so opening it ends the view.
+const iso = computed(() => (isolation.value ? isolated(project.value, isolation.value) : undefined))
+watch(guideOpen, open => open && exitIsolation(), { immediate: true })
 
 // Pan/zoom to the current item when it changes, unless the user has just panned or zoomed the view themselves
 // (a real move of the view: Vue Flow's move event with a source event; a plain click does not count).
@@ -135,7 +140,7 @@ const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.no
   data: stable(nodeData, n.id, {
     node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id) || !!linked.value?.nodes.has(n.id),
     current: highlight.value.curNodes.has(n.id),
-    dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
+    dimmed: (highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id)) || (!!iso.value && !iso.value.nodes.has(n.id)),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
     callout: !props.readonly && guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined,
   }),
@@ -198,10 +203,11 @@ const edges = computed<Edge<WireData>[]>((old) => {
       targetHandle: w.to[1],
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
-      zIndex: highlight.value.curWires.has(w.id) ? 2100 : w.virtual ? 2050 : 2000,
+      zIndex: highlight.value.curWires.has(w.id) ? 2100 : iso.value?.wires.has(w.id) ? 2060 : w.virtual ? 2050 : 2000,
       data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id) || !!linked.value?.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
-        dimmed: drawing.value?.moving?.id === w.id || (highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id)),
+        dimmed: drawing.value?.moving?.id === w.id || (highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id)) || (!!iso.value && !iso.value.wires.has(w.id)),
+        isoLine: !!w.virtual && !!iso.value?.wires.has(w.id),
         callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined }),
     })
   }))
@@ -327,7 +333,12 @@ function onPointerDownCapture(e: PointerEvent) {
   const nodeId = t?.closest?.('.vue-flow__node')?.getAttribute('data-id') ?? undefined
   if (!drawing.value && e.button === 0 && mod(e)) {
     pressedPin = undefined
-    if (nodeId) { modPress = true; toggle([nodeId]); return }
+    if (nodeId) {
+      modPress = true
+      if (isolation.value) toggleIsolated(nodeId)
+      else toggle([nodeId])
+      return
+    }
     if (e.shiftKey && !t?.closest?.('.sim-note, .sim-zone, .sim-zone-head')) { startBox(e); return }
   }
   // A plain press on a part outside the group lets the group go first, so only that part is dragged.
@@ -787,7 +798,11 @@ function onKey(e: KeyboardEvent) {
     setTimeout(() => { if (pastePending) onPaste() })
   }
   else if (mod || e.altKey) return
+  // Nothing else wanted this Esc (a drawing, a drag, a list or a popup): it ends the isolated view.
+  else if (e.key === 'Escape' && isolation.value && !e.defaultPrevented && !keysOpen.value) exitIsolation()
   else if (e.key === 'Escape') select({})
+  // Turkish keyboards give ı / İ on the same keys.
+  else if ('iI\u0131\u0130'.includes(e.key)) { if (!guideOpen.value && !isolateSelection()) exitIsolation() }
   else if (e.key === 'r' || e.key === 'R') { if (selection.value.nodeId) rotateNode(selection.value.nodeId) }
   else if (e.key === 'f' || e.key === 'F') fitAll()
   else if (e.key === 'p' || e.key === 'P') togglePaired()
@@ -981,6 +996,7 @@ const KEYS = computed<[string, string][]>(() => [
   [L('Tekerlek', 'Wheel'), L('Yakınlaş / uzaklaş (+ ve − tuşları da)', 'Zoom in / out (+ and − keys too)')],
   ['F', L('Hepsini sığdır', 'Fit everything')],
   ['P', L('Çift kablo aç / kapat', 'Paired wires on / off')],
+  ['I', L('Seçili parçaları izole et: yalnız onlar ve kabloları parlak kalır (Shift+tık: ekle / çıkar, Esc: çık)', 'Isolate the selected parts: only they and their wires stay bright (Shift+click: add / remove, Esc: exit)')],
   [L('Kablo ucunu sürükle', 'Drag a wire’s end'), L('Seçili kablonun ucunu başka bir uca ya da kabloya taşı', 'Move the chosen wire’s end to another pin or onto a wire')],
   [L('Kabloda çift tık', 'Double-click a wire'), L('Köşe ekle; köşede çift tık: köşeyi sil', 'Add a corner; double-click a corner to remove it')],
   ['?', L('Bu listeyi aç / kapat', 'Show / hide this list')],
@@ -1165,6 +1181,14 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             </ElfPopoverContent>
           </ElfPopover>
         </div>
+        <button
+          v-if="isolation"
+          type="button"
+          data-export-skip
+          data-overlay
+          class="absolute bottom-11 left-2 z-10 border border-primary bg-background px-2 py-1 text-xs hover:bg-accent"
+          @click="exitIsolation"
+        >{{ L(`İzole: ${isolation.size} parça — Kapat (Esc)`, `Isolated: ${isolation.size} ${isolation.size === 1 ? 'part' : 'parts'} — Exit (Esc)`) }}</button>
         <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
         <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">

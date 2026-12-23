@@ -7,7 +7,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const props = defineProps<{ zoneDrag: ZoneDrag | null }>()
 const CELL = 16
-const { project, selection, moveNote, resizeNote, setNoteText, discardNote, toggle } = useProject()
+const { project, selection, moveNote, resizeNote, setNoteText, discardNote, toggle, isolation } = useProject()
 const { editing } = useDraw()
 const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
 
@@ -67,6 +67,8 @@ function finish(n: Note, e: Event, keep: boolean) {
       v-for="n in shown"
       :key="n.id"
       class="sim-note nodrag nopan pointer-events-auto absolute cursor-move overflow-hidden border"
+      :class="isolation && 'opacity-35'"
+      :data-dim="isolation ? true : undefined"
       :data-id="n.id"
       :style="{
         left: `${n.x * CELL}px`,
@@ -99,6 +101,8 @@ function finish(n: Note, e: Event, keep: boolean) {
       v-for="n in shown"
       :key="n.id"
       class="sim-note-head absolute"
+      :class="isolation && 'opacity-35'"
+      :data-dim="isolation ? true : undefined"
       :style="{ left: `${n.x * CELL}px`, top: `${n.y * CELL}px`, width: `${n.w * CELL}px`, height: `${n.h * CELL}px`, '--zone': `var(--color-zone-${n.color ?? 'amber'})` }"
     >
     <textarea

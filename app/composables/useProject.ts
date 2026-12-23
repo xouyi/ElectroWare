@@ -5,7 +5,7 @@ import { suggestFuses } from '../../shared/engine/fuses'
 import type { Finding } from '../../shared/engine/validate'
 import { relocalize } from '../../shared/builtins'
 import { createHistory } from '../../shared/history'
-import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
+import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, nodesInZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
 import { dropStaleCorners, outgoingWires, setVirtual } from '../../shared/virtual'
@@ -35,11 +35,24 @@ const project = ref<Project>(load())
 /** One part, wire, zone or note; or a group of parts and notes (`nodeIds` / `noteIds`, two items or more). */
 export interface Selection { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string; nodeIds?: string[]; noteIds?: string[] }
 const selection = ref<Selection>({})
+// The isolated parts (the rest of the canvas is dimmed; see shared/isolate.ts). A view: never saved, shared or undone.
+const isolation = shallowRef<ReadonlySet<string> | null>(null)
+const setIsolation = (ids: Iterable<string>) => {
+  const next = new Set(ids)
+  isolation.value = next.size ? next : null
+}
 // Ctrl+C keeps the copy here too, so pasting works where the system clipboard cannot be read.
 let clipboard: Clip | undefined
 const CLIP_TEXT_MAX = 2_000_000
 const findings = ref<Finding[] | null>(null)
 const history = createHistory<Project>()
+// A deleted part leaves the isolated set; the last one takes the view with it.
+watch(() => project.value.nodes, (nodes) => {
+  const cur = isolation.value
+  if (!cur) return
+  const left = nodes.filter(n => cur.has(n.id)).map(n => n.id)
+  if (left.length < cur.size) setIsolation(left)
+})
 // Bumped on every history change so canUndo/canRedo stay reactive.
 const rev = ref(0)
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -77,6 +90,7 @@ window.addEventListener('storage', (e) => {
   project.value = next
   findings.value = null
   selection.value = {}
+  isolation.value = null
   rev.value++
 })
 
@@ -281,12 +295,13 @@ export function useProject() {
       commit(p => next === p.name ? p : { ...p, name: next })
     },
     /** Replaces the project with a blank one, or with `start()` (e.g. the swerve example). */
-    newProject(start: () => Project = () => emptyProject(uiLang.value)) { commit(() => start(), true); selection.value = {} },
+    newProject(start: () => Project = () => emptyProject(uiLang.value)) { commit(() => start(), true); selection.value = {}; isolation.value = null },
     importJson(text: string) {
       try {
         const next = parseProject(JSON.parse(text), uiLang.value)
         commit(() => next, true)
         selection.value = {}
+        isolation.value = null
       } catch (e) {
         toast(e instanceof SyntaxError ? L('Dosya geçerli bir JSON değil.', 'The file is not valid JSON.') : (e as Error).message, { variant: 'destructive' })
       }
@@ -294,6 +309,22 @@ export function useProject() {
     exportJson: () => JSON.stringify(project.value, null, 2),
     picked,
     pick,
+    isolation,
+    exitIsolation: () => { isolation.value = null },
+    /** Isolates the selected parts (a selected zone: the parts in it). False when the selection has none. */
+    isolateSelection(): boolean {
+      const zone = selection.value.zoneId
+      const ids = zone ? nodesInZone(project.value, zone) : picked().nodes
+      if (ids.length) setIsolation(ids)
+      return ids.length > 0
+    },
+    /** Shift+click while isolated: the part joins or leaves the set, and the selection shows the set. */
+    toggleIsolated(id: string) {
+      const next = new Set(isolation.value)
+      if (!next.delete(id)) next.add(id)
+      setIsolation(next)
+      pick([...next], [])
+    },
     /** Adds the items to the selection, or takes them out when every one of them is already in it. */
     toggle(nodes: string[], notes: string[] = []) {
       const cur = picked()

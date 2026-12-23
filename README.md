@@ -18,6 +18,9 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   selection and make every wire leaving it virtual: each end shows a short stub and a tag naming the other end
   (hover for a dashed line, double-click to jump there). Electrically nothing changes; the parts list counts the
   right-angle distance between the pins.
+- **Isolate**: select parts or a zone and press `I` (or right-click): they, their wires and the parts at the other
+  ends (through splices) stay bright, the rest is dimmed. Shift+click adds or removes parts, `Esc` leaves. A view
+  only: not saved, shared or exported.
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
 - **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
@@ -118,6 +121,8 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Sanal kablo**: kabloyu seçip *Sanal kablo*'yu işaretle ya da bir alana/seçime sağ tıklayıp dışarı çıkan kabloları
   sanal yap. Yol çizilmez; iki uçta karşı ucu söyleyen birer etiket durur (üzerine gel: kesik çizgi, çift tıkla: oraya
   git). Elektriksel olarak aynı kablodur.
+- **İzole et**: parça ya da alan seçip `I`'ya bas (ya da sağ tıkla): onlar, kabloları ve karşı uçlar parlak kalır,
+  gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. **Systemcore**'lu robotlar için 2027
   önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
