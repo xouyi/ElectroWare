@@ -4,10 +4,10 @@ import type { Lang } from '../../shared/i18n'
 
 const KEY = `${STORAGE_PREFIX}settings`
 
-function load(): { unit?: LengthUnit; lang?: Lang } {
+function load(): { unit?: LengthUnit; lang?: Lang; paired?: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return { unit: v?.unit === 'metric' || v?.unit === 'inch' ? v.unit : undefined, lang: v?.lang === 'tr' || v?.lang === 'en' ? v.lang : undefined }
+    return { unit: v?.unit === 'metric' || v?.unit === 'inch' ? v.unit : undefined, lang: v?.lang === 'tr' || v?.lang === 'en' ? v.lang : undefined, paired: v?.paired === true }
   } catch { return {} }
 }
 
@@ -15,9 +15,16 @@ function load(): { unit?: LengthUnit; lang?: Lang } {
 const saved = load()
 const stored = ref(saved.unit)
 const storedLang = ref(saved.lang)
+const storedPaired = ref(saved.paired ?? false)
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify({ unit: stored.value, lang: storedLang.value })) } catch { /* storage blocked: keep it for this visit */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ unit: stored.value, lang: storedLang.value, paired: storedPaired.value })) } catch { /* storage blocked: keep it for this visit */ }
 }
+
+/** Paired wiring: a + wire also draws its − partner, CANH also draws CANL. Off unless switched on. */
+export const paired = computed({
+  get: () => storedPaired.value,
+  set: (v: boolean) => { storedPaired.value = v; persist() },
+})
 
 /** The interface language. */
 export const uiLang = computed<Lang>({

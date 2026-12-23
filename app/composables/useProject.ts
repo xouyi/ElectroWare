@@ -36,7 +36,6 @@ const selection = ref<Selection>({})
 // Ctrl+C keeps the copy here too, so pasting works where the system clipboard cannot be read.
 let clipboard: Clip | undefined
 const CLIP_TEXT_MAX = 2_000_000
-const paired = ref(true)
 const findings = ref<Finding[] | null>(null)
 // Findings are sentences: a language switch writes them again.
 watch(uiLang, () => { if (findings.value) findings.value = validate(project.value, uiLang.value) })

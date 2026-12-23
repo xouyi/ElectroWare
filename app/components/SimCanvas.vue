@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toast } from '@xouyi/elfui'
 import { ConnectionMode, VueFlow, useVueFlow } from '@vue-flow/core'
 import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
@@ -568,6 +569,7 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === 'Escape') select({})
   else if (e.key === 'r' || e.key === 'R') { if (selection.value.nodeId) rotateNode(selection.value.nodeId) }
   else if (e.key === 'f' || e.key === 'F') fitAll()
+  else if (e.key === 'p' || e.key === 'P') togglePaired()
   else if (e.key === '+' || e.key === '=') zoomIn({ duration: 150 })
   else if (e.key === '-') zoomOut({ duration: 150 })
   else if (e.key === '?') keysOpen.value = !keysOpen.value
@@ -588,6 +590,11 @@ function onKey(e: KeyboardEvent) {
     const [x, y] = ARROWS[e.key]!, k = e.shiftKey ? 4 : 1
     nudge(x * k, y * k)
   }
+}
+function togglePaired() {
+  paired.value = !paired.value
+  // The drawing banner shows the state; outside a drawing the key needs its own feedback.
+  if (!drawing.value) toast(paired.value ? L('Çift kablo açık', 'Paired wires on') : L('Çift kablo kapalı', 'Paired wires off'))
 }
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 const canvasFocus = () => {
@@ -735,6 +742,7 @@ const KEYS = computed<[string, string][]>(() => [
   [L('Boşlukta sürükle', 'Drag empty canvas'), L('Tuvali kaydır (Space basılıyken her yerde)', 'Pan (anywhere while holding Space)')],
   [L('Tekerlek', 'Wheel'), L('Yakınlaş / uzaklaş (+ ve − tuşları da)', 'Zoom in / out (+ and − keys too)')],
   ['F', L('Hepsini sığdır', 'Fit everything')],
+  ['P', L('Çift kablo aç / kapat', 'Paired wires on / off')],
   [L('Kabloda çift tık', 'Double-click a wire'), L('Köşe ekle; köşede çift tık: köşeyi sil', 'Add a corner; double-click a corner to remove it')],
   ['?', L('Bu listeyi aç / kapat', 'Show / hide this list')],
 ])
@@ -954,6 +962,10 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         </div>
         <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
           {{ L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
+          <!-- A button, not only text: the one wiring option that matters while drawing. -->
+          <button type="button" class="pointer-events-auto mx-auto mt-1 block border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
+            {{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}
+          </button>
         </div>
       </div>
     </ElfContextMenuTrigger>
