@@ -14,7 +14,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   Settings) also draws the matching − / CANL wire.
 - **Multi-select**: Shift+click or Shift+drag, copy/paste (also between tabs), duplicate, align and distribute, so one
   swerve module becomes four.
-- **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one.
+- **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
+  pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
 - **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
   Ethernet, CAN chains including a CANivore, plus good-practice advice. One click fits suggested fuses.
   Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out

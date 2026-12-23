@@ -7,7 +7,7 @@ import { validate } from './engine/validate'
 import { portPosition, removeNode } from './project'
 import type { PortRef, Project, Wire } from './project'
 import type { Pt } from './route'
-import { pairOf, removeJoining, spliceCompatible, spliceDevice, spliceName, splicePair, spliceRefusal, spliceWire, wireKind } from './splice'
+import { dropRefusal, kindAt, moveEnd, pairOf, removeJoining, spliceCompatible, spliceEnd, spliceDevice, spliceName, splicePair, spliceRefusal, spliceWire, wireKind } from './splice'
 
 const CELL = 16
 const wire = (p: Project, a: PortRef, b: PortRef) => p.wires.find(w => (w.from[0] === a[0] && w.from[1] === a[1] && w.to[0] === b[0] && w.to[1] === b[1]) || (w.from[0] === b[0] && w.from[1] === b[1] && w.to[0] === a[0] && w.to[1] === a[1]))!
@@ -194,5 +194,56 @@ describe('deleting a connector re-joins its wires', () => {
     const q: Project = { ...p, wires: p.wires.filter(x => x.to[0] !== 'wh' && x.from[0] !== 'wh' || x.to[1] === 'p1' || x.from[1] === 'p2') }
     const before = removeJoining(q, 'wh')
     expect(before.nodes.some(n => n.id === 'wh')).toBe(false)
+  })
+})
+
+describe('dragging a wire end elsewhere', () => {
+  const p = referenceRobot()
+  const lead = wire(p, ['pdh', 'ch00_pos'], ['kr1', 'pos'])
+  const other = wire(p, ['pdh', 'ch01_pos'], ['sm1', 'pos'])
+  const can = wire(p, ['rio', 'can_h'], ['wh', 'p1'])
+  const end = lead.to[0] === 'kr1' ? 'to' as const : 'from' as const
+  const fixed = lead[end === 'to' ? 'from' : 'to']
+
+  test('onto another wire: that wire is spliced and the dragged end lands on the connector', () => {
+    const line = lineOf(p, other)
+    const r = spliceEnd(p, lead.id, end, other.id, line, mid(line))!
+    const hand = spliceWire(p, other.id, line, mid(line))!
+    // Ids are random.
+    const bare = (q: Project) => q.nodes.map(({ id: _id, ...n }) => n)
+    expect(bare(r.project)).toEqual(bare(hand.project))
+    const moved = r.project.wires.find(w => w.id === lead.id)!
+    expect(moved[end]).toEqual([r.nodeId, r.free])
+    expect(moved[end === 'to' ? 'from' : 'to']).toEqual(fixed)
+    expect([moved.awg, moved.color, moved.waypoints]).toEqual([lead.awg, lead.color, []])
+    expect(r.project.wires).toHaveLength(p.wires.length + 1)
+    expect(new Set(r.project.wires.map(w => w.id)).size).toBe(r.project.wires.length)
+    expect(buildNets(r.project).of(fixed)).toBe(buildNets(r.project).of(other.from))
+  })
+
+  test('onto itself, a wire on the fixed pin, or another kind: nothing', () => {
+    expect(spliceEnd(p, lead.id, end, lead.id, lineOf(p, lead), mid(lineOf(p, lead)))).toBeUndefined()
+    expect(spliceEnd(p, lead.id, end, can.id, lineOf(p, can), mid(lineOf(p, can)))).toBeUndefined()
+    expect(dropRefusal(p, fixed, can.id, 'en')).toBe('incompatible')
+    expect(dropRefusal(p, fixed, lead.id, 'en')).toBe('start pin')
+    expect(dropRefusal(p, fixed, other.id, 'en')).toBe('full')
+    expect(dropRefusal({ ...p, wires: p.wires.filter(w => w !== lead) }, fixed, other.id, 'en')).toBeUndefined()
+  })
+
+  test('a connector port carries what its net carries', () => {
+    const line = lineOf(p, can)
+    const r = spliceWire(p, can.id, line, mid(line))!
+    expect(kindAt(r.project, [r.nodeId, r.free])).toBe('can_h')
+    expect(dropRefusal(r.project, [r.nodeId, r.free], other.id, 'en')).toBe('incompatible')
+  })
+
+  test('onto a pin: the same connection rules as drawing a new wire', () => {
+    const free: PortRef = ['pdh', 'ch00_pos']
+    expect(moveEnd(p, lead.id, end, lead[end])).toBe(p)
+    expect(moveEnd(p, lead.id, end, ['kr1', 'neg'])).toBeUndefined()
+    expect(moveEnd(p, lead.id, end, free)).toBeUndefined()
+    expect(moveEnd(p, lead.id, end, ['sm1', 'pos'])).toBeUndefined()
+    const open = { ...p, wires: p.wires.filter(w => w !== other) }
+    expect(moveEnd(open, lead.id, end, ['sm1', 'pos'])!.wires.find(w => w.id === lead.id)![end]).toEqual(['sm1', 'pos'])
   })
 })

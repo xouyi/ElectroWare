@@ -11,7 +11,7 @@ import { autoRoute, route, toPath } from '../../shared/route'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
 import type { Project } from '../../shared/project'
-import { spliceCompatible, spliceDevice, spliceName, spliceRefusal, wireKind } from '../../shared/splice'
+import { dropRefusal, moveEnd, spliceDevice, spliceName } from '../../shared/splice'
 import { elbow, simplify } from '../../shared/wireEdit'
 import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
@@ -33,7 +33,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 const CELL = 16
 // Read only (the phone's guide thumbnail): nothing on it can be touched or typed at; it only follows the guide.
 const props = defineProps<{ readonly?: boolean }>()
-const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, cancelGesture, copySelection, paste, duplicate } = useProject()
+const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
@@ -169,7 +169,7 @@ const edges = computed<Edge<WireData>[]>((old) => {
       zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
       data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
-        dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
+        dimmed: drawing.value?.moving?.id === w.id || (highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id)),
         callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined }),
     })
   }))
@@ -201,6 +201,7 @@ function isValidConnection(c: Connection | Edge) {
 }
 
 function onConnect(c: Connection) {
+  linkDrop.value = undefined
   if (!cancelled && isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
 }
 
@@ -210,8 +211,9 @@ function onConnect(c: Connection) {
 const SNAP = 12
 // `steps` counts the points each click added (a click may add an elbow plus the corner), so Backspace undoes a whole click.
 // `wire` is a wire under the pointer that a click would splice and end on (ok: it takes this wire kind and a WAGO fits);
-// `style` is the colour and gauge a branch from a splice keeps.
-interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef; wire?: { id: string; at: Pt; ok: boolean; text: string }; style?: { awg: number; color: string } }
+// `style` is the colour and gauge a branch from a splice keeps. `moving`: not a new wire but that end of an existing one
+// being dragged; `from` is then its other end.
+interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef; wire?: { id: string; at: Pt; ok: boolean; text: string }; style?: { awg: number; color: string }; moving?: { id: string; end: 'from' | 'to' } }
 const drawing = ref<Drawing | null>(null)
 // DeviceNode dims incompatible pins and lights the one a click would take.
 provide('sim-draw', drawing)
@@ -239,7 +241,15 @@ const allPins = computed(() => project.value.nodes.flatMap((n) => {
   const def = catalog[n.device]
   return def ? def.ports.map(port => ({ ref: [n.id, port.id] as PortRef, ...(({ x, y }) => ({ x: x * CELL, y: y * CELL }))(portPosition(n, def, port.id)) })) : []
 }))
-const fits = (from: PortRef, to: PortRef) => isValidConnection({ source: from[0], sourceHandle: from[1], target: to[0], targetHandle: to[1] } as Connection)
+function fits(from: PortRef, to: PortRef) {
+  const m = drawing.value?.moving
+  return m ? !!moveEnd(project.value, m.id, m.end, to) : isValidConnection({ source: from[0], sourceHandle: from[1], target: to[0], targetHandle: to[1] } as Connection)
+}
+/** The project as the wire in hand sees it: without the wire whose end is being dragged. */
+function inHand() {
+  const id = drawing.value?.moving?.id
+  return id ? { ...project.value, wires: project.value.wires.filter(w => w.id !== id) } : project.value
+}
 /**
  * Nearest compatible pin within SNAP screen px of the flow point as `target` (the nearest pin of any kind as `near`).
  * Distance decides, not the element under the pointer: enlarged neighbouring pins overlap, and the one drawn on top is
@@ -263,7 +273,7 @@ function refusal(from: PortRef, to: PortRef): string {
   if (from[0] === to[0] && from[1] === to[1]) return L('başlangıç ucu', 'start pin')
   const a = portOf(from[0], from[1]), b = portOf(to[0], to[1])
   if (a && b && !canConnect(a, b)) return 'uyumsuz'
-  return portFull(project.value, to) ? 'dolu' : 'uyumsuz'
+  return portFull(inHand(), to) ? 'dolu' : 'uyumsuz'
 }
 // Panels floating over the canvas (wire list, view controls, empty-state card) are not the canvas underneath.
 const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-overlay]')
@@ -347,6 +357,7 @@ function onPointerMove(e: PointerEvent) {
   if (onOverlay(e)) { hoverPin.value = null; return }
   const d = drawing.value
   if (!d) {
+    if (linking) followLink(e)
     const q = e.buttons ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
     if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
     return
@@ -357,23 +368,84 @@ function onPointerMove(e: PointerEvent) {
   if (d.target?.[0] !== target?.[0] || d.target?.[1] !== target?.[1]) d.target = target
   d.near = near
   // A wire under the pointer, with no pin in reach, can be ended on.
-  const id = !target && !near ? (e.target as Element | null)?.closest?.('.vue-flow__edge')?.getAttribute('data-id') ?? undefined : undefined
+  const id = !target && !near ? wiresAt(e.clientX, e.clientY).find(i => i !== d.moving?.id) : undefined
   if (id !== d.wire?.id) d.wire = id ? wireTarget(d.from, id, d.cursor) : undefined
   else if (d.wire) d.wire.at = d.cursor
 }
-/** What a click on wire `id` would do for a wire that starts at `from`: splice and end there, or why not. */
+/** What ending on wire `id` would do for a wire that starts at `from`: splice and end there, or why not. */
 function wireTarget(from: PortRef, id: string, at: Pt): Drawing['wire'] {
-  const w = project.value.wires.find(x => x.id === id), a = portOf(from[0], from[1])
-  if (!w || !a) return undefined
-  const text = (ok: boolean, t: string) => ({ id, at, ok, text: t })
-  if ([w.from, w.to].some(r => r[0] === from[0] && r[1] === from[1])) return text(false, L('başlangıç ucu', 'start pin'))
-  if (!spliceCompatible(a.kind, wireKind(project.value, w))) return text(false, L('uyumsuz', 'incompatible'))
-  const dev = spliceDevice(project.value, w)
-  return dev ? text(true, L(`ek yap: ${spliceName(dev)}`, `splice: ${spliceName(dev)}`)) : text(false, spliceRefusal(project.value, id, uiLang.value) ?? L('ek yapılamaz', 'cannot splice'))
+  const p = inHand(), w = p.wires.find(x => x.id === id)
+  if (!w) return undefined
+  const why = dropRefusal(p, from, id, uiLang.value)
+  const dev = why ? undefined : spliceDevice(p, w)
+  return { id, at, ok: !!dev, text: dev ? L(`ek yap: ${spliceName(dev)}`, `splice: ${spliceName(dev)}`) : why! }
 }
 const routeOf = (id: string) => routes.value.get(id)
-// The wire a click would splice lights up like a chosen one.
-const spliceHover = computed(() => (drawing.value?.wire?.ok ? drawing.value.wire.id : undefined))
+
+// A wire dragged out of a pin (Vue Flow's own connection drag) and let go on a wire splices it, as a click there does.
+let linking: { from: PortRef; x: number; y: number } | undefined
+const linkDrop = ref<Drawing['wire'] & { client: Pt }>()
+function onConnectStart({ nodeId, handleId, event }: { nodeId?: string; handleId?: string | null; event?: MouseEvent | TouchEvent }) {
+  if (nodeId && handleId && event && 'clientX' in event) linking = { from: [nodeId, handleId], x: event.clientX, y: event.clientY }
+}
+function followLink(e: PointerEvent) {
+  const l = linking!
+  // A press that barely moved is the click that starts a wire.
+  if (Math.hypot(e.clientX - l.x, e.clientY - l.y) <= 10) return
+  const at = flowAt(e)
+  const { target, near } = pinNear(l.from, at, handleAt(e.target))
+  const id = !target && !near ? wiresAt(e.clientX, e.clientY)[0] : undefined
+  const t = id ? wireTarget(l.from, id, at) : undefined
+  linkDrop.value = t && { ...t, client: { x: e.clientX, y: e.clientY } }
+}
+function onConnectEnd() {
+  const from = linking?.from, t = linkDrop.value
+  linking = linkDrop.value = undefined
+  if (!from || !t?.ok || cancelled) return
+  swallowNextClick()
+  splice(t.id, routeOf, t.at, { from })
+}
+
+// Dragging an end of the chosen wire: the same preview, targets and tag as drawing, from the end that stays.
+function dragEnd(wireId: string, end: 'from' | 'to', e: PointerEvent) {
+  const w = project.value.wires.find(x => x.id === wireId)
+  if (!w || e.button !== 0) return
+  const move = (ev: PointerEvent) => {
+    if (cancelled || drawing.value || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= 4) return
+    drawing.value = { from: w[end === 'from' ? 'to' : 'from'], moving: { id: wireId, end }, corners: [], steps: [], cursor: flowAt(ev), client: { x: ev.clientX, y: ev.clientY } }
+    onPointerMove(ev)
+  }
+  const stop = () => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', abort)
+  }
+  const up = (ev: PointerEvent) => {
+    stop()
+    const d = drawing.value
+    if (!d?.moving) return
+    drawing.value = null
+    swallowNextClick()
+    // Let go outside the canvas, or on nothing: the wire stays as it was.
+    if (!root.value?.contains(ev.target as Element)) return
+    if (d.target) reconnect(wireId, end, d.target)
+    else if (d.wire?.ok) splice(d.wire.id, routeOf, d.wire.at, { move: d.moving })
+  }
+  const abort = () => { stop(); drawing.value = null }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', abort)
+}
+provide('sim-end-drag', dragEnd)
+function swallowNextClick() {
+  swallowClick = true
+  setTimeout(() => { swallowClick = false })
+}
+// The wire a click or drop would splice lights up like a chosen one.
+const spliceHover = computed(() => {
+  const t = drawing.value?.wire ?? linkDrop.value
+  return t?.ok ? t.id : undefined
+})
 function cancelDraw(e: Event) {
   if (!drawing.value) return
   e.preventDefault()
@@ -451,13 +523,15 @@ const drawTag = computed<{ text: string; ok: boolean; x: number; y: number; tran
       transform: `translate(${dir.x < 0 ? '-100%' : dir.x > 0 ? '0' : '-50%'}, ${dir.y < 0 ? '-100%' : dir.y > 0 ? '0' : '-50%'})`,
     }
   }
+  const tagAt = (t: { text: string; ok: boolean }, c: Pt) => ({ text: t.text, ok: t.ok, x: c.x - (r?.left ?? 0) + 14, y: c.y - (r?.top ?? 0) + 14 })
   if (!d) {
+    if (linkDrop.value) return tagAt(linkDrop.value, linkDrop.value.client)
     const h = hoverPin.value
     const name = h && portName(project.value, h, uiLang.value)
     const at = h && beside(h)
     return name && at ? { text: L(`${name} · tıkla: kablo başlat`, `${name} · click: start a wire`), ok: true, ...at } : null
   }
-  if (d.wire && !d.target && !d.near) return { text: d.wire.text, ok: d.wire.ok, x: d.client.x - (r?.left ?? 0) + 14, y: d.client.y - (r?.top ?? 0) + 14 }
+  if (d.wire && !d.target && !d.near) return tagAt(d.wire, d.client)
   const q = d.target ?? d.near
   const name = q && portName(project.value, q, uiLang.value)
   const at = q && beside(q)
@@ -751,8 +825,7 @@ function startBox(e: PointerEvent) {
     el.removeEventListener('pointercancel', end)
     const r = box.value
     box.value = null
-    swallowClick = true
-    setTimeout(() => { swallowClick = false })
+    swallowNextClick()
     if (!r || r.w < 4 || r.h < 4) return
     const hit = (b: { x: number; y: number; w: number; h: number }) =>
       b.x * CELL < r.x + r.w && (b.x + b.w) * CELL > r.x && b.y * CELL < r.y + r.h && (b.y + b.h) * CELL > r.y
@@ -839,7 +912,7 @@ const KEYS = computed<[string, string][]>(() => [
   [L('Uca tıkla', 'Click a pin'), L('Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir', 'Start a wire; click empty canvas: corner; click the target pin: finish')],
   [L('Esc / sağ tık', 'Esc / right-click'), L('Çizimi ya da seçimi bırak; sürüklerken: vazgeç, her şey eski yerine döner', 'Drop the drawing or the selection; while dragging: cancel, everything goes back')],
   [L('Sağ tık', 'Right-click'), L('Parçada, kabloda, alanda, notta ya da boş yerde: menü (çizim sırasında iptal eder)', 'On a part, wire, zone, note or empty canvas: menu (cancels while drawing)')],
-  [L('Çizerken kabloya tıkla', 'Click a wire while drawing'), L('Kabloyu WAGO ile ek yapıp yeni kabloyu orada bitir', 'Splice it with a WAGO and end the new wire there')],
+  [L('Kabloyu kabloya bırak', 'End a wire on a wire'), L('Çizerken tıkla, uçtan sürükleyip bırak ya da seçili kablonun ucunu taşı: WAGO ile ek yapılır', 'Click it while drawing, drag from a pin onto it, or drag the chosen wire’s end there: a WAGO splices it')],
   ['Backspace', L('Çizerken son köşeyi sil', 'Delete the last corner while drawing')],
   [L('Shift+tık', 'Shift+click'), L('Parçayı seçime ekle ya da çıkar (Ctrl+tık da olur)', 'Add or remove a part from the selection (Ctrl+click too)')],
   [L('Shift+sürükle', 'Shift+drag'), L('Boş yerde kutu çiz: içindeki parçaları seç', 'On empty canvas, box-select parts')],
@@ -858,6 +931,7 @@ const KEYS = computed<[string, string][]>(() => [
   [L('Tekerlek', 'Wheel'), L('Yakınlaş / uzaklaş (+ ve − tuşları da)', 'Zoom in / out (+ and − keys too)')],
   ['F', L('Hepsini sığdır', 'Fit everything')],
   ['P', L('Çift kablo aç / kapat', 'Paired wires on / off')],
+  [L('Kablo ucunu sürükle', 'Drag a wire’s end'), L('Seçili kablonun ucunu başka bir uca ya da kabloya taşı', 'Move the chosen wire’s end to another pin or onto a wire')],
   [L('Kabloda çift tık', 'Double-click a wire'), L('Köşe ekle; köşede çift tık: köşeyi sil', 'Add a corner; double-click a corner to remove it')],
   ['?', L('Bu listeyi aç / kapat', 'Show / hide this list')],
 ])
@@ -923,6 +997,8 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           fit-view-on-init
           class="bg-card"
           @connect="onConnect"
+          @connect-start="onConnectStart"
+          @connect-end="onConnectEnd"
           @move="onMove"
           :elements-selectable="false"
           @node-drag-start="onDragStart"
@@ -1077,9 +1153,9 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           {{ armed.kind === 'zone' ? L('Alanı çizmek için tuvalde sürükle', 'Drag on the canvas to draw the zone') : L('Notu çizmek için tuvalde sürükle', 'Drag on the canvas to draw the note') }} · {{ L('Esc: vazgeç', 'Esc: cancel') }}
         </div>
         <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-          {{ L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
+          {{ drawing.moving ? L('Bir uca ya da ek yapmak için bir kabloya bırak · Esc ya da sağ tık iptal', 'Drop on a pin, or on a wire to splice · Esc or right-click cancels') : L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
           <!-- A button, not only text: the one wiring option that matters while drawing. -->
-          <button type="button" class="pointer-events-auto mx-auto mt-1 block border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
+          <button v-if="!drawing.moving" type="button" class="pointer-events-auto mx-auto mt-1 block border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
             {{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}
           </button>
         </div>

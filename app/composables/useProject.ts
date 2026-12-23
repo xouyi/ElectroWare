@@ -8,7 +8,7 @@ import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
-import { removeJoining, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
+import { moveEnd, removeJoining, spliceEnd, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
 import type { Pt } from '../../shared/route'
 import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, moveZone, parseClip, pasteClip, removeGroup } from '../../shared/group'
 import type { Align, Clip } from '../../shared/group'
@@ -178,10 +178,11 @@ export function useProject() {
     /**
      * Cuts a wire where `at` (canvas px) is and puts a WAGO 221 on the cut: one undo step. `routeOf` gives a wire's drawn
      * route. `pair` splices the +/- or CANH/CANL partner too (two connectors). With `from`, a wire from that pin to the
-     * connector's free port (the corners drawn so far) is added in the same step. Returns the connector's id and free
+     * connector's free port (the corners drawn so far) is added in the same step; with `move`, that end of an existing
+     * wire is plugged into it instead. Returns the connector's id and free
      * port, or undefined (with a toast) when the wire cannot be spliced.
      */
-    splice(wireId: string, routeOf: (id: string) => Pt[] | undefined, at: Pt, opts: { pair?: boolean; from?: PortRef; corners?: [number, number][] } = {}): { nodeId: string; free: string; style: { awg: number; color: string } } | undefined {
+    splice(wireId: string, routeOf: (id: string) => Pt[] | undefined, at: Pt, opts: { pair?: boolean; from?: PortRef; corners?: [number, number][]; move?: { id: string; end: 'from' | 'to' } } = {}): { nodeId: string; free: string; style: { awg: number; color: string } } | undefined {
       const line = routeOf(wireId)
       const why = !line ? L('Kablo henüz çizilmedi.', 'The wire is not drawn yet.') : spliceRefusal(project.value, wireId, uiLang.value)
       if (why || !line) { toast(why!, { variant: 'destructive' }); return undefined }
@@ -190,10 +191,12 @@ export function useProject() {
       commit((p) => {
         const pairs = opts.pair ? splicePair(p, wireId, routeOf, at) : undefined
         if (opts.pair && !pairs) return p
-        const one = pairs ? undefined : spliceWire(p, wireId, line, at)
+        const { move } = opts
+        const one = move ? spliceEnd(p, move.id, move.end, wireId, line, at) : pairs ? undefined : spliceWire(p, wireId, line, at)
         const next = pairs?.project ?? one?.project
         if (!next) return p
         out = { nodeId: pairs?.nodeIds[0] ?? one!.nodeId, free: one?.free ?? 'p2', style: one?.style ?? { awg: 12, color: 'red' } }
+        if (move) wireSel = move.id
         if (!opts.from) return next
         const joined = addWire(next, opts.from, [out.nodeId, out.free], paired.value, opts.corners)
         wireSel = joined.wires.at(-1)?.id
@@ -202,6 +205,11 @@ export function useProject() {
       if (!out) return undefined
       selection.value = wireSel ? { wireId: wireSel } : { nodeId: out.nodeId }
       return out
+    },
+    /** Plugs one end of a wire into another pin (one undo step; nothing when the pins cannot be joined). */
+    reconnect(id: string, end: 'from' | 'to', to: PortRef) {
+      commit(p => moveEnd(p, id, end, to) ?? p)
+      selection.value = { wireId: id }
     },
     patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
     patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p) => {

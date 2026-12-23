@@ -7,7 +7,7 @@ import { catalog } from './catalog'
 import type { DeviceDef, PortKind } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
-import { newNodeId, partnerPort, portPosition, removeNode } from './project'
+import { canConnect, newNodeId, partnerPort, portFull, portPosition, removeNode } from './project'
 import type { PortRef, Project, ProjectNode, Rotation, Wire } from './project'
 import type { Pt } from './route'
 import { simplify } from './wireEdit'
@@ -23,12 +23,17 @@ const SPLICES = ['wago', 'wago_221_613']
 /** "WAGO 221-413" for the tags and the palette. */
 export const spliceName = (d: DeviceDef) => d.name.replace(/ (Inline )?Splicing Connector$/, '')
 
+/** What a pin carries: its own kind; a WAGO port the kind found on its net; 'any' when unknown. */
+export function kindAt(p: Project, r: PortRef): PortKind {
+  const own = portOf(p, r)?.kind
+  if (own && own !== 'any') return own
+  const nets = buildNets(p)
+  return nets.ports(nets.of(r)).map(q => portOf(p, q)?.kind).find(k => k && k !== 'any') ?? 'any'
+}
+
 /** What a wire carries: the kind of an end that is not a WAGO port, else the kind found on its net; 'any' when unknown. */
 export function wireKind(p: Project, w: Wire): PortKind {
-  const direct = [w.from, w.to].map(r => portOf(p, r)?.kind).find(k => k && k !== 'any')
-  if (direct) return direct
-  const nets = buildNets(p)
-  return nets.ports(nets.of(w.from)).map(r => portOf(p, r)?.kind).find(k => k && k !== 'any') ?? 'any'
+  return [w.from, w.to].map(r => portOf(p, r)?.kind).find(k => k && k !== 'any') ?? kindAt(p, w.from)
 }
 
 /** Why the wire cannot be spliced, in words for the user; undefined when it can. */
@@ -52,6 +57,36 @@ export function spliceDevice(p: Project, w: Wire): DeviceDef | undefined {
 
 /** Whether a new wire leaving a pin of `from` kind may end on a wire carrying `kind` (WAGO ends take anything). */
 export const spliceCompatible = (from: PortKind, kind: PortKind) => from === 'any' || kind === 'any' || from === kind
+
+/** Why a wire that starts at `from` cannot end on wire `targetId`, in the words the tag shows; undefined when it can. */
+export function dropRefusal(p: Project, from: PortRef, targetId: string, lang: Lang = 'tr'): string | undefined {
+  const L = translator(lang)
+  const w = p.wires.find(x => x.id === targetId)
+  if (w && [w.from, w.to].some(r => same(r, from))) return L('başlangıç ucu', 'start pin')
+  if (w && !spliceCompatible(kindAt(p, from), wireKind(p, w))) return L('uyumsuz', 'incompatible')
+  // A full pin would leave the connector without the wire it was made for.
+  if (portFull(p, from)) return L('dolu', 'full')
+  return spliceRefusal(p, targetId, lang)
+}
+
+/**
+ * Plugs one end of a wire into another pin, by the rules for drawing a new one. The same project when it is the pin the
+ * end is on already, undefined when the pins cannot be joined. The wire keeps its colour and (where the pin takes it)
+ * gauge; its corners go, so it is routed afresh.
+ */
+export function moveEnd(p: Project, wireId: string, end: 'from' | 'to', to: PortRef): Project | undefined {
+  const w = p.wires.find(x => x.id === wireId)
+  if (!w) return undefined
+  if (same(w[end], to)) return p
+  const fixed = w[end === 'from' ? 'to' : 'from']
+  const rest = { ...p, wires: p.wires.filter(v => v !== w) }
+  const a = portOf(p, fixed), b = portOf(p, to)
+  const linked = rest.wires.some(v => (same(v.from, fixed) && same(v.to, to)) || (same(v.from, to) && same(v.to, fixed)))
+  if (!a || !b || same(fixed, to) || linked || portFull(rest, to) || !canConnect({ ...a, kind: kindAt(rest, fixed) }, { ...b, kind: kindAt(rest, to) })) return undefined
+  const lo = Math.max(a.awg?.[0] ?? 0, b.awg?.[0] ?? 0), hi = Math.min(a.awg?.[1] ?? 99, b.awg?.[1] ?? 99)
+  const moved: Wire = { ...w, [end]: to, awg: lo <= hi ? Math.min(hi, Math.max(lo, w.awg)) : w.awg, waypoints: [] }
+  return { ...p, wires: p.wires.map(v => (v === w ? moved : v)) }
+}
 
 /** `b` is the partner pin of `a` (+/-, CANH/CANL), or both are ports of different connectors where a pair was spliced. */
 function partnerEnd(p: Project, a: PortRef, b: PortRef): boolean {
@@ -143,6 +178,20 @@ export function spliceWire(p: Project, wireId: string, line: Pt[], at: Pt, side?
     wireIds: [head.id, tail.id],
     style: { awg: w.awg, color: w.color },
   }
+}
+
+/**
+ * The end of wire `wireId` dropped on wire `targetId`: the target is spliced where `at` is (as by hand) and the end is
+ * plugged into the connector's free port. Undefined when the two cannot be joined.
+ */
+export function spliceEnd(p: Project, wireId: string, end: 'from' | 'to', targetId: string, line: Pt[], at: Pt): SpliceResult | undefined {
+  const w = p.wires.find(x => x.id === wireId)
+  if (!w || wireId === targetId) return undefined
+  const rest = { ...p, wires: p.wires.filter(v => v !== w) }
+  if (dropRefusal(rest, w[end === 'from' ? 'to' : 'from'], targetId)) return undefined
+  const one = spliceWire(p, targetId, line, at)
+  const project = one && moveEnd(one.project, wireId, end, [one.nodeId, one.free])
+  return project && { ...one!, project }
 }
 
 /**

@@ -23,6 +23,9 @@ const { viewport, dimensions } = useVueFlow()
 const { project, selection, patchWire } = useProject()
 // Routes of wires without corners, made for all wires at once by SimCanvas (see utils/wireRouter).
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
+// Pulling an end off its pin (SimCanvas drags it to another pin or onto a wire).
+const dragEnd = inject<(wireId: string, end: 'from' | 'to', e: PointerEvent) => void>('sim-end-drag')!
+const plugEnds = computed(() => [{ end: 'from' as const, p: ends.value[0]!.p }, { end: 'to' as const, p: ends.value[1]!.p }])
 
 const kind = (n: typeof props.sourceNode, port: string) => (n.data as DeviceData).def.ports.find(p => p.id === port)?.kind
 const ethernet = computed(() => kind(props.sourceNode, props.data.wire.from[1]) === 'ethernet' && kind(props.targetNode, props.data.wire.to[1]) === 'ethernet')
@@ -159,13 +162,13 @@ function removeCorner(i: number) {
 <template>
   <!-- While the guide is open, wires outside the current step fade back (exportDiagram undoes it via data-dim). -->
   <g :opacity="data.dimmed ? 0.35 : undefined" :data-dim="data.dimmed || undefined">
+    <!-- A canvas-coloured band under the wire and its highlights (which it would otherwise paint over): where it crosses a wire drawn before it, that wire shows a gap. -->
+    <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
     <path v-if="data.selected" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
     <path v-if="data.current" data-export-skip class="sim-glow" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 14" stroke-linejoin="round" />
     <path v-if="data.highlighted && !data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 4" stroke-opacity="0.3" stroke-linejoin="round" />
     <path v-if="data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 6" stroke-opacity="0.9" stroke-linejoin="round" />
     <path v-if="data.flagged" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
-    <!-- A canvas-coloured band under the wire: where it crosses a wire drawn before it, that wire shows a gap. -->
-    <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
     <!-- Casing keeps a wire visible when its colour is close to the canvas (black on dark, white on light). -->
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--color-wire-casing, var(--elf-input))" :stroke-width="width + 3" stroke-linejoin="round" stroke-linecap="round" />
     <path :d="pieces.main" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" stroke-linecap="round" />
@@ -196,6 +199,25 @@ function removeCorner(i: number) {
       @pointerdown="sg.movable && ($event.stopPropagation(), dragSegment(sg.i, $event))"
       @dblclick.stop="addCorner(sg.i, $event)"
     ><title v-if="tip">{{ tip }}</title></line>
+    <!-- The two ends of the chosen wire: drag one onto another pin or onto a wire. -->
+    <template v-if="selection.wireId === id">
+      <rect
+        v-for="x in plugEnds"
+        :key="x.end"
+        data-export-skip
+        :data-end="x.end"
+        :x="x.p.x - 5"
+        :y="x.p.y - 5"
+        width="10"
+        height="10"
+        fill="var(--elf-primary)"
+        stroke="var(--elf-background)"
+        stroke-width="2"
+        class="nodrag nopan cursor-grab"
+        style="pointer-events: all"
+        @pointerdown.stop="dragEnd(id, x.end, $event)"
+      />
+    </template>
     <template v-if="data.selected">
       <!-- Midpoint of every movable run: a small solid square. -->
       <rect
