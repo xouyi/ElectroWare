@@ -199,7 +199,7 @@ export function useProject() {
     }),
     addZone(z: Omit<Zone, 'id'>) {
       commit((p) => {
-        const next = addZone(p, z)
+        const next = addZone(p, z, uiLang.value)
         if (next !== p) selection.value = { zoneId: next.zones!.at(-1)!.id }
         return next
       })

@@ -186,12 +186,12 @@ export function notesInZone(p: Project, zoneId: string): string[] {
   return z && p.notes ? p.notes.filter(n => n.x + n.w / 2 >= z.x && n.x + n.w / 2 <= z.x + z.w && n.y + n.h / 2 >= z.y && n.y + n.h / 2 <= z.y + z.h).map(n => n.id) : []
 }
 
-export function addZone(p: Project, z: Omit<Zone, 'id'>): Project {
+export function addZone(p: Project, z: Omit<Zone, 'id'>, lang: Lang = 'tr'): Project {
   const zones = p.zones ?? []
   if (zones.length >= ZONE_MAX) return p
   let n = zones.length + 1
   while (zones.some(x => x.id === `z${n}`)) n++
-  const name = z.name.trim().slice(0, ZONE_NAME_MAX) || `Alan ${n}`
+  const name = z.name.trim().slice(0, ZONE_NAME_MAX) || `${translator(lang)('Alan', 'Zone')} ${n}`
   return { ...p, zones: [...zones, { ...z, id: `z${n}`, name, w: Math.max(2, z.w), h: Math.max(2, z.h) }] }
 }
 

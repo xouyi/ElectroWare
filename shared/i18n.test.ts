@@ -8,7 +8,7 @@ import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSche
 import { validate } from './engine/validate'
 import { buildGuide, guideMarkdown, stepLines } from './guide'
 import { calloutText } from './guideFocus'
-import { emptyProject, parseProject } from './project'
+import { addZone, emptyProject, parseProject } from './project'
 import type { Project } from './project'
 import { spliceRefusal } from './splice'
 import { wireInfo } from './wireInfo'
@@ -72,6 +72,12 @@ test('the leak detector sees Turkish', () => {
 test('parse errors come in the asked language', () => {
   expect(() => parseProject(null, 'en')).toThrow('Invalid project file.')
   expect(() => parseProject(null)).toThrow('Geçersiz proje dosyası.')
+})
+
+test('unnamed zones are numbered in the asked language', () => {
+  const zone = { name: '', x: 0, y: 0, w: 4, h: 4 }
+  expect(addZone(emptyProject(), zone, 'en').zones![0]!.name).toBe('Zone 1')
+  expect(addZone(emptyProject(), zone).zones![0]!.name).toBe('Alan 1')
 })
 
 test('Turkish stays the default', () => {
