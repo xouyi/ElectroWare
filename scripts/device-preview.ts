@@ -1,6 +1,6 @@
 // Usage: bun scripts/device-preview.ts <deviceId>
-// Writes .preview/<deviceId>.svg (and .png when ImageMagick is installed) showing catalog ports and
-// labels drawn over the device image, to check pin alignment by eye.
+// Writes .preview/<deviceId>.svg (and .png when ImageMagick is installed) showing catalog ports, slots
+// and labels drawn over the device image, to check pin alignment by eye.
 import { mkdirSync, readFileSync, existsSync } from 'node:fs'
 import { catalog } from '../shared/catalog/index'
 
@@ -37,10 +37,16 @@ const labels = (d.labels ?? []).map(l =>
   `<text x="${l.x * s}" y="${l.y * s}" font-size="${s * 0.35}" fill="#ffcc00" text-anchor="middle" dominant-baseline="central" font-family="monospace">${esc(l.text)}</text>`,
 ).join('\n')
 
+const slots = (d.slots ?? []).map((t) => {
+  const w = s * 22 / 16, h = s * (t.type === 'ato' ? 12 : 10) / 16 // the app's box, 16 px per cell
+  return `<rect x="${t.x * s - w / 2}" y="${t.y * s - h / 2}" width="${w}" height="${h}" fill="none" stroke="#f0f" stroke-width="2"/>`
+}).join('\n')
+
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
 <rect width="${W}" height="${H}" fill="#050505"/>
 ${image}
 <rect width="${W}" height="${H}" fill="none" stroke="#ffcc00" stroke-width="2"/>
+${slots}
 ${labels}
 ${ports}
 </svg>`

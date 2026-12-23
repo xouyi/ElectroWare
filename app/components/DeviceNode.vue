@@ -9,7 +9,7 @@ import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
 import { ringSize } from '../../shared/pinRing'
 import { portLabel } from '../../shared/wireInfo'
 import { pinGaps } from '../utils/pins'
-import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
+import { FLIP, pinLayout, slotBoxes } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
 import type { PortRef } from '../../shared/project'
 
@@ -84,7 +84,7 @@ function ringStyle(pin: typeof pins.value[number], line: number, color: string) 
   return { left: `${pin.p.x}px`, top: `${pin.p.y}px`, width: side, height: side, transform: 'translate(-50%, -50%)', boxShadow: `inset 0 0 0 ${line / viewport.value.zoom}px ${color}` }
 }
 
-const slots = computed(() => slotCentres(def.value, pins.value).map(s => ({ ...s, amps: props.data.node.slots?.[s.id] })))
+const slots = computed(() => slotBoxes(def.value, rotation.value, CELL).map(s => ({ ...s, amps: props.data.node.slots?.[s.id] })))
 
 const imgFailed = ref(false)
 
@@ -96,7 +96,7 @@ function autoCaption(labels: string[]) {
   return /^\d+$/.test(pre) ? `${L('Kanal', 'Channel')} ${pre}` : pre.replace('/', ' ')
 }
 
-// A body without an image shows what each port group is; past the fuse slot when there is one, else just inside the pins.
+// A body without an image shows what each port group is: beside its fuse slot when there is one, else just inside the pins.
 const captions = computed(() => {
   if (def.value.image && !imgFailed.value) return []
   const groups = new Map<string, typeof pins.value>()
@@ -104,15 +104,21 @@ const captions = computed(() => {
   return [...groups].flatMap(([g, ps]) => {
     const text = def.value.groupLabels?.[g] ?? autoCaption(ps.map(x => x.port.label))
     if (!text) return []
-    const slotted = !!def.value.slots?.some(s => s.group === g)
+    const slot = slots.value.find(s => s.group === g)
     const mx = ps.reduce((a, x) => a + x.p.x, 0) / ps.length
     const my = ps.reduce((a, x) => a + x.p.y, 0) / ps.length
-    const side = ps[0]!.side
-    const off = slotted ? SLOT_OFFSET + 14 : ps[0]!.size / 2 + 3
-    const x = side === 'left' ? mx - off : side === 'right' ? mx + off : mx
-    const y = side === 'above' ? my - off : side === 'below' ? my + off : my
+    let side = ps[0]!.side
+    const off = ps[0]!.size / 2 + 3
+    let x = side === 'left' ? mx - off : side === 'right' ? mx + off : mx
+    let y = side === 'above' ? my - off : side === 'below' ? my + off : my
+    // With a slot it runs from the slot back toward the pins, so facing columns of seats never collide.
+    if (slot) {
+      if (side === 'left' || side === 'right') x = slot.x + (side === 'left' ? 13 : -13)
+      else y = slot.y + (side === 'above' ? 13 : -13)
+      side = FLIP[side]
+    }
     // Without a slot the caption sits where the pin labels appear; those say the same, so it steps aside for them.
-    return [{ g, text, x, y, side, slotted }]
+    return [{ g, text, x, y, side, slotted: !!slot }]
   })
 })
 // Largest font (px) at which the longest word of the name still fits the body width.
@@ -193,10 +199,10 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
     <span
       v-for="s in slots"
       :key="s.id"
-      class="pointer-events-none absolute flex h-3 w-[22px] items-center justify-center bg-background/80 font-mono text-[7px] leading-none"
+      class="pointer-events-none absolute flex items-center justify-center bg-background/80 font-mono text-[7px] leading-none"
       :class="s.amps ? 'border border-foreground text-foreground' : 'border border-dashed border-muted-foreground'"
-      :style="{ left: `${s.x}px`, top: `${s.y}px`, transform: 'translate(-50%, -50%)' }"
-    >{{ s.amps ? `${s.amps}A` : '' }}</span>
+      :style="{ left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px`, transform: 'translate(-50%, -50%)' }"
+    ><span :class="turned ? '-rotate-90' : ''">{{ s.amps ? `${s.amps}A` : '' }}</span></span>
 
     <span
       v-for="pin in pins"

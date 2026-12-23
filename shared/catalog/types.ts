@@ -28,6 +28,9 @@ export interface SlotDef {
   type: 'ato' | 'atm'
   maxAmps: number
   switched: boolean
+  /** Centre of the fuse seat in the device picture, grid cells from the top-left corner. */
+  x: number
+  y: number
 }
 
 export interface DeviceDef {

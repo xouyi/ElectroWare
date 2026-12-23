@@ -102,3 +102,9 @@ test('every device has a Turkish description and wiring hint of at most 240 char
 test('every catalog device has a vendor', () => {
   for (const id of Object.keys(catalog)) expect(vendorOf(id)).not.toBe('')
 })
+
+test('every slot centre lies inside its body with a margin', () => {
+  for (const d of Object.values(catalog)) for (const s of d.slots ?? []) {
+    expect({ d: d.id, s: s.id, in: s.x >= 1 && s.x <= d.width - 1 && s.y >= 1 && s.y <= d.height - 1 }).toEqual({ d: d.id, s: s.id, in: true })
+  }
+})

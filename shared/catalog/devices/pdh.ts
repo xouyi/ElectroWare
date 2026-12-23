@@ -46,9 +46,16 @@ const ports: PortDef[] = [
   { id: 'main_neg', label: '-', kind: 'power_neg', x: 10.89, y: 25.54, awg: [4, 18] },
 ]
 
+// Seat centres measured from public/devices/pdh.png: the silver seats (channels 0..19), the fuse sockets (20..23).
+const RIGHT_Y = [18.77, 17.14, 15.5, 13.84, 12.18, 10.19, 8.52, 6.88, 5.21, 3.55] // channels 0..9
+const LEFT_Y = [3.46, 5.11, 6.75, 8.41, 10.08, 12.06, 13.71, 15.38, 17.02, 18.65] // channels 10..19
+const LOW = [[4.51, 20.41], [3.94, 21.19], [4.52, 21.94], [3.94, 22.72]] as const // channels 20..23
+const seat = (n: number) => n < 10 ? { x: 8.96, y: RIGHT_Y[n]! } : n < 20 ? { x: 5.08, y: LEFT_Y[n - 10]! } : { x: LOW[n - 20]![0], y: LOW[n - 20]![1] }
+
 const slots: SlotDef[] = Array.from({ length: 24 }, (_, n) => ({
   id: `ch${nn(n)}`,
   group: `ch${nn(n)}`,
+  ...seat(n),
   type: n < 20 ? 'ato' : 'atm',
   // REV allows 20A on a low-current channel only for a single PH/PCM; the general limit is 15A.
   maxAmps: n < 20 ? 40 : 15,

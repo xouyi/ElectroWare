@@ -4,11 +4,14 @@ import type { Project } from '../project'
 import { buildNets } from './nets'
 import type { Nets } from './nets'
 
+/** A protected channel; the VRM's built-in ones have no fuse seat in a picture. */
+type Seatless = Omit<SlotDef, 'x' | 'y'>
+
 export interface Feed {
   /** The PD, or the MPM / VRM whose output channel this is. */
   sourceNodeId: string
   /** A VRM output gets a synthetic slot: `maxAmps` is its current limit, `amps` equals it. */
-  slot: SlotDef
+  slot: Seatless
   amps: number | undefined
   /** Nodes on the channel's positive net; WAGO junctions are passed through, not counted. */
   loadNodeIds: string[]
@@ -28,7 +31,7 @@ export function traceFeeds(p: Project, nets: Nets): Feed[] {
   const branch = buildNets(p, d => d.role === 'pd' || d.role === 'sub_pd')
   const role = (id: string) => catalog[p.nodes.find(n => n.id === id)?.device ?? '']?.role
   const feeds: Feed[] = []
-  const channels = (nodeId: string, slots: SlotDef[], amps: (s: SlotDef) => number | undefined) => {
+  const channels = (nodeId: string, slots: Seatless[], amps: (s: Seatless) => number | undefined) => {
     for (const slot of slots) {
       const posNet = nets.of([nodeId, `${slot.group}_pos`])
       const negNet = branch.of([nodeId, `${slot.group}_neg`])
@@ -49,7 +52,7 @@ export function traceFeeds(p: Project, nets: Nets): Feed[] {
     if (!def || pdFeeds.filter(f => f.loadNodeIds.includes(node.id)).length !== 1) continue
     if (def.role === 'sub_pd') channels(node.id, def.slots ?? [], s => node.slots?.[s.id])
     if (def.role === 'regulator') {
-      const slots = Object.entries(VRM_LIMITS).map(([group, maxAmps]): SlotDef => ({ id: group, group, type: 'atm', maxAmps, switched: false }))
+      const slots = Object.entries(VRM_LIMITS).map(([group, maxAmps]): Seatless => ({ id: group, group, type: 'atm', maxAmps, switched: false }))
       channels(node.id, slots, s => s.maxAmps)
     }
   }

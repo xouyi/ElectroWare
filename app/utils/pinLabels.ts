@@ -20,7 +20,7 @@ export const overlaps = (a: Box, b: Box) => a.l < b.r + GAP_X && b.l < a.r + GAP
 
 // Along-edge offset (px) a label may move to make room before the row turns or staggers instead.
 const SPREAD_MAX = 3
-const FLIP: Record<Side, Side> = { left: 'right', right: 'left', above: 'below', below: 'above' }
+export const FLIP: Record<Side, Side> = { left: 'right', right: 'left', above: 'below', below: 'above' }
 
 function boxAt(a: LabelInput, vertical: boolean, d: number, shift = 0): Box {
   const w = labelWidth(a.text)
@@ -104,20 +104,14 @@ export function layoutLabels(pins: LabelInput[], bounds?: Box, obstacles: Box[] 
   return out
 }
 
-/** Fuse slot box centre per slot: past its channel's port labels, toward the body (box SLOT_W x SLOT_H px). */
-export const SLOT_OFFSET = 36
-export const SLOT_W = 22
-export const SLOT_H = 12
-export function slotCentres(def: DeviceDef, pins: { port: { group?: string }; p: { x: number; y: number }; side: Side }[]) {
-  return (def.slots ?? []).flatMap((slot) => {
-    const ports = pins.filter(x => x.port.group === slot.group)
-    if (!ports.length) return []
-    const mx = ports.reduce((a, x) => a + x.p.x, 0) / ports.length
-    const my = ports.reduce((a, x) => a + x.p.y, 0) / ports.length
-    const side = ports[0]!.side
-    const x = side === 'left' ? mx - SLOT_OFFSET : side === 'right' ? mx + SLOT_OFFSET : mx
-    const y = side === 'above' ? my - SLOT_OFFSET : side === 'below' ? my + SLOT_OFFSET : my
-    return [{ id: slot.id, x, y }]
+/** Fuse slot boxes in the rotated body's pixels: centred on their seats, turned with the body. */
+export function slotBoxes(def: DeviceDef, rotation: Rotation, cell: number) {
+  const turned = rotation === 90 || rotation === 270
+  return (def.slots ?? []).map((slot) => {
+    const d = rotatePoint(def, rotation, slot.x, slot.y)
+    // Mini-fuse rows are 0.77 cell apart, so their box is lower.
+    const w = 22, h = slot.type === 'ato' ? 12 : 10
+    return { id: slot.id, group: slot.group, x: d.x * cell, y: d.y * cell, w: turned ? h : w, h: turned ? w : h }
   })
 }
 
@@ -146,7 +140,7 @@ export function pinLayout(def: DeviceDef, rotation: Rotation, cell: number) {
     const side: Side = alongY ? (p.x > center.x ? 'left' : 'right') : (p.y > center.y ? 'above' : 'below')
     return { port, p, size, side }
   })
-  const slots = slotCentres(def, pins).map(s => ({ l: s.x - SLOT_W / 2, r: s.x + SLOT_W / 2, t: s.y - SLOT_H / 2, b: s.y + SLOT_H / 2 }))
+  const slots = slotBoxes(def, rotation, cell).map(s => ({ l: s.x - s.w / 2, r: s.x + s.w / 2, t: s.y - s.h / 2, b: s.y + s.h / 2 }))
   const body = { l: 0, t: 0, r: center.x * 2, b: center.y * 2 }
   const input = (x: typeof pins[number]) => ({ x: x.p.x, y: x.p.y, side: x.side, gap: x.size / 2 + 2, text: x.port.shortLabel ?? x.port.label })
   const loud = pins.filter(x => !x.port.quietLabel)

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { Rotation } from './project'
-import { layoutLabels, overlaps, pinLayout } from '../app/utils/pinLabels'
+import { layoutLabels, overlaps, pinLayout, slotBoxes } from '../app/utils/pinLabels'
 
 const clash = (boxes: { box: Parameters<typeof overlaps>[0] }[]) =>
   boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b => overlaps(a.box, b.box)).map(() => i))
@@ -37,4 +37,14 @@ test('no two port labels of any catalog device overlap, at any rotation', () => 
       expect({ device: def.id, r, clash: clash(pins.filter(x => !x.port.quietLabel).map(x => x.label)) }).toEqual({ device: def.id, r, clash: [] })
     }
   }
+})
+
+test('a fuse slot sits on its seat in the picture and turns with the body', () => {
+  const pdh = catalog.pdh!
+  const seat = pdh.slots![9]! // channel 9, top right
+  const at = (r: Rotation) => slotBoxes(pdh, r, 16)[9]!
+  expect(at(0)).toMatchObject({ x: seat.x * 16, y: seat.y * 16, w: 22, h: 12 })
+  expect(at(90)).toMatchObject({ x: (pdh.height - seat.y) * 16, y: seat.x * 16, w: 12, h: 22 })
+  expect(at(180)).toMatchObject({ x: (pdh.width - seat.x) * 16, y: (pdh.height - seat.y) * 16 })
+  expect(at(270)).toMatchObject({ x: seat.y * 16, y: (pdh.width - seat.x) * 16 })
 })

@@ -26,8 +26,11 @@ const ports: PortDef[] = [
   }).flat(),
 ]
 
+// Socket centres measured from public/devices/mpm.png: staggered, channel 5 at the top.
+const SEAT_Y = [6.19, 5.38, 4.59, 3.8, 3.01, 2.2] // channels 0..5
+
 const slots: SlotDef[] = Array.from({ length: 6 }, (_, n) => ({
-  id: `ch${nn(n)}`, group: `ch${nn(n)}`, type: 'atm', maxAmps: 15, switched: false,
+  id: `ch${nn(n)}`, group: `ch${nn(n)}`, type: 'atm', maxAmps: 15, switched: false, x: n % 2 ? 2.35 : 1.8, y: SEAT_Y[n]!,
 }))
 
 export const mpm: DeviceDef = {
