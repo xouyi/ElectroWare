@@ -19,6 +19,7 @@ import { pinSizes } from '../utils/pins'
 import type { MenuTarget } from '../utils/menuTarget'
 import { useWireRouter, wireEnd } from '../utils/wireRouter'
 import { useFlowPoint } from '../utils/flowPoint'
+import { CANCEL_DRAG } from '../utils/pointerFollow'
 import type { BoxOf } from '../utils/wireRouter'
 import DeviceNode from './DeviceNode.vue'
 import type { DeviceData } from './DeviceNode.vue'
@@ -32,7 +33,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 const CELL = 16
 // Read only (the phone's guide thumbnail): nothing on it can be touched or typed at; it only follows the guide.
 const props = defineProps<{ readonly?: boolean }>()
-const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, copySelection, paste, duplicate } = useProject()
+const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, cancelGesture, copySelection, paste, duplicate } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing } = useDraw()
 const { unit } = useSettings()
@@ -142,7 +143,7 @@ const boxes = computed((old?: BoxOf[]) => {
   return old && JSON.stringify(old) === JSON.stringify(v) ? old : v
 })
 
-const routes = useWireRouter(project, boxes, findNode)
+const { routes, snapshot } = useWireRouter(project, boxes, findNode)
 provide('sim-routes', routes)
 
 const edges = computed<Edge<WireData>[]>((old) => {
@@ -200,7 +201,7 @@ function isValidConnection(c: Connection | Edge) {
 }
 
 function onConnect(c: Connection) {
-  if (isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
+  if (!cancelled && isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
 }
 
 // Drawing a wire by clicks: click a pin, click the canvas for each corner (half-cell grid), click a pin to finish.
@@ -267,9 +268,17 @@ function refusal(from: PortRef, to: PortRef): string {
 // Panels floating over the canvas (wire list, view controls, empty-state card) are not the canvas underneath.
 const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-overlay]')
 function onPointerDownCapture(e: PointerEvent) {
+  // A drag whose stop never came must not swallow later undo steps.
+  dragNode = undefined
+  gesture(false)
   if (onOverlay(e)) { pressedPin = undefined; down = undefined; return }
   down = { x: e.clientX, y: e.clientY }
   modPress = false
+  if (e.button === 0) {
+    held = true
+    cancelled = false
+    restoreRoutes = snapshot()
+  }
   const t = e.target as Element | null
   const nodeId = t?.closest?.('.vue-flow__node')?.getAttribute('data-id') ?? undefined
   if (!drawing.value && e.button === 0 && mod(e)) {
@@ -287,7 +296,7 @@ function onPointerDownCapture(e: PointerEvent) {
   if (drawing.value && handleAt(e.target)) e.stopPropagation()
 }
 function onClickCapture(e: MouseEvent) {
-  if (swallowClick) {
+  if (swallowClick || cancelled) {
     swallowClick = false
     e.stopPropagation()
     e.preventDefault()
@@ -497,21 +506,94 @@ function pickWire(id: string, at?: Pt) {
 
 // Selected on drop, not on drag start: that would rebuild `nodes` mid-drag. With node-drag-threshold 0 the grab
 // point is the pointerdown position, so the node follows from the first pixel (default 1 grabs at the first move).
-function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
-  zoneDrag.value = null
+/** Saves where the dragged parts are now; true when something had moved. */
+function settle({ node, nodes: dragged }: Pick<NodeDragEvent, 'node' | 'nodes'>) {
+  let moved = false
   // A part of a group: the whole selection moves as one (one undo step), the wires inside it keep their shape.
   if (groupIds.value.has(node.id)) {
     const n = project.value.nodes.find(p => p.id === node.id)
     const dx = n ? Math.round(node.position.x / CELL - n.x) : 0, dy = n ? Math.round(node.position.y / CELL - n.y) : 0
-    if (dx || dy) moveGroup(picked().nodes, picked().notes, dx, dy)
-    else if (!modPress) setTimeout(() => select({ nodeId: node.id }))
-    return
+    if (dx || dy) { moveGroup(picked().nodes, picked().notes, dx, dy); moved = true }
+    return moved
   }
-  let moved = false
   for (const d of dragged) {
     const x = Math.round(d.position.x / CELL), y = Math.round(d.position.y / CELL)
     const n = project.value.nodes.find(p => p.id === d.id)
     if (n && (n.x !== x || n.y !== y)) { moveNode(d.id, x, y); moved = true }
+  }
+  return moved
+}
+// The part drag under way. Its positions are saved on drop, or just before a key changes the project mid-drag.
+let dragNode: NodeDragEvent | undefined
+function onDragStart(e: NodeDragEvent) {
+  dragNode = e
+  gesture(true)
+}
+// The left button is down on the canvas: something may be following the pointer.
+let held = false
+// That press was called off: nothing more of it counts, the release and its click included.
+let cancelled = false
+let restoreRoutes: (() => void) | undefined
+const release = () => {
+  held = false
+  if (cancelled) setTimeout(() => { cancelled = false })
+}
+/** Right-click or Esc mid-drag: everything goes back to where the drag started, with no undo step. */
+function cancelDrag() {
+  if (cancelled) return
+  cancelled = true
+  drawing.value = null
+  box.value = null
+  armCancel()
+  // Zone, note and wire-shape drags.
+  window.dispatchEvent(new Event(CANCEL_DRAG))
+  cancelGesture()
+  // Ends Vue Flow's own part drag (and pin drag), which would otherwise keep following the held button.
+  document.dispatchEvent(new MouseEvent('mouseup', { view: window, bubbles: true }))
+  // After the watchers of the changes above have routed.
+  if (restoreRoutes) setTimeout(restoreRoutes)
+}
+function onMouseDown(e: MouseEvent) {
+  if (e.button !== 2 || !held) return
+  e.preventDefault()
+  e.stopPropagation()
+  cancelDrag()
+}
+// No menu for the right-click that cancels, whenever the browser fires it.
+function onMenuWhileHeld(e: MouseEvent) {
+  if (!held && !cancelled) return
+  e.preventDefault()
+  e.stopPropagation()
+}
+/** R during a drag: the part is saved where it is under the pointer, then turned; drop and turn are one undo step. */
+function rotateDragged() {
+  const id = dragNode?.node.id
+  if (id && groupIds.value.has(id)) return
+  if (dragNode && id) {
+    const node = findNode(id)
+    if (!node) return
+    settle({ node, nodes: [node] })
+    select({ nodeId: id })
+  }
+  if (selection.value.nodeId) rotateNode(selection.value.nodeId)
+}
+function onDragStop(e: NodeDragEvent) {
+  const { node } = e
+  zoneDrag.value = null
+  dragNode = undefined
+  // Called off: the parts go back to their saved places.
+  if (cancelled) {
+    for (const d of e.nodes) {
+      const n = project.value.nodes.find(p => p.id === d.id), shown = findNode(d.id)
+      if (n && shown) shown.position = { x: n.x * CELL, y: n.y * CELL }
+    }
+    return
+  }
+  const moved = settle(e)
+  gesture(false)
+  if (groupIds.value.has(node.id)) {
+    if (!moved && !modPress) setTimeout(() => select({ nodeId: node.id }))
+    return
   }
   // A press on a pin that did not move the part is the start of a wire, not a selection. Selecting mounts the inspector
   // (dozens of dropdowns for a PDH): done in the next task, so the dropped part and its wires paint first.
@@ -519,7 +601,9 @@ function onDragStop({ node, nodes: dragged }: NodeDragEvent) {
 }
 
 /** Notes in a dragged group follow the part under the pointer. */
-function onDrag({ node }: NodeDragEvent) {
+function onDrag(e: NodeDragEvent) {
+  dragNode = e
+  const { node } = e
   const notes = selection.value.noteIds
   const n = notes?.length && groupIds.value.has(node.id) ? project.value.nodes.find(p => p.id === node.id) : undefined
   if (n) zoneDrag.value = { id: '', dx: Math.round(node.position.x / CELL - n.x), dy: Math.round(node.position.y / CELL - n.y), nodes: new Set(), notes: new Set(notes) }
@@ -543,6 +627,13 @@ function onKey(e: KeyboardEvent) {
   if (menuOpen.value) return
   const t = e.target as HTMLElement | null
   if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  // Mid-drag only R and Esc act: any other edit would work on positions not saved yet.
+  if (held) {
+    e.preventDefault()
+    if (e.key === 'Escape') cancelDrag()
+    else if (!cancelled && (e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) rotateDragged()
+    return
+  }
   if (chooser.value && e.key === 'Escape') {
     e.preventDefault()
     chooser.value = null
@@ -619,6 +710,7 @@ let pastePending = false
 // The paste event reads the system clipboard without a permission prompt.
 function onPaste(e?: ClipboardEvent) {
   pastePending = false
+  if (held) return
   if ((e?.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
   if (paste(e?.clipboardData?.getData('text/plain'), pointer && { x: pointer.x / CELL, y: pointer.y / CELL })) e?.preventDefault()
 }
@@ -626,9 +718,18 @@ function onPaste(e?: ClipboardEvent) {
 const shiftHeld = ref(false)
 const onShift = (e: KeyboardEvent) => { shiftHeld.value = e.shiftKey }
 const offShift = () => { shiftHeld.value = false }
-const LISTENERS = [['keydown', onKey], ['keydown', onShift], ['keyup', onShift], ['blur', offShift], ['paste', onPaste]] as const
-onMounted(() => { if (!props.readonly) for (const [k, f] of LISTENERS) window.addEventListener(k, f as EventListener) })
-onBeforeUnmount(() => { for (const [k, f] of LISTENERS) window.removeEventListener(k, f as EventListener) })
+const LISTENERS = [['pointerup', release], ['pointercancel', release], ['blur', release], ['keydown', onKey], ['keydown', onShift], ['keyup', onShift], ['blur', offShift], ['paste', onPaste]] as const
+// Capture: before the canvas, Vue Flow and the context menu see them.
+const CAPTURED = [['mousedown', onMouseDown], ['contextmenu', onMenuWhileHeld]] as const
+onMounted(() => {
+  if (props.readonly) return
+  for (const [k, f] of LISTENERS) window.addEventListener(k, f as EventListener)
+  for (const [k, f] of CAPTURED) window.addEventListener(k, f, true)
+})
+onBeforeUnmount(() => {
+  for (const [k, f] of LISTENERS) window.removeEventListener(k, f as EventListener)
+  for (const [k, f] of CAPTURED) window.removeEventListener(k, f, true)
+})
 
 // Shift+drag on empty canvas: a selection box (flow px). Parts and notes it touches join the selection on release.
 const box = ref<{ x: number; y: number; w: number; h: number } | null>(null)
@@ -640,6 +741,7 @@ function startBox(e: PointerEvent) {
   const a = flowAt(e)
   box.value = { x: a.x, y: a.y, w: 0, h: 0 }
   const move = (ev: PointerEvent) => {
+    if (!box.value) return
     const b = flowAt(ev)
     box.value = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
   }
@@ -735,7 +837,7 @@ function zoomToSelection() {
 const keysOpen = ref(false)
 const KEYS = computed<[string, string][]>(() => [
   [L('Uca tıkla', 'Click a pin'), L('Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir', 'Start a wire; click empty canvas: corner; click the target pin: finish')],
-  [L('Esc / sağ tık', 'Esc / right-click'), L('Çizimi ya da seçimi bırak', 'Drop the drawing or the selection')],
+  [L('Esc / sağ tık', 'Esc / right-click'), L('Çizimi ya da seçimi bırak; sürüklerken: vazgeç, her şey eski yerine döner', 'Drop the drawing or the selection; while dragging: cancel, everything goes back')],
   [L('Sağ tık', 'Right-click'), L('Parçada, kabloda, alanda, notta ya da boş yerde: menü (çizim sırasında iptal eder)', 'On a part, wire, zone, note or empty canvas: menu (cancels while drawing)')],
   [L('Çizerken kabloya tıkla', 'Click a wire while drawing'), L('Kabloyu WAGO ile ek yapıp yeni kabloyu orada bitir', 'Splice it with a WAGO and end the new wire there')],
   ['Backspace', L('Çizerken son köşeyi sil', 'Delete the last corner while drawing')],
@@ -823,6 +925,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           @connect="onConnect"
           @move="onMove"
           :elements-selectable="false"
+          @node-drag-start="onDragStart"
           @node-drag="onDrag"
           @node-drag-stop="onDragStop"
           @node-click="({ node, event }) => !mod(event as MouseEvent) && select({ nodeId: node.id })"

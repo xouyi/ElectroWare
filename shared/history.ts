@@ -9,13 +9,32 @@ export interface History<T> {
   /** Forgets the last recorded state, for a change that turned out to be nothing. */
   drop(): void
   canRedo(): boolean
+  /** Until end(), only the first push is recorded: several changes of one gesture are one undo step. */
+  group(): void
+  end(): void
+  /** Ends the group and forgets its step, redo as before it; returns the state to restore when one was recorded. */
+  cancel(): T | undefined
 }
 
 export function createHistory<T>(limit = 100): History<T> {
   const past: T[] = []
   let future: T[] = []
+  // undefined: no group open; false: open, nothing recorded yet.
+  let grouped: boolean | undefined
+  let redoBefore: T[] = []
   return {
+    group: () => { grouped = false; redoBefore = future },
+    end: () => { grouped = undefined },
+    cancel() {
+      const recorded = grouped
+      grouped = undefined
+      if (!recorded) return undefined
+      future = redoBefore
+      return past.pop()
+    },
     push(s) {
+      if (grouped) return
+      if (grouped === false) grouped = true
       past.push(s)
       if (past.length > limit) past.shift()
       future = []

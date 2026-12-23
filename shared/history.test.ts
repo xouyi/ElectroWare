@@ -41,3 +41,32 @@ test('drop forgets the last recorded state without offering it as redo', () => {
   expect(h.undo(3)).toBe(1)
   expect(h.canUndo()).toBe(false)
 })
+
+test('a group records one undo step: the state before its first change', () => {
+  const h = createHistory<number>()
+  h.group()
+  h.push(1)
+  h.push(2)
+  h.end()
+  expect(h.undo(3)).toBe(1)
+  expect(h.canUndo()).toBe(false)
+  h.push(4)
+  h.push(5)
+  expect(h.undo(6)).toBe(5)
+})
+
+test('cancelling a group forgets its step and keeps redo as it was', () => {
+  const h = createHistory<number>()
+  h.push(1)
+  h.undo(2)
+  h.group()
+  h.push(1)
+  expect(h.cancel()).toBe(1)
+  expect(h.canUndo()).toBe(false)
+  expect(h.redo(1)).toBe(2)
+  // Nothing was recorded: nothing to restore, history untouched.
+  h.group()
+  expect(h.cancel()).toBeUndefined()
+  expect(h.canUndo()).toBe(true)
+  expect(h.cancel()).toBeUndefined()
+})

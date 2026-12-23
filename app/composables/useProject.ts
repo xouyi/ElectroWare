@@ -150,6 +150,13 @@ export function useProject() {
       })
     },
     moveNode: (id: string, x: number, y: number) => commit(p => mapNode(p, id, n => ({ ...n, x, y }))),
+    /** Opens (true) or closes a gesture whose changes are one undo step. */
+    gesture: (open: boolean) => open ? history.group() : history.end(),
+    /** Takes back what the open gesture changed: no undo step stays behind. */
+    cancelGesture() {
+      const s = history.cancel()
+      if (s) set(s)
+    },
     rotateNode: (id: string) => commit(p => mapNode(p, id, n => ({ ...n, rotation: ((n.rotation + 90) % 360) as Rotation }))),
     deleteSelection() {
       const { nodeId, wireId, zoneId, noteId, nodeIds, noteIds } = selection.value

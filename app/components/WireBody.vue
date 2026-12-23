@@ -11,6 +11,7 @@ import { wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
 import { CELL, wireEnd } from '../utils/wireRouter'
 import { useFlowPoint } from '../utils/flowPoint'
+import { CANCEL_DRAG } from '../utils/pointerFollow'
 import type { DeviceData } from './DeviceNode.vue'
 
 export interface WireData { wire: Wire; lane: number; selected: boolean; flagged: boolean; highlighted: boolean; dimmed: boolean; current: boolean; done: boolean; callout?: string }
@@ -128,6 +129,7 @@ function finishWith(el: SVGElement, move: (ev: PointerEvent) => void) {
     el.removeEventListener('pointerup', up)
     el.removeEventListener('pointercancel', cancel)
     el.removeEventListener('lostpointercapture', cancel)
+    window.removeEventListener(CANCEL_DRAG, cancel)
     const d = draft.value
     draft.value = null
     if (commit && d && JSON.stringify(d) !== JSON.stringify(props.data.wire.waypoints)) patchWire(props.id, { waypoints: d })
@@ -138,6 +140,7 @@ function finishWith(el: SVGElement, move: (ev: PointerEvent) => void) {
   el.addEventListener('pointerup', up)
   el.addEventListener('pointercancel', cancel)
   el.addEventListener('lostpointercapture', cancel)
+  window.addEventListener(CANCEL_DRAG, cancel)
 }
 
 /** Double-click on a run: a new corner there, on the line, ready to drag (the shape does not change). */

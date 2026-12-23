@@ -1,3 +1,6 @@
+/** Fired on window to call off the drag under way (right-click or Esc): nothing of it is saved. */
+export const CANCEL_DRAG = 'sim-cancel-drag'
+
 /** Follows the pointer from a press on `e.currentTarget` until release; `step` gets the offset from the press in whole cells. */
 export function follow(
   e: PointerEvent,
@@ -19,6 +22,7 @@ export function follow(
     el.removeEventListener('pointermove', onMove)
     el.removeEventListener('pointerup', up)
     el.removeEventListener('lostpointercapture', cancel)
+    window.removeEventListener(CANCEL_DRAG, cancel)
     done(commit && moved)
   }
   const up = () => end(true)
@@ -26,4 +30,5 @@ export function follow(
   el.addEventListener('pointermove', onMove)
   el.addEventListener('pointerup', up)
   el.addEventListener('lostpointercapture', cancel)
+  window.addEventListener(CANCEL_DRAG, cancel)
 }

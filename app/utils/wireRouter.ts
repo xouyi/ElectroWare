@@ -137,5 +137,15 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
     else if (moved.size) run(moved)
   })
 
-  return routes
+  /** Remembers the drawn routes; the returned call puts them back after a cancelled drag, stopping any pass under way. */
+  function snapshot() {
+    const kept = routes.value, seen = last
+    return () => {
+      gen++
+      routes.value = kept
+      last = seen
+    }
+  }
+
+  return { routes, snapshot }
 }
