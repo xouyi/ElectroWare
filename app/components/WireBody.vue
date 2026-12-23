@@ -166,7 +166,7 @@ function removeCorner(i: number) {
     <path :d="pieces.main" pointer-events="none" fill="none" stroke="var(--elf-card)" :stroke-width="width + 6" stroke-linejoin="round" />
     <path v-if="data.selected" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 5" stroke-opacity="0.45" stroke-linejoin="round" />
     <path v-if="data.current" data-export-skip class="sim-glow" :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 14" stroke-linejoin="round" />
-    <path v-if="data.highlighted && !data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 4" stroke-opacity="0.3" stroke-linejoin="round" />
+    <path v-if="data.highlighted && !data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 8" stroke-opacity="0.45" stroke-linejoin="round" />
     <path v-if="data.current" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 6" stroke-opacity="0.9" stroke-linejoin="round" />
     <path v-if="data.flagged" data-export-skip :d="path" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" stroke-linejoin="round" />
     <!-- Casing keeps a wire visible when its colour is close to the canvas (black on dark, white on light). -->

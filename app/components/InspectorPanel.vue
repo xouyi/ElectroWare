@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { catalog, shortOf } from '../../shared/catalog'
+import { connected } from '../../shared/connected'
 import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
 import { ZONE_COLORS, nodesInZone } from '../../shared/project'
@@ -31,6 +32,14 @@ const node = computed<ProjectNode | undefined>((old) => {
   return same ? old : n
 })
 const def = computed(() => (node.value ? catalog[node.value.device] : undefined))
+// The parts wired to this one, through splice connectors (which are wiring, so not listed).
+const linked = computed(() => {
+  const id = node.value?.id
+  return id ? [...connected(project.value, id).nodes].flatMap((i) => {
+    const n = project.value.nodes.find(x => x.id === i)!
+    return catalog[n.device]?.role === 'junction' ? [] : [{ id: i, text: n.label ?? shortOf(catalog[n.device]) ?? n.device }]
+  }) : []
+})
 const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
 // "Ek yap" in the wire inspector: what a splice would use, or why it cannot be made.
 const splicing = computed(() => {
@@ -152,6 +161,12 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
         <ElfButton v-if="canSuggest" variant="outline" size="sm" class="self-start" :title="L('Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar', 'Puts a suitable fuse in every wired channel that has none')" @click="suggestFuses">{{ L('Önerilen sigortaları tak', 'Fit suggested fuses') }}</ElfButton>
         <ElfButton v-if="usedSlots.length < def.slots.length" variant="ghost" size="sm" class="self-start" @click="allSlots = true">{{ L('Tüm yuvaları göster', 'Show all slots') }} ({{ def.slots.length }})</ElfButton>
       </div>
+      <p v-if="linked.length" class="text-xs text-muted-foreground">
+        {{ L('Bağlı parçalar:', 'Connected to:') }}
+        <template v-for="(c, i) in linked" :key="c.id">
+          <button type="button" class="text-foreground underline underline-offset-2 hover:text-primary" @click="selection = { nodeId: c.id }">{{ c.text }}</button>{{ i < linked.length - 1 ? ', ' : '' }}
+        </template>
+      </p>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Parçayı sil', 'Delete part') }}</ElfButton>
     </template>
 

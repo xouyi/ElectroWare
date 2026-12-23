@@ -146,7 +146,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       v-if="data.focused || data.flagged || (data.highlighted && !data.current) || selected"
       data-export-skip
       class="pointer-events-none absolute"
-      :class="data.focused ? '-inset-1 border-2' : data.highlighted ? '-inset-1 border opacity-50' : '-inset-[3px] border'"
+      :class="data.focused ? '-inset-1 border-2' : data.highlighted ? '-inset-1 border-2 opacity-60' : '-inset-[3px] border'"
       :style="{ borderColor: data.focused || data.flagged ? 'var(--elf-destructive)' : 'var(--elf-primary)' }"
     />
     <!-- Name tag above the top-left corner, clear of top-edge pins (up to 7px out) and the selection outline. -->

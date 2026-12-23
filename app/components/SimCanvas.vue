@@ -8,6 +8,7 @@ import { catalog } from '../../shared/catalog'
 import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '../../shared/project'
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
+import { connected } from '../../shared/connected'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
 import type { Project } from '../../shared/project'
@@ -57,6 +58,9 @@ const highlight = computed(() => {
   const doneWires = new Set(real ? guideSteps.value.flatMap(st => st.items).filter(i => i.wireId && guideDone.value.has(i.id)).map(i => i.wireId!) : [])
   return { nodes: new Set(s?.nodeIds), wires: new Set(s?.wireIds), active: real && hasFocus(guideCurrent.value), current: f, curNodes: new Set(f.nodeIds), curWires: new Set(f.wireIds), doneWires }
 })
+
+// What the one selected part is wired to gets the guide's faint outline; with the guide open the guide wins.
+const linked = computed(() => (!guideOpen.value && selection.value.nodeId ? connected(project.value, selection.value.nodeId) : undefined))
 
 // Pan/zoom to the current item when it changes, unless the user has just panned or zoomed the view themselves
 // (a real move of the view: Vue Flow's move event with a source event; a plain click does not count).
@@ -124,7 +128,7 @@ const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.no
     : { x: n.x * CELL, y: n.y * CELL }),
   selected: selection.value.nodeId === n.id || groupIds.value.has(n.id),
   data: stable(nodeData, n.id, {
-    node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id),
+    node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id) || !!linked.value?.nodes.has(n.id),
     current: highlight.value.curNodes.has(n.id),
     dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
@@ -167,7 +171,7 @@ const edges = computed<Edge<WireData>[]>((old) => {
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
       zIndex: highlight.value.curWires.has(w.id) ? 2100 : 2000,
-      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
+      data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id) || !!linked.value?.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: drawing.value?.moving?.id === w.id || (highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id)),
         callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined }),
