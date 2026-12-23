@@ -65,7 +65,8 @@ const b = await open({ path: '/', reducedMotion: true })
 expect(await b.js(`matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector('video')`), 'reduced motion still has videos')
 for (let i = 0; i < 25; i++) {
   await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
-  const f = await b.js(`(() => { const e = document.activeElement, s = getComputedStyle(e); return [e.textContent.trim().slice(0, 30) || e.getAttribute('aria-label'), s.outlineStyle !== 'none' || s.boxShadow !== 'none'] })()`)
+  const f = await b.js(`(() => { const e = document.activeElement, s = getComputedStyle(e); return [e.textContent.trim().slice(0, 30) || e.getAttribute('aria-label'), s.outlineStyle !== 'none' || s.boxShadow !== 'none', e.tagName] })()`)
+  if (f[2] === 'BODY') { expect(i > 10, `focus is on the page after ${i + 1} tabs`); console.log('tab stops', i); break } // past the last control
   expect(f[1], `no focus ring on "${f[0]}"`)
 }
 b.close()
