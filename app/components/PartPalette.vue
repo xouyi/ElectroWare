@@ -78,6 +78,7 @@ function addAtCenter(d: DeviceDef) {
         >
           <span class="min-w-0 flex-1 truncate">{{ d.name }}</span>
           <span v-if="d.abbr" class="border border-border bg-muted px-1 font-mono text-[10px] text-foreground">{{ d.abbr }}</span>
+          <span v-if="d.role === 'junction'" class="shrink-0 border border-border bg-muted px-1 font-mono text-[10px] text-foreground">{{ L(`${d.ports.length} giriş`, `${d.ports.length}-port`) }}</span>
           <span class="font-mono text-[10px] text-muted-foreground">{{ d.width }}×{{ d.height }}</span>
         </button>
       </section>
