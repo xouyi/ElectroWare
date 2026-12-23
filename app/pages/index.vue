@@ -9,7 +9,7 @@ import { emptyProject } from '../../shared/project'
 import type { Pt } from '../../shared/route'
 import type { Project } from '../../shared/project'
 
-const { project, paired, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
+const { project, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
 const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; spliceMid: (id: string, pair?: boolean) => void; routes: Map<string, Pt[]> }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
@@ -22,7 +22,6 @@ onMounted(() => {
   window.addEventListener('afterprint', () => { printing.value = false })
 })
 const { open: guideOpen } = useGuide()
-const { armed, armZone, armNote } = useDraw()
 const { unit } = useSettings()
 // Below lg only the guide is offered. Printing narrows the page: that must not swap the views mid-print.
 const lg = window.matchMedia('(min-width: 64rem)')
@@ -85,8 +84,6 @@ function askNew(next: () => Project) {
   if (project.value.nodes.length) confirmNew.value = true
   else openNew()
 }
-// A local binding: a template cannot assign to an auto-imported ref.
-const lang = uiLang
 </script>
 
 <template>
@@ -100,70 +97,38 @@ const lang = uiLang
       </span>
       <ElfInput
         :model-value="project.name"
-        class="h-8 w-56"
+        class="h-8 w-44 xl:w-56"
         maxlength="60"
         :aria-label="L('Proje adı', 'Project name')"
         @change="onRename"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
-      <div class="ml-auto flex items-center gap-2">
-        <ElfButton variant="ghost" size="sm" :disabled="!canUndo" :title="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" @click="undo">{{ L('Geri Al', 'Undo') }}</ElfButton>
-        <ElfButton variant="ghost" size="sm" :disabled="!canRedo" :title="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" @click="redo">{{ L('Yinele', 'Redo') }}</ElfButton>
-        <label class="ml-2 flex items-center gap-2 text-sm text-muted-foreground">
-          <ElfSwitch v-model="paired" size="sm" />
-          {{ L('Çift kablo', 'Paired wires') }}
-        </label>
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton :variant="armed ? 'default' : 'outline'" size="sm" :title="L('Alt sistem alanı ya da not çiz', 'Draw a subsystem zone or a note')">{{ L('Alan / Not', 'Zone / Note') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-48">
-            <ElfDropdownMenuLabel>{{ L('Alan çiz', 'Draw zone') }}</ElfDropdownMenuLabel>
-            <ElfDropdownMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="armZone(presetZoneName(z), z.color)">
-              <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ presetName(z) }}
-            </ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuItem @select="armNote()">{{ L('Not ekle', 'Add note') }}</ElfDropdownMenuItem>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
+      <div class="flex items-center gap-1">
+        <ElfButton variant="ghost" size="icon" :disabled="!canUndo" :title="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" :aria-label="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" @click="undo">
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+        </ElfButton>
+        <ElfButton variant="ghost" size="icon" :disabled="!canRedo" :title="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" :aria-label="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" @click="redo">
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
+        </ElfButton>
+      </div>
+      <div class="flex items-center gap-2">
         <ElfButton size="sm" @click="runValidation">{{ L('Doğrula', 'Check') }}</ElfButton>
+        <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" :aria-pressed="guideOpen" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
+      </div>
+      <div class="ml-auto flex items-center gap-2">
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Yeni', 'New') }}</ElfButton>
+            <ElfButton variant="outline" size="sm">{{ L('Dosya', 'File') }}</ElfButton>
           </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-48">
-            <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Boş proje', 'Empty project') }}</ElfDropdownMenuItem>
+          <ElfDropdownMenuContent align="end" class="max-h-[80dvh] w-60">
+            <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(subsystems)">{{ L('Örnek: Shooter ve intake', 'Example: Shooter and intake') }}</ElfDropdownMenuItem>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <ElfButton variant="outline" size="sm" @click="fileInput?.click()">{{ L('Aç', 'Open') }}</ElfButton>
-        <ElfButton variant="outline" size="sm" :title="L('Projeyi içeren bağlantıyı kopyala', 'Copy a link that contains the project')" @click="copyLink">{{ L('Paylaş', 'Share') }}</ElfButton>
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Ayarlar', 'Settings') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-52">
-            <ElfDropdownMenuLabel>{{ L('Ölçü birimi', 'Unit') }}</ElfDropdownMenuLabel>
-            <ElfDropdownMenuRadioGroup v-model="unit">
-              <ElfDropdownMenuRadioItem value="metric">{{ L('Metrik (mm / cm)', 'Metric (mm / cm)') }}</ElfDropdownMenuRadioItem>
-              <ElfDropdownMenuRadioItem value="inch">{{ L('İnç', 'Inch') }}</ElfDropdownMenuRadioItem>
-            </ElfDropdownMenuRadioGroup>
             <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuLabel>Dil / Language</ElfDropdownMenuLabel>
-            <ElfDropdownMenuRadioGroup v-model="lang">
-              <ElfDropdownMenuRadioItem value="tr">Türkçe</ElfDropdownMenuRadioItem>
-              <ElfDropdownMenuRadioItem value="en">English</ElfDropdownMenuRadioItem>
-            </ElfDropdownMenuRadioGroup>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <ThemeToggle />
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Dışa Aktar', 'Export') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-56">
+            <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuSeparator />
+            <ElfDropdownMenuLabel>{{ L('Dışa aktar', 'Export') }}</ElfDropdownMenuLabel>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">{{ L('PNG (açık zemin)', 'PNG (light background)') }}</ElfDropdownMenuItem>
@@ -173,6 +138,8 @@ const lang = uiLang
             <ElfDropdownMenuItem @select="saveProject">{{ L('Proje (JSON)', 'Project (JSON)') }}</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
+        <SettingsDialog />
+        <ThemeToggle />
         <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" :aria-label="L('Proje dosyası seç', 'Choose a project file')" @change="onFile">
       </div>
     </header>

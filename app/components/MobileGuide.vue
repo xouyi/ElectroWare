@@ -37,7 +37,7 @@ const lang = uiLang
     <ElfEmpty v-else class="min-h-0 flex-1">
       <ElfEmptyHeader>
         <ElfEmptyTitle>{{ L('Henüz proje yok', 'No project yet') }}</ElfEmptyTitle>
-        <ElfEmptyDescription>{{ L('Bilgisayarda devreyi çiz, "Paylaş"a bas ve bağlantıyı bu telefonda aç: kurulum rehberi burada görünür. Devreyi düzenlemek için bilgisayardan aç.', 'Draw the circuit on a computer, press “Share” and open the link on this phone: the build guide appears here. To edit the circuit, open it on a computer.') }}</ElfEmptyDescription>
+        <ElfEmptyDescription>{{ L('Bilgisayarda devreyi çiz, "Dosya → Paylaş"a bas ve bağlantıyı bu telefonda aç: kurulum rehberi burada görünür. Devreyi düzenlemek için bilgisayardan aç.', 'Draw the circuit on a computer, press “File → Share” and open the link on this phone: the build guide appears here. To edit the circuit, open it on a computer.') }}</ElfEmptyDescription>
       </ElfEmptyHeader>
     </ElfEmpty>
   </div>

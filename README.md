@@ -36,7 +36,7 @@ Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow
   copies get no CAN id (the rule check asks for one) and a numbered label counts on ("Kraken 1" -> "Kraken 2"). The
   copy also goes to the system clipboard, so another tab can paste it. The inspector aligns and distributes a group;
   parts wired to each other inside the selection move as one block, so pasted modules line up as modules.
-- **Bill of materials** ("Dışa Aktar → Malzeme listesi (CSV)"): parts with maker, fuses and breakers, wires per colour
+- **Bill of materials** ("Dosya → Malzeme listesi (CSV)"): parts with maker, fuses and breakers, wires per colour
   and gauge with estimated length, and totals per gauge. Semicolon-separated UTF-8 with BOM for Turkish Excel. Lengths
   follow the routed paths (a 16 px grid cell is about 8 mm) plus 10 cm per wire for stripping and slack; the print
   sheet shows the totals per gauge. The build guide shows no wire lengths.
