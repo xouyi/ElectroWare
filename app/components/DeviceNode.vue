@@ -78,7 +78,7 @@ function autoCaption(labels: string[]) {
   let pre = labels[0] ?? ''
   for (const l of labels) while (!l.startsWith(pre)) pre = pre.slice(0, -1)
   pre = pre.replace(/[\s+-]+$/, '')
-  return /^\d+$/.test(pre) ? `Kanal ${pre}` : pre.replace('/', ' ')
+  return /^\d+$/.test(pre) ? `${L('Kanal', 'Channel')} ${pre}` : pre.replace('/', ' ')
 }
 
 // A body without an image shows what each port group is; past the fuse slot when there is one, else just inside the pins.

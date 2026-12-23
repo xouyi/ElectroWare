@@ -18,14 +18,14 @@ try { migrateStorage(localStorage) } catch { /* storage blocked */ }
 
 function load(): Project {
   let raw: string | null = null
-  try { raw = localStorage.getItem(KEY) } catch { return emptyProject() }
-  if (raw === null) return emptyProject()
+  try { raw = localStorage.getItem(KEY) } catch { return emptyProject(uiLang.value) }
+  if (raw === null) return emptyProject(uiLang.value)
   try { return parseProject(JSON.parse(raw)) } catch {
     // The first edit overwrites KEY, so keep the unreadable text where nothing writes.
     let kept = true
     try { localStorage.setItem(`${KEY}:backup`, raw) } catch { kept = false }
-    toast(`Kayıtlı proje okunamadı, boş proje açıldı.${kept ? ' Eski proje yedek olarak saklandı.' : ''}`, { variant: 'destructive' })
-    return emptyProject()
+    toast(L(`Kayıtlı proje okunamadı, boş proje açıldı.${kept ? ' Eski proje yedek olarak saklandı.' : ''}`, `The saved project could not be read; an empty one was opened.${kept ? ' The old project was kept as a backup.' : ''}`), { variant: 'destructive' })
+    return emptyProject(uiLang.value)
   }
 }
 
@@ -38,6 +38,8 @@ let clipboard: Clip | undefined
 const CLIP_TEXT_MAX = 2_000_000
 const paired = ref(true)
 const findings = ref<Finding[] | null>(null)
+// Findings are sentences: a language switch writes them again.
+watch(uiLang, () => { if (findings.value) findings.value = validate(project.value, uiLang.value) })
 const history = createHistory<Project>()
 // Bumped on every history change so canUndo/canRedo stay reactive.
 const rev = ref(0)
@@ -70,7 +72,7 @@ window.addEventListener('storage', (e) => {
   // A run of saves from the other tab is one undo step, so it does not push this tab's own history out.
   if (!adopted) {
     history.push(project.value)
-    toast('Proje başka bir sekmede değiştirildi; bu sekme güncellendi. Önceki hâli "Geri Al" ile geri gelir.')
+    toast(L('Proje başka bir sekmede değiştirildi; bu sekme güncellendi. Önceki hâli "Geri Al" ile geri gelir.', 'The project was changed in another tab; this tab was updated. “Undo” brings the previous state back.'))
   }
   adopted = true
   project.value = next
@@ -169,7 +171,7 @@ export function useProject() {
      */
     splice(wireId: string, routeOf: (id: string) => Pt[] | undefined, at: Pt, opts: { pair?: boolean; from?: PortRef; corners?: [number, number][] } = {}): { nodeId: string; free: string; style: { awg: number; color: string } } | undefined {
       const line = routeOf(wireId)
-      const why = !line ? 'Kablo henüz çizilmedi.' : spliceRefusal(project.value, wireId)
+      const why = !line ? L('Kablo henüz çizilmedi.', 'The wire is not drawn yet.') : spliceRefusal(project.value, wireId, uiLang.value)
       if (why || !line) { toast(why!, { variant: 'destructive' }); return undefined }
       let out: { nodeId: string; free: string; style: { awg: number; color: string } } | undefined
       let wireSel: string | undefined
@@ -240,23 +242,26 @@ export function useProject() {
     },
     /** True once something was copied here (the menu offers Paste then). */
     canPaste: () => clipboard !== undefined,
-    runValidation() { findings.value = validate(project.value) },
+    runValidation() { findings.value = validate(project.value, uiLang.value) },
     /** Recommended fuses in every wired, empty channel (one undo step); validation reruns if it had run. */
     suggestFuses() {
       const had = findings.value !== null
       commit(suggestFuses)
-      if (had) findings.value = validate(project.value)
+      if (had) findings.value = validate(project.value, uiLang.value)
     },
-    renameProject: (name: string) => commit(p => (name.trim().slice(0, 60) || 'Yeni proje') === p.name ? p : { ...p, name: name.trim().slice(0, 60) || 'Yeni proje' }),
+    renameProject: (name: string) => {
+      const next = name.trim().slice(0, 60) || L('Yeni proje', 'New project')
+      commit(p => next === p.name ? p : { ...p, name: next })
+    },
     /** Replaces the project with a blank one, or with `start()` (e.g. the swerve example). */
-    newProject(start: () => Project = emptyProject) { commit(() => start()); selection.value = {} },
+    newProject(start: () => Project = () => emptyProject(uiLang.value)) { commit(() => start()); selection.value = {} },
     importJson(text: string) {
       try {
-        const next = parseProject(JSON.parse(text))
+        const next = parseProject(JSON.parse(text), uiLang.value)
         commit(() => next)
         selection.value = {}
       } catch (e) {
-        toast(e instanceof SyntaxError ? 'Dosya geçerli bir JSON değil.' : (e as Error).message, { variant: 'destructive' })
+        toast(e instanceof SyntaxError ? L('Dosya geçerli bir JSON değil.', 'The file is not valid JSON.') : (e as Error).message, { variant: 'destructive' })
       }
     },
     exportJson: () => JSON.stringify(project.value, null, 2),

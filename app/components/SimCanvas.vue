@@ -126,7 +126,7 @@ const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.no
     current: highlight.value.curNodes.has(n.id),
     dimmed: highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
-    callout: !props.readonly && guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value) : undefined,
+    callout: !props.readonly && guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined,
   }),
 }))))
 
@@ -166,7 +166,7 @@ const edges = computed<Edge<WireData>[]>((old) => {
       data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
         dimmed: highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id),
-        callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value) : undefined }),
+        callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined }),
     })
   }))
 })
@@ -256,7 +256,7 @@ function pinAt(at: Pt): PortRef | undefined {
 }
 /** Why a click on `to` would not finish the wire, in the words the tag shows. */
 function refusal(from: PortRef, to: PortRef): string {
-  if (from[0] === to[0] && from[1] === to[1]) return 'başlangıç ucu'
+  if (from[0] === to[0] && from[1] === to[1]) return L('başlangıç ucu', 'start pin')
   const a = portOf(from[0], from[1]), b = portOf(to[0], to[1])
   if (a && b && !canConnect(a, b)) return 'uyumsuz'
   return portFull(project.value, to) ? 'dolu' : 'uyumsuz'
@@ -355,10 +355,10 @@ function wireTarget(from: PortRef, id: string, at: Pt): Drawing['wire'] {
   const w = project.value.wires.find(x => x.id === id), a = portOf(from[0], from[1])
   if (!w || !a) return undefined
   const text = (ok: boolean, t: string) => ({ id, at, ok, text: t })
-  if ([w.from, w.to].some(r => r[0] === from[0] && r[1] === from[1])) return text(false, 'başlangıç ucu')
-  if (!spliceCompatible(a.kind, wireKind(project.value, w))) return text(false, 'uyumsuz')
+  if ([w.from, w.to].some(r => r[0] === from[0] && r[1] === from[1])) return text(false, L('başlangıç ucu', 'start pin'))
+  if (!spliceCompatible(a.kind, wireKind(project.value, w))) return text(false, L('uyumsuz', 'incompatible'))
   const dev = spliceDevice(project.value, w)
-  return dev ? text(true, `ek yap: ${spliceName(dev)}`) : text(false, spliceRefusal(project.value, id) ?? 'ek yapılamaz')
+  return dev ? text(true, L(`ek yap: ${spliceName(dev)}`, `splice: ${spliceName(dev)}`)) : text(false, spliceRefusal(project.value, id, uiLang.value) ?? L('ek yapılamaz', 'cannot splice'))
 }
 const routeOf = (id: string) => routes.value.get(id)
 // The wire a click would splice lights up like a chosen one.
@@ -433,7 +433,7 @@ const drawTag = computed(() => {
   if (!d) {
     const h = hoverPin.value
     const name = h && portName(project.value, h)
-    return name && r ? { text: `${name} · tıkla: kablo başlat`, ok: true, x: hoverClient.value.x - r.left + 14, y: hoverClient.value.y - r.top + 14 } : null
+    return name && r ? { text: L(`${name} · tıkla: kablo başlat`, `${name} · click: start a wire`), ok: true, x: hoverClient.value.x - r.left + 14, y: hoverClient.value.y - r.top + 14 } : null
   }
   if (d.wire && !d.target && !d.near) return { text: d.wire.text, ok: d.wire.ok, x: d.client.x - (r?.left ?? 0) + 14, y: d.client.y - (r?.top ?? 0) + 14 }
   const q = d.target ?? d.near
@@ -445,7 +445,7 @@ const drawTag = computed(() => {
 const wireTag = ref<{ id: string; x: number; y: number }>()
 // A reshaped wire no longer runs where it was clicked: the tag goes rather than float off the wire.
 watch(() => project.value.wires.find(w => w.id === wireTag.value?.id)?.waypoints, () => { wireTag.value = undefined })
-const tagInfo = computed(() => (wireTag.value && selection.value.wireId === wireTag.value.id ? wireInfo(project.value, wireTag.value.id) : undefined))
+const tagInfo = computed(() => (wireTag.value && selection.value.wireId === wireTag.value.id ? wireInfo(project.value, wireTag.value.id, true, uiLang.value) : undefined))
 // A click where several wires run within the hit width opens a short list of them at the pointer; one wire: selected.
 /** Wires whose drawn hit area lies under the point or within 3 screen px of it (closer than that cannot be aimed at). */
 function wiresAt(x: number, y: number): string[] {
@@ -460,7 +460,7 @@ function wiresAt(x: number, y: number): string[] {
 }
 const chooser = ref<{ x: number; y: number; at: Pt; ids: string[]; peek?: string } | null>(null)
 const chooserRows = computed(() => (chooser.value?.ids ?? []).flatMap((id) => {
-  const i = wireInfo(project.value, id, false)
+  const i = wireInfo(project.value, id, false, uiLang.value)
   return i ? [{ id, ...i }] : []
 }))
 function onEdgeClick({ edge, event }: EdgeMouseEvent) {
@@ -713,34 +713,34 @@ function zoomToSelection() {
   if (ids.length) fitView({ nodes: ids, padding: 0.3, maxZoom: 2, duration: 300 })
 }
 const keysOpen = ref(false)
-const KEYS: [string, string][] = [
-  ['Uca tıkla', 'Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir'],
-  ['Esc / sağ tık', 'Çizimi ya da seçimi bırak'],
-  ['Sağ tık', 'Parçada, kabloda, alanda, notta ya da boş yerde: menü (çizim sırasında iptal eder)'],
-  ['Çizerken kabloya tıkla', 'Kabloyu WAGO ile ek yapıp yeni kabloyu orada bitir'],
-  ['Backspace', 'Çizerken son köşeyi sil'],
-  ['Shift+tık', 'Parçayı seçime ekle ya da çıkar (Ctrl+tık da olur)'],
-  ['Shift+sürükle', 'Boş yerde kutu çiz: içindeki parçaları seç'],
-  ['Shift+alan adı', 'Alandaki parçaları seçime ekle'],
-  ['Ctrl+A', 'Tüm parçaları seç'],
-  ['Delete', 'Seçili parçayı, kabloyu, alanı ya da notu sil'],
-  ['R', 'Seçili parçayı döndür'],
-  ['Oklar', 'Seçimi bir kare kaydır (Shift ile 4 kare)'],
-  ['← / →', 'Rehber açık, seçim yokken: önceki / sonraki madde'],
-  ['Ctrl+C / Ctrl+X', 'Seçimi kopyala / kes (aradaki kablolarla)'],
-  ['Ctrl+V', 'İmlecin olduğu yere yapıştır'],
-  ['Ctrl+D', 'Seçimi yanına çoğalt'],
-  ['Ctrl+Z', 'Geri al'],
-  ['Ctrl+Y / Ctrl+Shift+Z', 'Yinele'],
-  ['Boşlukta sürükle', 'Tuvali kaydır (Space basılıyken her yerde)'],
-  ['Tekerlek', 'Yakınlaş / uzaklaş (+ ve − tuşları da)'],
-  ['F', 'Hepsini sığdır'],
-  ['Kabloda çift tık', 'Köşe ekle; köşede çift tık: köşeyi sil'],
-  ['?', 'Bu listeyi aç / kapat'],
-]
+const KEYS = computed<[string, string][]>(() => [
+  [L('Uca tıkla', 'Click a pin'), L('Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir', 'Start a wire; click empty canvas: corner; click the target pin: finish')],
+  [L('Esc / sağ tık', 'Esc / right-click'), L('Çizimi ya da seçimi bırak', 'Drop the drawing or the selection')],
+  [L('Sağ tık', 'Right-click'), L('Parçada, kabloda, alanda, notta ya da boş yerde: menü (çizim sırasında iptal eder)', 'On a part, wire, zone, note or empty canvas: menu (cancels while drawing)')],
+  [L('Çizerken kabloya tıkla', 'Click a wire while drawing'), L('Kabloyu WAGO ile ek yapıp yeni kabloyu orada bitir', 'Splice it with a WAGO and end the new wire there')],
+  ['Backspace', L('Çizerken son köşeyi sil', 'Delete the last corner while drawing')],
+  [L('Shift+tık', 'Shift+click'), L('Parçayı seçime ekle ya da çıkar (Ctrl+tık da olur)', 'Add or remove a part from the selection (Ctrl+click too)')],
+  [L('Shift+sürükle', 'Shift+drag'), L('Boş yerde kutu çiz: içindeki parçaları seç', 'On empty canvas, box-select parts')],
+  [L('Shift+alan adı', 'Shift+zone name'), L('Alandaki parçaları seçime ekle', 'Add the zone’s parts to the selection')],
+  ['Ctrl+A', L('Tüm parçaları seç', 'Select all parts')],
+  ['Delete', L('Seçili parçayı, kabloyu, alanı ya da notu sil', 'Delete the selected part, wire, zone or note')],
+  ['R', L('Seçili parçayı döndür', 'Rotate the selected part')],
+  [L('Oklar', 'Arrows'), L('Seçimi bir kare kaydır (Shift ile 4 kare)', 'Nudge the selection one square (4 with Shift)')],
+  ['← / →', L('Rehber açık, seçim yokken: önceki / sonraki madde', 'Guide open, nothing selected: previous / next item')],
+  ['Ctrl+C / Ctrl+X', L('Seçimi kopyala / kes (aradaki kablolarla)', 'Copy / cut the selection (with wires between)')],
+  ['Ctrl+V', L('İmlecin olduğu yere yapıştır', 'Paste at the pointer')],
+  ['Ctrl+D', L('Seçimi yanına çoğalt', 'Duplicate the selection beside it')],
+  ['Ctrl+Z', L('Geri al', 'Undo')],
+  ['Ctrl+Y / Ctrl+Shift+Z', L('Yinele', 'Redo')],
+  [L('Boşlukta sürükle', 'Drag empty canvas'), L('Tuvali kaydır (Space basılıyken her yerde)', 'Pan (anywhere while holding Space)')],
+  [L('Tekerlek', 'Wheel'), L('Yakınlaş / uzaklaş (+ ve − tuşları da)', 'Zoom in / out (+ and − keys too)')],
+  ['F', L('Hepsini sığdır', 'Fit everything')],
+  [L('Kabloda çift tık', 'Double-click a wire'), L('Köşe ekle; köşede çift tık: köşeyi sil', 'Add a corner; double-click a corner to remove it')],
+  ['?', L('Bu listeyi aç / kapat', 'Show / hide this list')],
+])
 
-async function openExample(make: () => Project) {
-  newProject(make)
+async function openExample(make: (lang: 'tr' | 'en') => Project) {
+  newProject(() => make(uiLang.value))
   await nextTick()
   await settled()
   fitAll()
@@ -865,14 +865,14 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           data-export-skip
           data-overlay
           role="listbox"
-          aria-label="Buradaki kablolar"
+          :aria-label="L('Buradaki kablolar', 'Wires here')"
           class="absolute z-30 w-max max-w-[28rem] border border-border bg-background py-1 text-xs"
           :style="{ left: `${chooser.x}px`, top: `${chooser.y}px` }"
           @pointerdown.stop
           @click.stop
           @mouseleave="chooser.peek = undefined"
         >
-          <div class="px-2 pb-1 text-muted-foreground">Burada {{ chooserRows.length }} kablo var · Esc: kapat</div>
+          <div class="px-2 pb-1 text-muted-foreground">{{ L(`Burada ${chooserRows.length} kablo var · Esc: kapat`, `${chooserRows.length} wires here · Esc: close`) }}</div>
           <button
             v-for="w in chooserRows"
             :key="w.id"
@@ -889,23 +889,23 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         </div>
         <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
         <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
-          <button type="button" class="px-2 py-1 hover:bg-accent" title="Uzaklaş (−)" aria-label="Uzaklaş" @click="zoomOut({ duration: 150 })">−</button>
-          <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" aria-label="Yakınlık">{{ Math.round(viewport.zoom * 100) }}%</span>
-          <button type="button" class="px-2 py-1 hover:bg-accent" title="Yakınlaş (+)" aria-label="Yakınlaş" @click="zoomIn({ duration: 150 })">+</button>
-          <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Hepsini sığdır (F)" @click="fitAll">Sığdır</button>
+          <button type="button" class="px-2 py-1 hover:bg-accent" :title="L('Uzaklaş (−)', 'Zoom out (−)')" :aria-label="L('Uzaklaş', 'Zoom out')" @click="zoomOut({ duration: 150 })">−</button>
+          <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" :aria-label="L('Yakınlık', 'Zoom level')">{{ Math.round(viewport.zoom * 100) }}%</span>
+          <button type="button" class="px-2 py-1 hover:bg-accent" :title="L('Yakınlaş (+)', 'Zoom in (+)')" :aria-label="L('Yakınlaş', 'Zoom in')" @click="zoomIn({ duration: 150 })">+</button>
+          <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" :title="L('Hepsini sığdır (F)', 'Fit everything (F)')" @click="fitAll">{{ L('Sığdır', 'Fit') }}</button>
           <button
             type="button"
             class="border-l border-border px-2 py-1 hover:bg-accent disabled:opacity-40"
-            title="Seçili öğeye yakınlaş"
+            :title="L('Seçili öğeye yakınlaş', 'Zoom to the selection')"
             :disabled="!selection.nodeId && !selection.wireId && !selection.nodeIds?.length"
             @click="zoomToSelection"
-          >Seçime git</button>
+          >{{ L('Seçime git', 'Go to selection') }}</button>
           <ElfPopover v-model:open="keysOpen">
             <ElfPopoverTrigger as-child>
-              <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" title="Kısayollar (?)">Kısayollar</button>
+              <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" :title="L('Kısayollar (?)', 'Shortcuts (?)')">{{ L('Kısayollar', 'Shortcuts') }}</button>
             </ElfPopoverTrigger>
             <ElfPopoverContent side="top" align="start" class="w-96 p-3 text-xs">
-              <div class="mb-2 font-semibold">Kısayollar</div>
+              <div class="mb-2 font-semibold">{{ L('Kısayollar', 'Shortcuts') }}</div>
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <template v-for="[k, v] in KEYS" :key="k">
                   <dt class="font-mono whitespace-nowrap">{{ k }}</dt>
@@ -918,17 +918,17 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
         <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
-            <h2 class="mb-2 font-semibold">Tuval boş</h2>
+            <h2 class="mb-2 font-semibold">{{ L('Tuval boş', 'The canvas is empty') }}</h2>
             <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
-              <li>Soldaki listeden bir parçaya <span class="text-foreground">tıkla</span> ya da onu tuvale <span class="text-foreground">sürükle</span>.</li>
-              <li>Kablo için bir <span class="text-foreground">uca tıkla</span>, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.</li>
-              <li>Birden çok parça için <span class="text-foreground">Shift</span> ile tıkla ya da boş yerde Shift ile sürükle; Ctrl+C / Ctrl+V ile kopyala.</li>
-              <li>Bitince üstteki <span class="text-foreground">Doğrula</span> ile devreyi denetle.</li>
+              <li>{{ L('Soldaki listeden bir parçaya tıkla ya da onu tuvale sürükle.', 'Click a part in the list on the left, or drag it onto the canvas.') }}</li>
+              <li>{{ L('Kablo için bir uca tıkla, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.', 'For a wire, click a pin, click where you want corners, then click the target pin.') }}</li>
+              <li>{{ L('Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle; Ctrl+C / Ctrl+V ile kopyala.', 'For several parts Shift+click or Shift+drag on empty canvas; copy with Ctrl+C / Ctrl+V.') }}</li>
+              <li>{{ L('Bitince üstteki "Doğrula" ile devreyi denetle.', 'When done, press “Check” above to verify the circuit.') }}</li>
             </ol>
-            <div class="mb-1 text-xs text-muted-foreground">Ya da hazır bir örnekle başla:</div>
+            <div class="mb-1 text-xs text-muted-foreground">{{ L('Ya da hazır bir örnekle başla:', 'Or start from an example:') }}</div>
             <div class="flex flex-wrap gap-2">
-              <ElfButton size="sm" variant="outline" @click="openExample(swerveRobot)">Örnek aç: Swerve şasi</ElfButton>
-              <ElfButton size="sm" variant="outline" @click="openExample(subsystemRobot)">Örnek aç: Shooter ve intake</ElfButton>
+              <ElfButton size="sm" variant="outline" @click="openExample(swerveRobot)">{{ L('Örnek aç: Swerve şasi', 'Open example: Swerve chassis') }}</ElfButton>
+              <ElfButton size="sm" variant="outline" @click="openExample(subsystemRobot)">{{ L('Örnek aç: Shooter ve intake', 'Open example: Shooter and intake') }}</ElfButton>
             </div>
           </div>
         </div>
@@ -950,10 +950,10 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           @wheel="armWheel"
         />
         <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 w-max -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
-          {{ armed.kind === 'zone' ? 'Alanı çizmek için tuvalde sürükle' : 'Notu çizmek için tuvalde sürükle' }} · Esc: vazgeç
+          {{ armed.kind === 'zone' ? L('Alanı çizmek için tuvalde sürükle', 'Drag on the canvas to draw the zone') : L('Notu çizmek için tuvalde sürükle', 'Drag on the canvas to draw the note') }} · {{ L('Esc: vazgeç', 'Esc: cancel') }}
         </div>
         <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-          Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler
+          {{ L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
         </div>
       </div>
     </ElfContextMenuTrigger>

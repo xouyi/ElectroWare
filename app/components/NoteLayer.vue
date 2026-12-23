@@ -88,7 +88,7 @@ function finish(n: Note, e: Event, keep: boolean) {
         data-export-skip
         class="absolute right-0 bottom-0 cursor-nwse-resize border-2 bg-background"
         style="border-color: var(--zone); width: calc(0.75rem * var(--k)); height: calc(0.75rem * var(--k)); transform: translate(50%, 50%)"
-        title="Boyutlandır"
+        :title="L('Boyutlandır', 'Resize')"
         @pointerdown.stop="startResize(n, $event)"
       />
     </div>
@@ -106,7 +106,7 @@ function finish(n: Note, e: Event, keep: boolean) {
       ref="editor"
       :value="n.text"
       maxlength="500"
-      aria-label="Not metni"
+      :aria-label="L('Not metni', 'Note text')"
       class="pointer-events-auto absolute top-0 left-0 resize-none cursor-text bg-background p-1.5 text-xs leading-snug text-foreground outline-none"
       :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
       @keydown.esc="finish(n, $event, true)"
@@ -121,7 +121,7 @@ function finish(n: Note, e: Event, keep: boolean) {
       :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
     >
       <span v-if="n.text" class="sim-note-line">{{ n.text }}</span>
-      <span v-else data-export-skip class="sim-note-line text-muted-foreground">Not yazmak için çift tıkla</span>
+      <span v-else data-export-skip class="sim-note-line text-muted-foreground">{{ L('Not yazmak için çift tıkla', 'Double-click to write a note') }}</span>
     </div>
     </div>
   </div>

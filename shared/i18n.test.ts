@@ -79,3 +79,21 @@ test('Turkish stays the default', () => {
   expect(validate(p)).toEqual(validate(p, 'tr'))
   expect(buildGuide(p)).toEqual(buildGuide(p, 'tr'))
 })
+
+// The app layer has no fixtures to render: check its sources instead, so new Turkish copy cannot skip L(tr, en).
+test('no Turkish text outside L() in app sources', async () => {
+  const root = new URL('..', import.meta.url).pathname
+  const string = String.raw`(?:'(?:\\.|[^'\\])*'|\`(?:\\.|[^\`\\])*\`)`
+  const call = new RegExp(String.raw`\bL\(\s*${string}\s*,\s*${string}\s*\)`, 'g')
+  const left: string[] = []
+  for await (const file of new Bun.Glob('app/**/*.{vue,ts}').scan(root)) {
+    const src = (await Bun.file(root + file).text())
+      .replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
+      .replace(call, '')
+    for (const line of src.split('\n')) {
+      // Allowed: preset names that carry `en`, the slug transliteration, the language's own name.
+      if (/[çğıöşüÇĞİÖŞÜ]/.test(line) && !/\ben: '|toLocaleLowerCase\('tr'\)|>Türkçe</.test(line)) left.push(`${file}: ${line.trim()}`)
+    }
+  }
+  expect(left).toEqual([])
+})

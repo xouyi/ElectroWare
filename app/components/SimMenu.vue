@@ -21,7 +21,8 @@ const { viewport } = useVueFlow('sim')
 const routes = inject<ShallowRef<Map<string, Pt[]>>>('sim-routes')!
 const routeOf = (id: string) => routes.value.get(id)
 
-const ALIGN: [Align, string][] = [['left', 'Sola'], ['hcenter', 'Yatay ortala'], ['right', 'Sağa'], ['top', 'Üste'], ['vcenter', 'Dikey ortala'], ['bottom', 'Alta']]
+const ALIGN = computed<[Align, string][]>(() => [['left', L('Sola', 'Left')], ['hcenter', L('Yatay ortala', 'Centre horizontally')], ['right', L('Sağa', 'Right')],
+  ['top', L('Üste', 'Top')], ['vcenter', L('Dikey ortala', 'Centre vertically')], ['bottom', L('Alta', 'Bottom')]])
 const t = computed(() => props.target)
 const at = computed(() => t.value?.at ?? { x: 0, y: 0 })
 const count = computed(() => picked().nodes.length + picked().notes.length)
@@ -34,7 +35,7 @@ const fixedColor = computed(() => !!(wire.value && wireInfo(project.value, wire.
 const splicing = computed(() => {
   const w = wire.value
   if (!w) return undefined
-  const why = spliceRefusal(project.value, w.id)
+  const why = spliceRefusal(project.value, w.id, uiLang.value)
   const dev = spliceDevice(project.value, w)
   const mate = pairOf(project.value, w)
   return { why, name: dev ? spliceName(dev) : '', pair: !!mate && !spliceRefusal(project.value, mate.id) }
@@ -71,9 +72,9 @@ function enclose() {
   addZone({ name: '', ...r, color: 'slate' })
   edit('zone', selection.value.zoneId)
 }
-function newZone(name: string, color: (typeof ZONE_PRESETS)[number]['color']) {
+function newZone(z: (typeof ZONE_PRESETS)[number]) {
   const c = cellOf(at.value)
-  addZone({ name: name === 'Boş alan' ? '' : name, x: Math.round(c.x - 8), y: Math.round(c.y - 5), w: 16, h: 10, color })
+  addZone({ name: presetZoneName(z), x: Math.round(c.x - 8), y: Math.round(c.y - 5), w: 16, h: 10, color: z.color })
   edit('zone', selection.value.zoneId)
 }
 function newNote() {
@@ -89,39 +90,39 @@ const cut = () => { if (copySelection()) deleteSelection() }
   <!-- Focus stays where the action leaves it: no return to the canvas, the field an action opens takes it. -->
   <ElfContextMenuContent v-if="t" class="w-56" @close-auto-focus="released">
     <template v-if="t.kind === 'node'">
-      <ElfContextMenuItem @select="copySelection()">Kopyala<ElfContextMenuShortcut>Ctrl+C</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem @select="cut">Kes<ElfContextMenuShortcut>Ctrl+X</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem @select="duplicate()">Çoğalt<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem v-if="count === 1" @select="rotateNode(t.id)">Döndür<ElfContextMenuShortcut>R</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="copySelection()">{{ L('Kopyala', 'Copy') }}<ElfContextMenuShortcut>Ctrl+C</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="cut">{{ L('Kes', 'Cut') }}<ElfContextMenuShortcut>Ctrl+X</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="duplicate()">{{ L('Çoğalt', 'Duplicate') }}<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem v-if="count === 1" @select="rotateNode(t.id)">{{ L('Döndür', 'Rotate') }}<ElfContextMenuShortcut>R</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuSub v-if="count > 1">
-        <ElfContextMenuSubTrigger>Hizala</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubTrigger>{{ L('Hizala', 'Align') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
           <ElfContextMenuItem v-for="[mode, label] in ALIGN" :key="mode" @select="align(mode)">{{ label }}</ElfContextMenuItem>
           <ElfContextMenuSeparator v-if="count > 2" />
-          <ElfContextMenuItem v-if="count > 2" @select="distribute('x')">Yatay eşit aralık</ElfContextMenuItem>
-          <ElfContextMenuItem v-if="count > 2" @select="distribute('y')">Dikey eşit aralık</ElfContextMenuItem>
+          <ElfContextMenuItem v-if="count > 2" @select="distribute('x')">{{ L('Yatay eşit aralık', 'Space evenly, horizontal') }}</ElfContextMenuItem>
+          <ElfContextMenuItem v-if="count > 2" @select="distribute('y')">{{ L('Dikey eşit aralık', 'Space evenly, vertical') }}</ElfContextMenuItem>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem @select="enclose">Alan içine al</ElfContextMenuItem>
+      <ElfContextMenuItem @select="enclose">{{ L('Alan içine al', 'Put in a zone') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'wire' && wire">
-      <ElfContextMenuItem @select="addCorner">Köşe ekle</ElfContextMenuItem>
-      <ElfContextMenuItem v-if="wire.waypoints.length" @select="patchWire(wire.id, { waypoints: [] })">Rotayı sıfırla</ElfContextMenuItem>
+      <ElfContextMenuItem @select="addCorner">{{ L('Köşe ekle', 'Add corner') }}</ElfContextMenuItem>
+      <ElfContextMenuItem v-if="wire.waypoints.length" @select="patchWire(wire.id, { waypoints: [] })">{{ L('Rotayı sıfırla', 'Reset route') }}</ElfContextMenuItem>
       <ElfContextMenuSub v-if="!fixedColor">
-        <ElfContextMenuSubTrigger>Renk</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubTrigger>{{ L('Renk', 'Colour') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
           <ElfContextMenuRadioGroup :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
             <ElfContextMenuRadioItem v-for="c in WIRE_COLORS" :key="c.id" :value="c.id">
-              <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ c.name }}
+              <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ L(c.name, c.en) }}
             </ElfContextMenuRadioItem>
           </ElfContextMenuRadioGroup>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
       <ElfContextMenuSub>
-        <ElfContextMenuSubTrigger>Kalınlık (AWG)</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubTrigger>{{ L('Kalınlık (AWG)', 'Gauge (AWG)') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
           <ElfContextMenuRadioGroup :model-value="String(wire.awg)" @update:model-value="patchWire(wire.id, { awg: Number($event) })">
             <ElfContextMenuRadioItem v-for="a in wireAwgOptions(project, wire)" :key="a" :value="String(a)">{{ a }} AWG</ElfContextMenuRadioItem>
@@ -130,65 +131,65 @@ const cut = () => { if (copySelection()) deleteSelection() }
       </ElfContextMenuSub>
       <ElfContextMenuSeparator />
       <template v-if="splicing?.why">
-        <ElfContextMenuLabel class="text-xs font-normal text-muted-foreground">Ek yapılamaz: {{ splicing.why }}</ElfContextMenuLabel>
+        <ElfContextMenuLabel class="text-xs font-normal text-muted-foreground">{{ L('Ek yapılamaz:', 'Cannot splice:') }} {{ splicing.why }}</ElfContextMenuLabel>
       </template>
       <template v-else>
-        <ElfContextMenuItem @select="splice(wire.id, routeOf, at)">Ek yap<ElfContextMenuShortcut>{{ splicing?.name }}</ElfContextMenuShortcut></ElfContextMenuItem>
-        <ElfContextMenuItem v-if="splicing?.pair" @select="splice(wire.id, routeOf, at, { pair: true })">Çifte ek yap</ElfContextMenuItem>
-        <ElfContextMenuItem @select="branch">Buradan kablo çek</ElfContextMenuItem>
+        <ElfContextMenuItem @select="splice(wire.id, routeOf, at)">{{ L('Ek yap', 'Splice') }}<ElfContextMenuShortcut>{{ splicing?.name }}</ElfContextMenuShortcut></ElfContextMenuItem>
+        <ElfContextMenuItem v-if="splicing?.pair" @select="splice(wire.id, routeOf, at, { pair: true })">{{ L('Çifte ek yap', 'Splice the pair') }}</ElfContextMenuItem>
+        <ElfContextMenuItem @select="branch">{{ L('Buradan kablo çek', 'Run a wire from here') }}</ElfContextMenuItem>
       </template>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'zone' && zone">
-      <ElfContextMenuItem @select="edit('zone', zone.id)">Yeniden adlandır</ElfContextMenuItem>
+      <ElfContextMenuItem @select="edit('zone', zone.id)">{{ L('Yeniden adlandır', 'Rename') }}</ElfContextMenuItem>
       <ElfContextMenuSub>
-        <ElfContextMenuSubTrigger>Renk</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubTrigger>{{ L('Renk', 'Colour') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
           <ElfContextMenuRadioGroup :model-value="zone.color ?? 'slate'" @update:model-value="recolorZone(zone.id, $event as (typeof ZONE_COLORS)[number])">
             <ElfContextMenuRadioItem v-for="c in ZONE_COLORS" :key="c" :value="c">
-              <span class="mr-2 inline-block size-3" :style="{ background: `var(--color-zone-${c})` }" />{{ ZONE_NAMES[c] }}
+              <span class="mr-2 inline-block size-3" :style="{ background: `var(--color-zone-${c})` }" />{{ zoneName(c) }}
             </ElfContextMenuRadioItem>
           </ElfContextMenuRadioGroup>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem @select="pick(nodesInZone(project, zone.id), notesInZone(project, zone.id))">İçindekileri seç</ElfContextMenuItem>
+      <ElfContextMenuItem @select="pick(nodesInZone(project, zone.id), notesInZone(project, zone.id))">{{ L('İçindekileri seç', 'Select contents') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'note' && note">
-      <ElfContextMenuItem @select="edit('note', note.id)">Düzenle</ElfContextMenuItem>
+      <ElfContextMenuItem @select="edit('note', note.id)">{{ L('Düzenle', 'Edit') }}</ElfContextMenuItem>
       <ElfContextMenuSub>
-        <ElfContextMenuSubTrigger>Renk</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubTrigger>{{ L('Renk', 'Colour') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
           <ElfContextMenuRadioGroup :model-value="note.color ?? 'amber'" @update:model-value="recolorNote(note.id, $event as (typeof ZONE_COLORS)[number])">
             <ElfContextMenuRadioItem v-for="c in ZONE_COLORS" :key="c" :value="c">
-              <span class="mr-2 inline-block size-3" :style="{ background: `var(--color-zone-${c})` }" />{{ ZONE_NAMES[c] }}
+              <span class="mr-2 inline-block size-3" :style="{ background: `var(--color-zone-${c})` }" />{{ zoneName(c) }}
             </ElfContextMenuRadioItem>
           </ElfContextMenuRadioGroup>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem @select="duplicate()">Çoğalt<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="duplicate()">{{ L('Çoğalt', 'Duplicate') }}<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">Sil<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'canvas'">
-      <ElfContextMenuItem :disabled="!canPaste()" @select="paste(undefined, cellOf(at))">Yapıştır<ElfContextMenuShortcut>Ctrl+V</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem :disabled="!canPaste()" @select="paste(undefined, cellOf(at))">{{ L('Yapıştır', 'Paste') }}<ElfContextMenuShortcut>Ctrl+V</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuSub>
-        <ElfContextMenuSubTrigger>Alan ekle</ElfContextMenuSubTrigger>
+        <ElfContextMenuSubTrigger>{{ L('Alan ekle', 'Add zone') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
-          <ElfContextMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="newZone(z.name, z.color)">
-            <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ z.name }}
+          <ElfContextMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="newZone(z)">
+            <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ presetName(z) }}
           </ElfContextMenuItem>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem @select="newNote">Not ekle</ElfContextMenuItem>
+      <ElfContextMenuItem @select="newNote">{{ L('Not ekle', 'Add note') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem :disabled="!project.nodes.length" @select="selectAll">Tümünü seç<ElfContextMenuShortcut>Ctrl+A</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem @select="emit('fit')">Sığdır<ElfContextMenuShortcut>F</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem :disabled="!project.nodes.length" @select="selectAll">{{ L('Tümünü seç', 'Select all') }}<ElfContextMenuShortcut>Ctrl+A</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="emit('fit')">{{ L('Sığdır', 'Fit') }}<ElfContextMenuShortcut>F</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
   </ElfContextMenuContent>
 </template>

@@ -9,7 +9,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       // Fits titleTemplate before the page's useHead runs (only page: the circuit editor).
-      title: 'Devre Tasarımı',
+      title: 'ElectroWare',
       titleTemplate: '%s — ElectroWare',
       htmlAttrs: { lang: 'tr' },
       // The light theme was elfwood before ElfUI 1.x (seaelf now): carry a stored choice over before the theme loads.

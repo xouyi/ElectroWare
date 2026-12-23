@@ -1,16 +1,19 @@
 import type { ZoneColor } from '../../shared/project'
 
-/** Subsystem presets offered for zones: the name becomes the zone's name, the colour its default. */
-export const ZONE_PRESETS: { name: string; color: ZoneColor }[] = [
-  { name: 'Swerve', color: 'blue' },
-  { name: 'Shooter', color: 'red' },
-  { name: 'Intake', color: 'green' },
-  { name: 'Elevator', color: 'amber' },
-  { name: 'Climber', color: 'violet' },
-  { name: 'Kontrol', color: 'cyan' },
-  { name: 'Güç', color: 'orange' },
-  { name: 'Boş alan', color: 'slate' },
+/** Subsystem presets offered for zones: the name (in the interface language) becomes the zone's name, the colour its default. */
+export const ZONE_PRESETS: { name: string; en: string; color: ZoneColor; blank?: boolean }[] = [
+  { name: 'Swerve', en: 'Swerve', color: 'blue' },
+  { name: 'Shooter', en: 'Shooter', color: 'red' },
+  { name: 'Intake', en: 'Intake', color: 'green' },
+  { name: 'Elevator', en: 'Elevator', color: 'amber' },
+  { name: 'Climber', en: 'Climber', color: 'violet' },
+  { name: 'Kontrol', en: 'Control', color: 'cyan' },
+  { name: 'Güç', en: 'Power', color: 'orange' },
+  { name: 'Boş alan', en: 'Empty zone', color: 'slate', blank: true },
 ]
+export const presetName = (z: (typeof ZONE_PRESETS)[number]) => L(z.name, z.en)
+/** The name a zone drawn from this preset starts with. */
+export const presetZoneName = (z: (typeof ZONE_PRESETS)[number]) => (z.blank ? '' : presetName(z))
 
 export type Arm = { kind: 'zone'; name: string; color: ZoneColor } | { kind: 'note' }
 
@@ -22,7 +25,7 @@ export function useDraw() {
   return {
     armed,
     editing,
-    armZone: (name: string, color: ZoneColor) => { armed.value = { kind: 'zone', name: name === 'Boş alan' ? '' : name, color } },
+    armZone: (name: string, color: ZoneColor) => { armed.value = { kind: 'zone', name, color } },
     armNote: () => { armed.value = { kind: 'note' } },
   }
 }

@@ -1,4 +1,7 @@
 import type { ZoneColor } from '../../shared/project'
 
-/** Turkish names of the zone and note colours. */
-export const ZONE_NAMES: Record<ZoneColor, string> = { slate: 'Gri', blue: 'Mavi', green: 'Yeşil', amber: 'Sarı', red: 'Kırmızı', violet: 'Mor', orange: 'Turuncu', cyan: 'Turkuaz' }
+/** Names of the zone and note colours, in the interface language. */
+export const zoneName = (c: ZoneColor): string => ({
+  slate: L('Gri', 'Grey'), blue: L('Mavi', 'Blue'), green: L('Yeşil', 'Green'), amber: L('Sarı', 'Yellow'),
+  red: L('Kırmızı', 'Red'), violet: L('Mor', 'Purple'), orange: L('Turuncu', 'Orange'), cyan: L('Turkuaz', 'Teal'),
+})[c]

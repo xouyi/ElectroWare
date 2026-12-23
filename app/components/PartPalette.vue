@@ -9,12 +9,13 @@ const { armed, armZone, armNote } = useDraw()
 const { vueFlowRef, screenToFlowCoordinate } = useVueFlow('sim')
 const query = ref('')
 
-const TITLES: Record<(typeof PALETTE_GROUPS)[number], string> = { power: 'Güç', control: 'Kontrol', motor: 'Motor', sensor: 'Sensör', connection: 'Bağlantı' }
+const titles = (): Record<(typeof PALETTE_GROUPS)[number], string> =>
+  ({ power: L('Güç', 'Power'), control: L('Kontrol', 'Control'), motor: L('Motor', 'Motors'), sensor: L('Sensör', 'Sensors'), connection: L('Bağlantı', 'Connectors') })
 
 const groups = computed(() => {
   const q = query.value.trim().toLocaleLowerCase('tr')
   const all = Object.values(catalog).filter(d => !q || [d.name, d.abbr, d.shortName].some(t => t?.toLocaleLowerCase('tr').includes(q)))
-  return PALETTE_GROUPS.map(id => ({ id, title: TITLES[id], items: all.filter(d => paletteGroup(d) === id) })).filter(g => g.items.length)
+  return PALETTE_GROUPS.map(id => ({ id, title: titles()[id], items: all.filter(d => paletteGroup(d) === id) })).filter(g => g.items.length)
 })
 
 function onDragStart(e: DragEvent, id: string) {
@@ -33,33 +34,33 @@ function addAtCenter(d: DeviceDef) {
 
 <template>
   <div class="flex min-h-0 flex-col gap-3">
-    <h2 class="text-xs font-semibold uppercase text-muted-foreground">Parçalar</h2>
-    <ElfInput v-model="query" type="search" placeholder="Ara..." aria-label="Parça ara" />
+    <h2 class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Parçalar', 'Parts') }}</h2>
+    <ElfInput v-model="query" type="search" :placeholder="L('Ara...', 'Search...')" :aria-label="L('Parça ara', 'Search parts')" />
     <div class="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
       <section v-if="!query.trim()" class="flex flex-col gap-1">
-        <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Alanlar ve notlar</h3>
+        <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{{ L('Alanlar ve notlar', 'Zones and notes') }}</h3>
         <div class="grid grid-cols-2 gap-1">
           <button
             v-for="z in ZONE_PRESETS"
             :key="z.name"
             type="button"
             class="flex items-center gap-1.5 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent"
-            :class="armed?.kind === 'zone' && armed.name === (z.name === 'Boş alan' ? '' : z.name) ? 'border-primary' : ''"
-            :title="`${z.name}: tuvalde sürükleyerek çiz`"
-            @click="armZone(z.name, z.color)"
+            :class="armed?.kind === 'zone' && armed.name === presetZoneName(z) ? 'border-primary' : ''"
+            :title="L(`${presetName(z)}: tuvalde sürükleyerek çiz`, `${presetName(z)}: drag on the canvas to draw it`)"
+            @click="armZone(presetZoneName(z), z.color)"
           >
             <span class="size-2.5 shrink-0" :style="{ background: `var(--color-zone-${z.color})` }" />
-            <span class="min-w-0 flex-1 truncate">{{ z.name }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ presetName(z) }}</span>
           </button>
           <button
             type="button"
             class="col-span-2 flex items-center gap-1.5 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent"
             :class="armed?.kind === 'note' ? 'border-primary' : ''"
-            title="Not: tuvalde sürükleyerek çiz"
+            :title="L('Not: tuvalde sürükleyerek çiz', 'Note: drag on the canvas to draw it')"
             @click="armNote()"
           >
             <span class="size-2.5 shrink-0 bg-primary" />
-            <span class="min-w-0 flex-1 truncate">Not ekle</span>
+            <span class="min-w-0 flex-1 truncate">{{ L('Not ekle', 'Add note') }}</span>
           </button>
         </div>
       </section>
@@ -71,7 +72,7 @@ function addAtCenter(d: DeviceDef) {
           type="button"
           draggable="true"
           class="flex cursor-grab items-center gap-2 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent active:cursor-grabbing"
-          :title="`${d.name} — tıkla ya da tuvale sürükle`"
+          :title="L(`${d.name} — tıkla ya da tuvale sürükle`, `${d.name} — click or drag to the canvas`)"
           @dragstart="onDragStart($event, d.id)"
           @click="addAtCenter(d)"
         >
@@ -80,7 +81,7 @@ function addAtCenter(d: DeviceDef) {
           <span class="font-mono text-[10px] text-muted-foreground">{{ d.width }}×{{ d.height }}</span>
         </button>
       </section>
-      <p v-if="!groups.length" class="text-sm text-muted-foreground">Eşleşen parça yok.</p>
+      <p v-if="!groups.length" class="text-sm text-muted-foreground">{{ L('Eşleşen parça yok.', 'No matching part.') }}</p>
     </div>
   </div>
 </template>

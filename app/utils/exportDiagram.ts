@@ -30,7 +30,7 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
   // The pane carries the pan/zoom transform; the minimap and controls live outside it.
   const el = document.querySelector<HTMLElement>('.vue-flow__transformationpane')
   const parts = [...document.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-zone-head > div, .sim-note')]
-  if (!el || !parts.length) throw new Error('Dışa aktarılacak devre yok.')
+  if (!el || !parts.length) throw new Error(L('Dışa aktarılacak devre yok.', 'There is no circuit to export.'))
   // Bounds come from the rendered DOM (nodes and wire paths, rotation included), converted from screen to flow pixels.
   const pane = el.getBoundingClientRect()
   const zoom = pane.width / el.offsetWidth

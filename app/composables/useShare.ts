@@ -23,7 +23,7 @@ export function useShare(opened: () => void) {
     const data = shareData(location.hash)
     if (data === undefined) return
     let p: Project
-    try { p = await decodeShare(data) } catch (e) {
+    try { p = await decodeShare(data, uiLang.value) } catch (e) {
       clearHash()
       toast((e as Error).message, { variant: 'destructive' })
       return
@@ -47,8 +47,8 @@ export function useShare(opened: () => void) {
   async function copyLink() {
     const link = `${location.origin}${location.pathname}${SHARE_PARAM}${await encodeShare(project.value)}`
     try { await navigator.clipboard.writeText(link) } catch { manualLink.value = link; return }
-    if (link.length > SHARE_WARN) toast(`Bağlantı kopyalandı ama çok uzun (${link.length} karakter): bazı uygulamalar keser. "Dışa Aktar → Proje (JSON)" ile dosyayı göndermek daha güvenli.`, { duration: 10_000 })
-    else toast(`Bağlantı kopyalandı (${link.length} karakter).`)
+    if (link.length > SHARE_WARN) toast(L(`Bağlantı kopyalandı ama çok uzun (${link.length} karakter): bazı uygulamalar keser. "Dışa Aktar → Proje (JSON)" ile dosyayı göndermek daha güvenli.`, `Link copied, but it is very long (${link.length} characters): some apps cut it off. Sending the file with “Export → Project (JSON)” is safer.`), { duration: 10_000 })
+    else toast(L(`Bağlantı kopyalandı (${link.length} karakter).`, `Link copied (${link.length} characters).`))
   }
 
   onMounted(() => { void openLink(); window.addEventListener('hashchange', openLink) })

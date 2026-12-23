@@ -13,9 +13,10 @@ const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
 
 const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, align, distribute, copySelection, duplicate } = useProject()
 const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
-const ALIGN = [
-  ['left', 'Sol'], ['hcenter', 'Yatay orta'], ['right', 'Sağ'], ['top', 'Üst'], ['vcenter', 'Dikey orta'], ['bottom', 'Alt'],
-] as const
+const ALIGN = computed(() => [
+  ['left', L('Sol', 'Left')], ['hcenter', L('Yatay orta', 'Centre H')], ['right', L('Sağ', 'Right')],
+  ['top', L('Üst', 'Top')], ['vcenter', L('Dikey orta', 'Middle V')], ['bottom', L('Alt', 'Bottom')],
+] as const)
 const zone = computed(() => project.value.zones?.find(z => z.id === selection.value.zoneId))
 const note = computed(() => project.value.notes?.find(n => n.id === selection.value.noteId))
 const inZone = computed(() => (zone.value ? nodesInZone(project.value, zone.value.id) : []).map((id) => {
@@ -36,9 +37,9 @@ const splicing = computed(() => {
   const w = wire.value
   if (!w) return undefined
   const dev = spliceDevice(project.value, w), mate = pairOf(project.value, w)
-  return { why: spliceRefusal(project.value, w.id), name: dev ? spliceName(dev) : '', pair: !!mate && !spliceRefusal(project.value, mate.id) }
+  return { why: spliceRefusal(project.value, w.id, uiLang.value), name: dev ? spliceName(dev) : '', pair: !!mate && !spliceRefusal(project.value, mate.id) }
 })
-const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id) : undefined))
+const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id, true, uiLang.value) : undefined))
 // A PDH has 24 slots: list the ones in use (fused or wired) unless the user asks for all of them.
 const allSlots = ref(false)
 const wiredGroups = computed(() => {
@@ -87,6 +88,8 @@ const onCanId = (e: Event) => {
 const onSlot = (slotId: string, v: unknown) => {
   if (node.value) setSlot(node.value.id, slotId, v === NONE ? undefined : Number(v))
 }
+const groupCounts = (g: { nodes: number; notes: number }) =>
+  [g.nodes && `${g.nodes} ${L('parça', 'parts')}`, g.notes && `${g.notes} ${L('not', 'notes')}`].filter(Boolean).join(', ')
 </script>
 
 <template>
@@ -97,14 +100,14 @@ const onSlot = (slotId: string, v: unknown) => {
       </div>
       <div class="font-semibold">{{ def.name }}</div>
       <div class="text-xs text-muted-foreground">{{ vendorOf(def.id) }}</div>
-      <p v-if="def.description" class="text-xs text-muted-foreground">{{ def.description }}</p>
+      <p v-if="def.description" class="text-xs text-muted-foreground">{{ L(def.description, def.descriptionEn ?? def.description) }}</p>
       <div v-if="def.hint" class="flex flex-col gap-1">
-        <div class="text-xs font-semibold uppercase text-muted-foreground">Nasıl bağlanır</div>
-        <p class="text-xs">{{ def.hint }}</p>
+        <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Nasıl bağlanır', 'How to wire it') }}</div>
+        <p class="text-xs">{{ L(def.hint, def.hintEn ?? def.hint) }}</p>
       </div>
-      <ElfField label="Etiket">
+      <ElfField :label="L('Etiket', 'Label')">
         <ElfFieldControl>
-          <ElfInput :model-value="node.label ?? ''" maxlength="40" placeholder="Örn. Sol sürüş" @change="onLabel" />
+          <ElfInput :model-value="node.label ?? ''" maxlength="40" :placeholder="L('Örn. Sol sürüş', 'e.g. Left drive')" @change="onLabel" />
         </ElfFieldControl>
       </ElfField>
       <ElfField v-if="hasCan" label="CAN ID (0–62)">
@@ -114,14 +117,14 @@ const onSlot = (slotId: string, v: unknown) => {
       </ElfField>
       <label v-if="def.canTermination === 'switch'" class="flex items-center gap-2">
         <ElfSwitch :model-value="node.termination ?? false" @update:model-value="patchNode(node.id, { termination: $event })" />
-        CAN sonlandırma (120 Ω)
+        {{ L('CAN sonlandırma (120 Ω)', 'CAN bus termination (120 Ω)') }}
       </label>
       <div v-if="def.slots?.length" class="flex flex-col gap-2">
-        <div class="text-xs font-semibold uppercase text-muted-foreground">Yuvalar</div>
-        <p v-if="!usedSlots.length" class="text-xs text-muted-foreground">Kablolu kanal yok.</p>
+        <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Yuvalar', 'Slots') }}</div>
+        <p v-if="!usedSlots.length" class="text-xs text-muted-foreground">{{ L('Kablolu kanal yok.', 'No wired channel.') }}</p>
         <!-- A row per slot; its dropdown mounts only when opened (a PDH lists up to 24 and mounting them all took ~200 ms). -->
         <div v-for="s in usedSlots" :key="s.id" class="flex flex-col gap-1">
-          <span class="text-sm">{{ s.id.toUpperCase() }} · {{ s.type === 'ato' ? 'Şalter' : 'Sigorta' }}{{ s.switched ? ' · anahtarlı' : '' }}</span>
+          <span class="text-sm">{{ s.id.toUpperCase() }} · {{ s.type === 'ato' ? L('Şalter', 'Breaker') : L('Sigorta', 'Fuse') }}{{ s.switched ? L(' · anahtarlı', ' · switched') : '' }}</span>
           <ElfSelect
             v-if="openSlot === s.id"
             :model-value="String(node.slots?.[s.id] ?? NONE)"
@@ -129,9 +132,9 @@ const onSlot = (slotId: string, v: unknown) => {
             @update:model-value="onSlot(s.id, $event)"
             @update:open="!$event && closeSlot()"
           >
-            <ElfSelectTrigger class="w-full" :aria-label="`${s.id} ${s.type === 'ato' ? 'şalter' : 'sigorta'}`"><ElfSelectValue /></ElfSelectTrigger>
+            <ElfSelectTrigger class="w-full" :aria-label="`${s.id} ${s.type === 'ato' ? L('şalter', 'breaker') : L('sigorta', 'fuse')}`"><ElfSelectValue /></ElfSelectTrigger>
             <ElfSelectContent>
-              <ElfSelectItem :value="NONE">Yok</ElfSelectItem>
+              <ElfSelectItem :value="NONE">{{ L('Yok', 'None') }}</ElfSelectItem>
               <ElfSelectItem v-for="a in ampOptions(s.type, node.slots?.[s.id])" :key="a" :value="String(a)">{{ a }} A</ElfSelectItem>
             </ElfSelectContent>
           </ElfSelect>
@@ -139,31 +142,31 @@ const onSlot = (slotId: string, v: unknown) => {
             v-else
             type="button"
             class="flex h-9 w-full items-center justify-between border border-input bg-transparent px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            :aria-label="`${s.id} ${s.type === 'ato' ? 'şalter' : 'sigorta'}: ${node.slots?.[s.id] ? `${node.slots[s.id]} A` : 'yok'}`"
+            :aria-label="`${s.id} ${s.type === 'ato' ? L('şalter', 'breaker') : L('sigorta', 'fuse')}: ${node.slots?.[s.id] ? `${node.slots[s.id]} A` : L('yok', 'none')}`"
             @click="openSlot = s.id"
           >
-            <span :class="node.slots?.[s.id] ? '' : 'text-muted-foreground'">{{ node.slots?.[s.id] ? `${node.slots[s.id]} A` : 'Yok' }}</span>
+            <span :class="node.slots?.[s.id] ? '' : 'text-muted-foreground'">{{ node.slots?.[s.id] ? `${node.slots[s.id]} A` : L('Yok', 'None') }}</span>
             <span aria-hidden="true" class="text-muted-foreground">▾</span>
           </button>
         </div>
-        <ElfButton v-if="canSuggest" variant="outline" size="sm" class="self-start" title="Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar" @click="suggestFuses">Önerilen sigortaları tak</ElfButton>
-        <ElfButton v-if="usedSlots.length < def.slots.length" variant="ghost" size="sm" class="self-start" @click="allSlots = true">Tüm yuvaları göster ({{ def.slots.length }})</ElfButton>
+        <ElfButton v-if="canSuggest" variant="outline" size="sm" class="self-start" :title="L('Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar', 'Puts a suitable fuse in every wired channel that has none')" @click="suggestFuses">{{ L('Önerilen sigortaları tak', 'Fit suggested fuses') }}</ElfButton>
+        <ElfButton v-if="usedSlots.length < def.slots.length" variant="ghost" size="sm" class="self-start" @click="allSlots = true">{{ L('Tüm yuvaları göster', 'Show all slots') }} ({{ def.slots.length }})</ElfButton>
       </div>
-      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Parçayı sil</ElfButton>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Parçayı sil', 'Delete part') }}</ElfButton>
     </template>
 
     <template v-else-if="wire">
-      <div class="font-semibold">{{ info?.title ?? 'Kablo' }}</div>
+      <div class="font-semibold">{{ info?.title ?? L('Kablo', 'Wire') }}</div>
       <div v-if="info" class="flex flex-col gap-1 text-xs">
-        <div><span class="text-muted-foreground">Nereden:</span> {{ info.from }}</div>
-        <div><span class="text-muted-foreground">Nereye:</span> {{ info.to }}</div>
+        <div><span class="text-muted-foreground">{{ L('Nereden:', 'From:') }}</span> {{ info.from }}</div>
+        <div><span class="text-muted-foreground">{{ L('Nereye:', 'To:') }}</span> {{ info.to }}</div>
         <div class="flex items-center gap-1.5">
           <span class="inline-block size-3 border border-border" :style="{ background: `var(--color-wire-${info.colorId})` }" />
           {{ info.awg }} AWG · {{ info.colorName }}
         </div>
-        <div v-if="info.fuse"><span class="text-muted-foreground">Koruma:</span> {{ info.fuse }}</div>
+        <div v-if="info.fuse"><span class="text-muted-foreground">{{ L('Koruma:', 'Protection:') }}</span> {{ info.fuse }}</div>
       </div>
-      <ElfField label="Kalınlık (AWG)">
+      <ElfField :label="L('Kalınlık (AWG)', 'Gauge (AWG)')">
         <ElfSelect :model-value="String(wire.awg)" @update:model-value="patchWire(wire.id, { awg: Number($event) })">
           <ElfFieldControl>
             <ElfSelectTrigger class="w-full" aria-label="AWG"><ElfSelectValue /></ElfSelectTrigger>
@@ -173,39 +176,39 @@ const onSlot = (slotId: string, v: unknown) => {
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>
-      <p v-if="info?.fixedColor" class="text-xs text-muted-foreground">Ethernet kablosunun rengi sabittir (turkuaz).</p>
-      <ElfField v-else label="Renk">
+      <p v-if="info?.fixedColor" class="text-xs text-muted-foreground">{{ L('Ethernet kablosunun rengi sabittir (turkuaz).', 'The colour of an Ethernet cable is fixed (teal).') }}</p>
+      <ElfField v-else :label="L('Renk', 'Colour')">
         <ElfSelect :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
           <ElfFieldControl>
-            <ElfSelectTrigger class="w-full" aria-label="Renk"><ElfSelectValue /></ElfSelectTrigger>
+            <ElfSelectTrigger class="w-full" :aria-label="L('Renk', 'Colour')"><ElfSelectValue /></ElfSelectTrigger>
           </ElfFieldControl>
           <ElfSelectContent>
             <ElfSelectItem v-for="c in WIRE_COLORS" :key="c.id" :value="c.id">
-              <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ c.name }}
+              <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ L(c.name, c.en) }}
             </ElfSelectItem>
           </ElfSelectContent>
         </ElfSelect>
       </ElfField>
-      <ElfButton v-if="wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">Rotayı sıfırla</ElfButton>
+      <ElfButton v-if="wire.waypoints.length" variant="outline" size="sm" class="self-start" @click="patchWire(wire.id, { waypoints: [] })">{{ L('Rotayı sıfırla', 'Reset route') }}</ElfButton>
       <div class="flex flex-col gap-1">
         <div class="flex flex-wrap gap-2">
-          <ElfButton variant="outline" size="sm" :disabled="!!splicing?.why" :title="splicing?.why ?? `Kabloyu ortasından kesip ${splicing?.name} takar; üçüncü giriş dal için boş kalır`" @click="emit('splice', wire.id, false)">Ek yap</ElfButton>
-          <ElfButton v-if="splicing?.pair" variant="outline" size="sm" title="Çiftin iki kablosuna da ek yapar" @click="emit('splice', wire.id, true)">Çifte ek yap</ElfButton>
+          <ElfButton variant="outline" size="sm" :disabled="!!splicing?.why" :title="splicing?.why ?? L(`Kabloyu ortasından kesip ${splicing?.name} takar; üçüncü giriş dal için boş kalır`, `Cuts the wire in the middle and adds a ${splicing?.name}; the third port stays free for a branch`)" @click="emit('splice', wire.id, false)">{{ L('Ek yap', 'Splice') }}</ElfButton>
+          <ElfButton v-if="splicing?.pair" variant="outline" size="sm" :title="L('Çiftin iki kablosuna da ek yapar', 'Splices both wires of the pair')" @click="emit('splice', wire.id, true)">{{ L('Çifte ek yap', 'Splice the pair') }}</ElfButton>
         </div>
-        <p v-if="splicing?.why" class="text-xs text-muted-foreground">Ek yapılamaz: {{ splicing.why }}</p>
+        <p v-if="splicing?.why" class="text-xs text-muted-foreground">{{ L('Ek yapılamaz:', 'Cannot splice:') }} {{ splicing.why }}</p>
       </div>
-      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Sil</ElfButton>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Sil', 'Delete') }}</ElfButton>
     </template>
 
     <template v-else-if="zone">
-      <div class="font-semibold">Alan</div>
-      <ElfField label="Ad">
+      <div class="font-semibold">{{ L('Alan', 'Zone') }}</div>
+      <ElfField :label="L('Ad', 'Name')">
         <ElfFieldControl>
           <ElfInput :model-value="zone.name" maxlength="40" @change="renameZone(zone.id, ($event.target as HTMLInputElement).value)" />
         </ElfFieldControl>
       </ElfField>
       <div class="flex flex-col gap-1">
-        <span class="text-sm">Renk</span>
+        <span class="text-sm">{{ L('Renk', 'Colour') }}</span>
         <div class="flex gap-1">
           <button
             v-for="c in ZONE_COLORS"
@@ -214,44 +217,44 @@ const onSlot = (slotId: string, v: unknown) => {
             class="size-6 border-2"
             :class="(zone.color ?? 'slate') === c ? 'border-foreground' : 'border-transparent'"
             :style="{ background: `var(--color-zone-${c})` }"
-            :aria-label="ZONE_NAMES[c]"
-            :title="ZONE_NAMES[c]"
+            :aria-label="zoneName(c)"
+            :title="zoneName(c)"
             @click="recolorZone(zone.id, c)"
           />
         </div>
       </div>
-      <ElfField label="Açıklama">
+      <ElfField :label="L('Açıklama', 'Description')">
         <ElfFieldControl>
-          <ElfInput :model-value="zone.description ?? ''" maxlength="120" placeholder="Örn. İki flywheel, bir hood" @change="describeZone(zone.id, ($event.target as HTMLInputElement).value)" />
+          <ElfInput :model-value="zone.description ?? ''" maxlength="120" :placeholder="L('Örn. İki flywheel, bir hood', 'e.g. Two flywheels, one hood')" @change="describeZone(zone.id, ($event.target as HTMLInputElement).value)" />
         </ElfFieldControl>
       </ElfField>
       <div class="flex flex-col gap-1">
-        <div class="text-xs font-semibold uppercase text-muted-foreground">İçindeki parçalar ({{ inZone.length }})</div>
+        <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('İçindeki parçalar', 'Parts inside') }} ({{ inZone.length }})</div>
         <ul v-if="inZone.length" class="flex flex-col gap-0.5 text-xs">
           <li v-for="x in inZone" :key="x.id" class="truncate border border-border px-1.5 py-0.5">{{ x.text }}</li>
         </ul>
-        <p v-else class="text-xs text-muted-foreground">Bu alanda henüz parça yok.</p>
+        <p v-else class="text-xs text-muted-foreground">{{ L('Bu alanda henüz parça yok.', 'No parts in this zone yet.') }}</p>
       </div>
-      <p class="text-xs text-muted-foreground">Alanı adından ya da kenarından sürükleyerek taşı; içindeki parçalar ve notlar da taşınır. Kenar ve köşelerden boyutlandır. Silmek yalnızca alanı kaldırır.</p>
-      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Alanı sil</ElfButton>
+      <p class="text-xs text-muted-foreground">{{ L('Alanı adından ya da kenarından sürükleyerek taşı; içindeki parçalar ve notlar da taşınır. Kenar ve köşelerden boyutlandır. Silmek yalnızca alanı kaldırır.', 'Drag the zone by its name or edge; the parts and notes inside move with it. Resize from edges and corners. Deleting removes only the zone.') }}</p>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Alanı sil', 'Delete zone') }}</ElfButton>
     </template>
 
     <template v-else-if="note">
-      <div class="font-semibold">Not</div>
-      <ElfField label="Metin">
+      <div class="font-semibold">{{ L('Not', 'Note') }}</div>
+      <ElfField :label="L('Metin', 'Text')">
         <ElfFieldControl>
           <textarea
             :value="note.text"
             maxlength="500"
             rows="5"
             class="w-full resize-y border border-input bg-transparent px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Not metni"
+            :aria-label="L('Not metni', 'Note text')"
             @change="setNoteText(note.id, ($event.target as HTMLTextAreaElement).value)"
           />
         </ElfFieldControl>
       </ElfField>
       <div class="flex flex-col gap-1">
-        <span class="text-sm">Renk</span>
+        <span class="text-sm">{{ L('Renk', 'Colour') }}</span>
         <div class="flex gap-1">
           <button
             v-for="c in ZONE_COLORS"
@@ -260,45 +263,45 @@ const onSlot = (slotId: string, v: unknown) => {
             class="size-6 border-2"
             :class="(note.color ?? 'amber') === c ? 'border-foreground' : 'border-transparent'"
             :style="{ background: `var(--color-zone-${c})` }"
-            :aria-label="ZONE_NAMES[c]"
-            :title="ZONE_NAMES[c]"
+            :aria-label="zoneName(c)"
+            :title="zoneName(c)"
             @click="recolorNote(note.id, c)"
           />
         </div>
       </div>
-      <p class="text-xs text-muted-foreground">Çift tıklayarak tuvalde yaz, sürükleyerek taşı, sağ alt köşeden boyutlandır.</p>
-      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">Notu sil</ElfButton>
+      <p class="text-xs text-muted-foreground">{{ L('Çift tıklayarak tuvalde yaz, sürükleyerek taşı, sağ alt köşeden boyutlandır.', 'Double-click to write on the canvas, drag to move, resize from the bottom right corner.') }}</p>
+      <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Notu sil', 'Delete note') }}</ElfButton>
     </template>
 
     <template v-else-if="group">
-      <div class="font-semibold">{{ [group.nodes && `${group.nodes} parça`, group.notes && `${group.notes} not`].filter(Boolean).join(', ') }} seçili</div>
-      <p class="text-xs text-muted-foreground">Seçili bir parçayı sürükleyince hepsi birlikte taşınır; aralarındaki kablolar da gelir. Oklarla bir kare kaydır.</p>
+      <div class="font-semibold">{{ groupCounts(group) }} {{ L('seçili', 'selected') }}</div>
+      <p class="text-xs text-muted-foreground">{{ L('Seçili bir parçayı sürükleyince hepsi birlikte taşınır; aralarındaki kablolar da gelir. Oklarla bir kare kaydır.', 'Drag any selected part to move them all, wires between them included. Arrow keys nudge by one square.') }}</p>
       <div class="flex flex-col gap-1">
-        <div class="text-xs font-semibold uppercase text-muted-foreground">Hizala</div>
+        <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Hizala', 'Align') }}</div>
         <div class="grid grid-cols-3 gap-1">
           <ElfButton v-for="[m, t] in ALIGN" :key="m" variant="outline" size="sm" @click="align(m)">{{ t }}</ElfButton>
         </div>
       </div>
       <div class="flex flex-col gap-1">
-        <div class="text-xs font-semibold uppercase text-muted-foreground">Dağıt</div>
+        <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Dağıt', 'Distribute') }}</div>
         <div class="grid grid-cols-2 gap-1">
-          <ElfButton variant="outline" size="sm" :disabled="group.nodes + group.notes < 3" title="Aralıkları eşitle (en az 3 öğe)" @click="distribute('x')">Yatay</ElfButton>
-          <ElfButton variant="outline" size="sm" :disabled="group.nodes + group.notes < 3" title="Aralıkları eşitle (en az 3 öğe)" @click="distribute('y')">Dikey</ElfButton>
+          <ElfButton variant="outline" size="sm" :disabled="group.nodes + group.notes < 3" :title="L('Aralıkları eşitle (en az 3 öğe)', 'Equalise spacing (3 items or more)')" @click="distribute('x')">{{ L('Yatay', 'Horizontal') }}</ElfButton>
+          <ElfButton variant="outline" size="sm" :disabled="group.nodes + group.notes < 3" :title="L('Aralıkları eşitle (en az 3 öğe)', 'Equalise spacing (3 items or more)')" @click="distribute('y')">{{ L('Dikey', 'Vertical') }}</ElfButton>
         </div>
       </div>
       <div class="flex flex-wrap gap-1">
-        <ElfButton variant="outline" size="sm" title="Ctrl+C" @click="copySelection()">Kopyala</ElfButton>
-        <ElfButton variant="outline" size="sm" title="Ctrl+D" @click="duplicate">Çoğalt</ElfButton>
-        <ElfButton variant="destructive" size="sm" title="Delete" @click="deleteSelection">Sil</ElfButton>
+        <ElfButton variant="outline" size="sm" title="Ctrl+C" @click="copySelection()">{{ L('Kopyala', 'Copy') }}</ElfButton>
+        <ElfButton variant="outline" size="sm" title="Ctrl+D" @click="duplicate">{{ L('Çoğalt', 'Duplicate') }}</ElfButton>
+        <ElfButton variant="destructive" size="sm" title="Delete" @click="deleteSelection">{{ L('Sil', 'Delete') }}</ElfButton>
       </div>
     </template>
 
     <template v-else>
       <div>
-        <div class="text-xs text-muted-foreground">Proje</div>
+        <div class="text-xs text-muted-foreground">{{ L('Proje', 'Project') }}</div>
         <div class="font-semibold">{{ project.name }}</div>
       </div>
-      <p class="text-xs text-muted-foreground">Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç. Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle.</p>
+      <p class="text-xs text-muted-foreground">{{ L('Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç. Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle.', 'Select a part, wire, zone or note to edit it. For several parts Shift+click, or Shift+drag on empty canvas.') }}</p>
     </template>
   </div>
 </template>

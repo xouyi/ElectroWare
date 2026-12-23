@@ -1,5 +1,5 @@
 <script setup lang="ts">
-useHead({ title: 'Devre Tasarımı' })
+useHead({ title: () => L('Devre Tasarımı', 'Circuit design') })
 
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
@@ -39,7 +39,7 @@ const onRename = (e: Event) => {
 }
 
 const run = async (job: () => Promise<void>) => {
-  try { await job() } catch (e) { toast((e as Error).message || 'Dışa aktarma başarısız.', { variant: 'destructive' }) }
+  try { await job() } catch (e) { toast((e as Error).message || L('Dışa aktarma başarısız.', 'Export failed.'), { variant: 'destructive' }) }
 }
 
 function save(text: string, type: string, name: string) {
@@ -49,7 +49,7 @@ function save(text: string, type: string, name: string) {
 }
 const saveProject = () => save(exportJson(), 'application/json', `${slug(project.value.name)}.json`)
 const routes = () => canvas.value?.routes ?? new Map<string, Pt[]>()
-const saveBom = () => save(bomCsv(project.value, routes(), unit.value), 'text/csv;charset=utf-8', `${slug(project.value.name)}-malzeme-listesi.csv`)
+const saveBom = () => save(bomCsv(project.value, routes(), unit.value, uiLang.value), 'text/csv;charset=utf-8', L(`${slug(project.value.name)}-malzeme-listesi.csv`, `${slug(project.value.name)}-parts-list.csv`))
 
 const print = () => run(async () => {
   // An empty canvas still prints its (empty) sheet, just without a diagram.
@@ -71,7 +71,10 @@ async function onFile(e: Event) {
   canvas.value?.fitView()
 }
 
-let start: () => Project = emptyProject
+const blank = () => emptyProject(uiLang.value)
+const swerve = () => swerveRobot(uiLang.value)
+const subsystems = () => subsystemRobot(uiLang.value)
+let start: () => Project = blank
 async function openNew() {
   newProject(start)
   await nextTick()
@@ -82,6 +85,8 @@ function askNew(next: () => Project) {
   if (project.value.nodes.length) confirmNew.value = true
   else openNew()
 }
+// A local binding: a template cannot assign to an auto-imported ref.
+const lang = uiLang
 </script>
 
 <template>
@@ -97,72 +102,78 @@ function askNew(next: () => Project) {
         :model-value="project.name"
         class="h-8 w-56"
         maxlength="60"
-        aria-label="Proje adı"
+        :aria-label="L('Proje adı', 'Project name')"
         @change="onRename"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
       <div class="ml-auto flex items-center gap-2">
-        <ElfButton variant="ghost" size="sm" :disabled="!canUndo" title="Geri Al (Ctrl+Z)" @click="undo">Geri Al</ElfButton>
-        <ElfButton variant="ghost" size="sm" :disabled="!canRedo" title="Yinele (Ctrl+Y)" @click="redo">Yinele</ElfButton>
+        <ElfButton variant="ghost" size="sm" :disabled="!canUndo" :title="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" @click="undo">{{ L('Geri Al', 'Undo') }}</ElfButton>
+        <ElfButton variant="ghost" size="sm" :disabled="!canRedo" :title="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" @click="redo">{{ L('Yinele', 'Redo') }}</ElfButton>
         <label class="ml-2 flex items-center gap-2 text-sm text-muted-foreground">
           <ElfSwitch v-model="paired" size="sm" />
-          Çift kablo
+          {{ L('Çift kablo', 'Paired wires') }}
         </label>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
-            <ElfButton :variant="armed ? 'default' : 'outline'" size="sm" title="Alt sistem alanı ya da not çiz">Alan / Not</ElfButton>
+            <ElfButton :variant="armed ? 'default' : 'outline'" size="sm" :title="L('Alt sistem alanı ya da not çiz', 'Draw a subsystem zone or a note')">{{ L('Alan / Not', 'Zone / Note') }}</ElfButton>
           </ElfDropdownMenuTrigger>
           <ElfDropdownMenuContent align="end" class="w-48">
-            <ElfDropdownMenuLabel>Alan çiz</ElfDropdownMenuLabel>
-            <ElfDropdownMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="armZone(z.name, z.color)">
-              <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ z.name }}
+            <ElfDropdownMenuLabel>{{ L('Alan çiz', 'Draw zone') }}</ElfDropdownMenuLabel>
+            <ElfDropdownMenuItem v-for="z in ZONE_PRESETS" :key="z.name" @select="armZone(presetZoneName(z), z.color)">
+              <span class="mr-2 inline-block size-2.5" :style="{ background: `var(--color-zone-${z.color})` }" />{{ presetName(z) }}
             </ElfDropdownMenuItem>
             <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuItem @select="armNote()">Not ekle</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="armNote()">{{ L('Not ekle', 'Add note') }}</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
-        <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" @click="guideOpen = !guideOpen">Rehber</ElfButton>
-        <ElfButton size="sm" @click="runValidation">Doğrula</ElfButton>
+        <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
+        <ElfButton size="sm" @click="runValidation">{{ L('Doğrula', 'Check') }}</ElfButton>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">Yeni</ElfButton>
+            <ElfButton variant="outline" size="sm">{{ L('Yeni', 'New') }}</ElfButton>
           </ElfDropdownMenuTrigger>
           <ElfDropdownMenuContent align="end" class="w-48">
-            <ElfDropdownMenuItem @select="askNew(emptyProject)">Boş proje</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(swerveRobot)">Örnek: Swerve şasi</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(subsystemRobot)">Örnek: Shooter ve intake</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Boş proje', 'Empty project') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(subsystems)">{{ L('Örnek: Shooter ve intake', 'Example: Shooter and intake') }}</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
-        <ElfButton variant="outline" size="sm" @click="fileInput?.click()">Aç</ElfButton>
-        <ElfButton variant="outline" size="sm" title="Projeyi içeren bağlantıyı kopyala" @click="copyLink">Paylaş</ElfButton>
+        <ElfButton variant="outline" size="sm" @click="fileInput?.click()">{{ L('Aç', 'Open') }}</ElfButton>
+        <ElfButton variant="outline" size="sm" :title="L('Projeyi içeren bağlantıyı kopyala', 'Copy a link that contains the project')" @click="copyLink">{{ L('Paylaş', 'Share') }}</ElfButton>
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">Ayarlar</ElfButton>
+            <ElfButton variant="outline" size="sm">{{ L('Ayarlar', 'Settings') }}</ElfButton>
           </ElfDropdownMenuTrigger>
           <ElfDropdownMenuContent align="end" class="w-52">
-            <ElfDropdownMenuLabel>Ölçü birimi</ElfDropdownMenuLabel>
+            <ElfDropdownMenuLabel>{{ L('Ölçü birimi', 'Unit') }}</ElfDropdownMenuLabel>
             <ElfDropdownMenuRadioGroup v-model="unit">
-              <ElfDropdownMenuRadioItem value="metric">Metrik (mm / cm)</ElfDropdownMenuRadioItem>
-              <ElfDropdownMenuRadioItem value="inch">İnç</ElfDropdownMenuRadioItem>
+              <ElfDropdownMenuRadioItem value="metric">{{ L('Metrik (mm / cm)', 'Metric (mm / cm)') }}</ElfDropdownMenuRadioItem>
+              <ElfDropdownMenuRadioItem value="inch">{{ L('İnç', 'Inch') }}</ElfDropdownMenuRadioItem>
+            </ElfDropdownMenuRadioGroup>
+            <ElfDropdownMenuSeparator />
+            <ElfDropdownMenuLabel>Dil / Language</ElfDropdownMenuLabel>
+            <ElfDropdownMenuRadioGroup v-model="lang">
+              <ElfDropdownMenuRadioItem value="tr">Türkçe</ElfDropdownMenuRadioItem>
+              <ElfDropdownMenuRadioItem value="en">English</ElfDropdownMenuRadioItem>
             </ElfDropdownMenuRadioGroup>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
         <ThemeToggle />
         <ElfDropdownMenu>
           <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">Dışa Aktar</ElfButton>
+            <ElfButton variant="outline" size="sm">{{ L('Dışa Aktar', 'Export') }}</ElfButton>
           </ElfDropdownMenuTrigger>
           <ElfDropdownMenuContent align="end" class="w-56">
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">PNG (açık zemin)</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">SVG (açık zemin)</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="print">Yazdır / PDF</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="saveBom">Malzeme listesi (CSV)</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="saveProject">Proje (JSON)</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">{{ L('PNG (açık zemin)', 'PNG (light background)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">{{ L('SVG (açık zemin)', 'SVG (light background)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="print">{{ L('Yazdır / PDF', 'Print / PDF') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="saveBom">{{ L('Malzeme listesi (CSV)', 'Parts list (CSV)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="saveProject">{{ L('Proje (JSON)', 'Project (JSON)') }}</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
-        <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" aria-label="Proje dosyası seç" @change="onFile">
+        <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" :aria-label="L('Proje dosyası seç', 'Choose a project file')" @change="onFile">
       </div>
     </header>
     <div class="grid min-h-0 flex-1" :class="guideOpen ? 'grid-cols-[16rem_1fr_26rem]' : 'grid-cols-[16rem_1fr_20rem]'">
@@ -178,11 +189,11 @@ function askNew(next: () => Project) {
       <!-- The inspector takes the column; findings stay a short bar until there is something to list. -->
       <aside v-else class="flex min-h-0 flex-col border-l border-border">
         <section class="min-h-0 flex-1 overflow-y-auto p-3">
-          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Seçili öğe</h2>
+          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">{{ L('Seçili öğe', 'Selection') }}</h2>
           <InspectorPanel @splice="(id, pair) => canvas?.spliceMid(id, pair)" />
         </section>
         <section class="max-h-[45%] min-h-0 shrink-0 overflow-y-auto border-t border-border p-3">
-          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">Bulgular</h2>
+          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">{{ L('Bulgular', 'Findings') }}</h2>
           <FindingsPanel @focus="canvas?.focusNode($event)" />
         </section>
       </aside>
@@ -194,14 +205,14 @@ function askNew(next: () => Project) {
   <ElfAlertDialog v-model:open="confirmNew">
     <ElfAlertDialogContent>
       <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>Yeni proje açılsın mı?</ElfAlertDialogTitle>
+        <ElfAlertDialogTitle>{{ L('Yeni proje açılsın mı?', 'Start a new project?') }}</ElfAlertDialogTitle>
         <ElfAlertDialogDescription>
-          Mevcut devre tuvalden kaldırılır. Pişman olursan "Geri Al" ile geri getirebilirsin.
+          {{ L('Mevcut devre tuvalden kaldırılır. Pişman olursan "Geri Al" ile geri getirebilirsin.', 'The current circuit is removed from the canvas. You can bring it back with “Undo”.') }}
         </ElfAlertDialogDescription>
       </ElfAlertDialogHeader>
       <ElfAlertDialogFooter>
-        <ElfAlertDialogCancel>Vazgeç</ElfAlertDialogCancel>
-        <ElfAlertDialogAction @click="openNew">Yeni proje</ElfAlertDialogAction>
+        <ElfAlertDialogCancel>{{ L('Vazgeç', 'Cancel') }}</ElfAlertDialogCancel>
+        <ElfAlertDialogAction @click="openNew">{{ L('Yeni proje', 'New project') }}</ElfAlertDialogAction>
       </ElfAlertDialogFooter>
     </ElfAlertDialogContent>
   </ElfAlertDialog>
@@ -209,14 +220,14 @@ function askNew(next: () => Project) {
   <ElfAlertDialog :open="!!incoming" @update:open="v => v || dismiss()">
     <ElfAlertDialogContent>
       <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>Bağlantıdaki proje açılsın mı?</ElfAlertDialogTitle>
+        <ElfAlertDialogTitle>{{ L('Bağlantıdaki proje açılsın mı?', 'Open the project from the link?') }}</ElfAlertDialogTitle>
         <ElfAlertDialogDescription>
-          "{{ incoming?.name }}" açılırsa bu tarayıcıdaki "{{ project.name }}" projesinin yerini alır.
+          {{ L(`“${incoming?.name}” açılırsa bu tarayıcıdaki “${project.name}” projesinin yerini alır.`, `Opening “${incoming?.name}” replaces the project “${project.name}” saved in this browser.`) }}
         </ElfAlertDialogDescription>
       </ElfAlertDialogHeader>
       <ElfAlertDialogFooter>
-        <ElfAlertDialogCancel>Kendi projemde kal</ElfAlertDialogCancel>
-        <ElfAlertDialogAction @click="answer(true)">Bağlantıdaki projeyi aç</ElfAlertDialogAction>
+        <ElfAlertDialogCancel>{{ L('Kendi projemde kal', 'Keep my project') }}</ElfAlertDialogCancel>
+        <ElfAlertDialogAction @click="answer(true)">{{ L('Bağlantıdaki projeyi aç', 'Open the linked project') }}</ElfAlertDialogAction>
       </ElfAlertDialogFooter>
     </ElfAlertDialogContent>
   </ElfAlertDialog>
@@ -224,12 +235,12 @@ function askNew(next: () => Project) {
   <ElfAlertDialog :open="!!manualLink" @update:open="v => v || (manualLink = '')">
     <ElfAlertDialogContent>
       <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>Bağlantıyı kopyala</ElfAlertDialogTitle>
-        <ElfAlertDialogDescription>Tarayıcı panoya yazmaya izin vermedi ({{ manualLink.length }} karakter). Aşağıdan seçip kopyala.</ElfAlertDialogDescription>
+        <ElfAlertDialogTitle>{{ L('Bağlantıyı kopyala', 'Copy the link') }}</ElfAlertDialogTitle>
+        <ElfAlertDialogDescription>{{ L(`Tarayıcı panoya yazmaya izin vermedi (${manualLink.length} karakter). Aşağıdan seçip kopyala.`, `The browser did not allow writing to the clipboard (${manualLink.length} characters). Select it below and copy.`) }}</ElfAlertDialogDescription>
       </ElfAlertDialogHeader>
-      <ElfInput :model-value="manualLink" readonly aria-label="Paylaşım bağlantısı" @focus="($event.target as HTMLInputElement).select()" />
+      <ElfInput :model-value="manualLink" readonly :aria-label="L('Paylaşım bağlantısı', 'Share link')" @focus="($event.target as HTMLInputElement).select()" />
       <ElfAlertDialogFooter>
-        <ElfAlertDialogCancel>Kapat</ElfAlertDialogCancel>
+        <ElfAlertDialogCancel>{{ L('Kapat', 'Close') }}</ElfAlertDialogCancel>
       </ElfAlertDialogFooter>
     </ElfAlertDialogContent>
   </ElfAlertDialog>

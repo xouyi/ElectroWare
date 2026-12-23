@@ -26,7 +26,7 @@ const all = ref<Record<string, string[]>>(load())
 
 export function useGuide() {
   const { project } = useProject()
-  const steps = computed(() => buildGuide(project.value))
+  const steps = computed(() => buildGuide(project.value, uiLang.value))
   // Own keys only: a project named "constructor" or "__proto__" must not read Object.prototype.
   const done = computed(() => {
     const ids = Object.hasOwn(all.value, project.value.name) ? all.value[project.value.name] : undefined

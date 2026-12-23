@@ -98,7 +98,7 @@ const tag = computed(() => {
 })
 // Filled when the pointer comes onto the wire: computed for every wire it re-ran on every edit of the project.
 const tip = ref<string>()
-const loadTip = () => { tip.value = wireInfo(project.value, props.id, false)?.summary }
+const loadTip = () => { tip.value = wireInfo(project.value, props.id, false, uiLang.value)?.summary }
 
 /** A drag starts by selecting the wire, so its handles show; the shape is committed on release. */
 function startDrag(e: PointerEvent, shape: (base: Pt[], to: Pt) => Pt[]) {

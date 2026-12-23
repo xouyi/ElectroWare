@@ -12,14 +12,14 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
 
 <template>
   <div class="flex flex-col gap-2 text-sm">
-    <p v-if="!findings" class="text-xs text-muted-foreground">Devreyi denetlemek için üstteki "Doğrula" düğmesine bas.</p>
-    <ElfBadge v-else-if="!project.nodes.length" variant="secondary" class="self-start">Tuval boş</ElfBadge>
-    <ElfBadge v-else-if="!findings.length" variant="success" class="self-start">Devre temel kontrollerden geçti</ElfBadge>
+    <p v-if="!findings" class="text-xs text-muted-foreground">{{ L('Devreyi denetlemek için üstteki "Doğrula" düğmesine bas.', 'Press “Check” above to verify the circuit.') }}</p>
+    <ElfBadge v-else-if="!project.nodes.length" variant="secondary" class="self-start">{{ L('Tuval boş', 'The canvas is empty') }}</ElfBadge>
+    <ElfBadge v-else-if="!findings.length" variant="success" class="self-start">{{ L('Devre temel kontrollerden geçti', 'The circuit passes the basic checks') }}</ElfBadge>
     <template v-else>
       <div class="flex flex-wrap items-center gap-2">
-        <ElfBadge variant="destructive">{{ errors }} hata</ElfBadge>
-        <ElfBadge variant="warning">{{ warnings }} uyarı</ElfBadge>
-        <ElfButton v-if="canSuggest" variant="outline" size="sm" class="ml-auto" title="Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar" @click="suggestFuses">Önerilen sigortaları tak</ElfButton>
+        <ElfBadge variant="destructive">{{ errors }} {{ L('hata', 'errors') }}</ElfBadge>
+        <ElfBadge variant="warning">{{ warnings }} {{ L('uyarı', 'warnings') }}</ElfBadge>
+        <ElfButton v-if="canSuggest" variant="outline" size="sm" class="ml-auto" :title="L('Kablolu ve sigortası boş her kanala yüküne uygun sigortayı takar', 'Puts a suitable fuse in every wired channel that has none')" @click="suggestFuses">{{ L('Önerilen sigortaları tak', 'Fit suggested fuses') }}</ElfButton>
       </div>
       <ul class="flex flex-col gap-1">
         <li v-for="(f, i) in findings" :key="i">
@@ -30,7 +30,7 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
             :disabled="!f.nodeIds.length"
             @click="f.nodeIds[0] && emit('focus', f.nodeIds[0])"
           >
-            <span class="block font-mono text-xs text-muted-foreground">{{ f.rule }}</span>
+            <span class="block font-mono text-xs text-muted-foreground">{{ f.rule === 'iyi-uygulama' ? L('iyi-uygulama', 'best practice') : f.rule }}</span>
             {{ f.message }}
           </button>
         </li>

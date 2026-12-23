@@ -148,7 +148,7 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
         <div
           class="nodrag nopan pointer-events-auto -ml-px flex max-w-[60%] shrink-0 cursor-move items-center px-1.5 text-xs leading-none font-semibold whitespace-nowrap text-[#050505]"
           style="background: var(--zone)"
-          :title="`${z.name}${z.description ? ` — ${z.description}` : ''} · sürükle: taşı, çift tıkla: yeniden adlandır, Shift+tıkla: parçalarını seç`"
+          :title="`${z.name}${z.description ? ` — ${z.description}` : ''} · ${L('sürükle: taşı, çift tıkla: yeniden adlandır, Shift+tıkla: parçalarını seç', 'drag: move, double-click: rename, Shift+click: select its parts')}`"
           @pointerdown.stop="!nameOpen(z.id) && ($event.shiftKey ? addParts(z) : startMove(z, $event))"
           @dblclick.stop="editing = { kind: 'zone', id: z.id }"
         >
@@ -157,7 +157,7 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
             ref="editor"
             :value="z.name"
             maxlength="40"
-            aria-label="Alan adı"
+            :aria-label="L('Alan adı', 'Zone name')"
             class="w-36 bg-background px-0.5 text-foreground outline-none"
             @keydown.enter="finishRename(z, $event, true)"
             @keydown.esc="finishRename(z, $event, false)"

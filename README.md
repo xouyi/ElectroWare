@@ -85,7 +85,8 @@ One new file plus one image; the tests pick it up by themselves.
    - `ports`: `id`, `label` (and `shortLabel` when long), `kind`, `x` / `y` in cells inside the footprint, and where
      it applies `group` (a channel's + and −), `awg` (accepted range) and `maxWires`. Pair ids as `pos` / `neg`,
      `can_h…` / `can_l…`;
-   - `description` (what it is) and `hint` (how it is wired), Turkish, at most 240 characters each;
+   - `description` (what it is) and `hint` (how it is wired) in Turkish, plus `descriptionEn` and `hintEn`, at most
+     240 characters each;
    - optional `abbr` or `shortName` (at most 12 characters), `role`, `slots` (fused channels), `internal`
      (connected terminals), `supply` (volts), `canTermination`.
 
