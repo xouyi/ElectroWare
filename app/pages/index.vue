@@ -137,7 +137,7 @@ useSeoMeta({
               </li>
             </ol>
           </div>
-          <div class="lg:col-span-5 lg:justify-self-end">
+          <div class="lg:col-span-5 lg:self-end lg:justify-self-end">
             <div class="relative z-10 mx-auto w-full max-w-94 border border-outline bg-secondary p-2.5">
               <img :src="`${capture('phone')}.webp`" :alt="t.phone.alt" width="780" height="1688" loading="lazy" class="block h-auto w-full border border-border">
             </div>
