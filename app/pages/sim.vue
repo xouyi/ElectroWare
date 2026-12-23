@@ -93,9 +93,12 @@ function askNew(next: () => Project) {
 
   <div v-else class="flex h-dvh flex-col print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
-      <span class="flex flex-col leading-none">
-        <span class="font-semibold text-primary">ElectroWare</span>
-        <span class="mt-0.5 text-[10px] text-muted-foreground">made by xouyi</span>
+      <span class="flex items-center gap-2">
+        <BrandMark />
+        <span class="flex flex-col leading-none">
+          <span class="font-semibold text-primary">ElectroWare</span>
+          <span class="mt-0.5 text-[10px] text-muted-foreground">made by xouyi</span>
+        </span>
       </span>
       <ElfInput
         :model-value="project.name"

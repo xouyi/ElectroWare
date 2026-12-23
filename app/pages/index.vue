@@ -64,10 +64,13 @@ useSeoMeta({
   <div class="overflow-x-clip">
     <header class="border-b border-border">
       <div class="wrap flex items-center gap-2 py-2">
-        <p class="mr-auto flex flex-col leading-tight">
-          <span class="font-semibold text-primary">ElectroWare</span>
-          <span class="text-[11px] text-muted-foreground">{{ t.credit }}</span>
-        </p>
+        <div class="mr-auto flex items-center gap-2">
+          <BrandMark />
+          <p class="flex flex-col leading-tight">
+            <span class="font-semibold text-primary">ElectroWare</span>
+            <span class="text-[11px] text-muted-foreground">{{ t.credit }}</span>
+          </p>
+        </div>
         <nav :aria-label="t.nav.label" class="mr-4 hidden gap-5 text-sm lg:flex">
           <a v-for="[id, name] in sections" :key="id" :href="`#${id}`" class="text-muted-foreground hover:text-foreground">{{ name }}</a>
         </nav>

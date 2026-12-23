@@ -27,6 +27,8 @@ export default defineNuxtConfig({
         { name: 'description', content: DESCRIPTION },
         { name: 'keywords', content: 'FRC, FIRST Robotics Competition, robot wiring, electrical simulator, wiring diagram, roboRIO, Systemcore, REV PDH, Talon FX, Kraken, SPARK MAX, CAN bus, FRC elektrik, robot kablolama' },
         { name: 'author', content: 'xouyi' },
+        // Before the app runs; app.vue then follows the active theme.
+        { name: 'theme-color', content: '#0A0A0A' },
         { name: 'robots', content: 'index, follow, max-image-preview:large' },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'ElectroWare' },
@@ -44,7 +46,12 @@ export default defineNuxtConfig({
         { name: 'twitter:description', content: DESCRIPTION },
         { name: 'twitter:image', content: `${SITE}/landing/og.jpg` },
       ],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/site.webmanifest' },
+      ],
     },
   },
 

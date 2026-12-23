@@ -13,6 +13,7 @@ const lang = uiLang
 <template>
   <div class="flex h-dvh flex-col overflow-hidden">
     <header class="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1">
+      <BrandMark />
       <div class="flex min-w-0 flex-1 flex-col leading-tight">
         <span class="text-xs font-semibold text-primary">ElectroWare</span>
         <span class="truncate font-semibold">{{ project.name }}</span>
