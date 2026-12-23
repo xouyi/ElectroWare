@@ -2,14 +2,16 @@ import type { GraphNode } from '@vue-flow/core'
 import type { Ref } from 'vue'
 import { portPosition } from '../../shared/project'
 import type { Project } from '../../shared/project'
-import { autoRoute, crosses, portDir, route } from '../../shared/route'
+import { carried, dragOffset, moveHits } from '../../shared/reroute'
+import type { BoxOf } from '../../shared/reroute'
+import { autoRoute, portDir, route } from '../../shared/route'
 import { layoutOrder } from '../../shared/routeAll'
-import type { Box, Pt, RouteEnd } from '../../shared/route'
+import type { Pt, RouteEnd } from '../../shared/route'
 import type { DeviceData } from '../components/DeviceNode.vue'
 
 export const CELL = 16
 export type WireEnd = RouteEnd & { dir: Pt }
-export type BoxOf = Box & { id: string }
+export type { BoxOf }
 
 // Pin offsets (px) inside the turned body, per device and rotation: wireEnd runs for every wire on every drag step.
 const offsets = new Map<string, { id: string; x: number; y: number }[]>()
@@ -60,8 +62,11 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
     return [w.id, a && b ? [wireEnd(a, w.from[1]), wireEnd(b, w.to[1])] as const : undefined]
   })))
 
-  const fixed = (w: Project['wires'][number], e: readonly [WireEnd, WireEnd]) =>
-    route(e[0].p, e[0].dir, e[1].p, e[1].dir, w.waypoints.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
+  const fixed = (w: Project['wires'][number], e: readonly [WireEnd, WireEnd]) => {
+    const home = (id: string) => boxes.value.find(b => b.id === id)
+    const d = dragOffset(e[0].box, home(w.from[0]), e[1].box, home(w.to[0]))
+    return route(e[0].p, e[0].dir, e[1].p, e[1].dir, w.waypoints.map(([x, y]) => ({ x: x * CELL + d.x, y: y * CELL + d.y })))
+  }
 
   function run(only?: Set<string>) {
     const my = ++gen
@@ -75,8 +80,19 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
     }
     // A partial pass routes the moved wires against everyone else's current route; a full pass rebuilds in order.
     // Wires leaving a part by one edge go in the order that nests them (see layoutOrder).
-    const todo = layoutOrder(wires.filter(w => !w.waypoints.length && e.get(w.id) && (!only || only.has(w.id))), w => e.get(w.id)!, w => w.from[0])
-    if (only) for (const w of wires) if (!w.waypoints.length && !only.has(w.id) && next.get(w.id)) taken.push(next.get(w.id)!)
+    const open = wires.filter(w => !w.waypoints.length && e.get(w.id) && (!only || only.has(w.id))).filter((w) => {
+      if (!only) return true
+      const [s, t] = e.get(w.id)!
+      const old = next.get(w.id), moved = carried(old, s.p, t.p)
+      // Both pins moved together: the route travels with them, shape kept.
+      if (moved && moved !== old) { next.set(w.id, moved); return false }
+      // Attached at once, so a wire this drag step has no time to route never hangs off its pin.
+      if (!moved) next.set(w.id, route(s.p, s.dir, t.p, t.dir))
+      return true
+    })
+    const todo = layoutOrder(open, w => e.get(w.id)!, w => w.from[0])
+    const waiting = new Set(todo.map(w => w.id))
+    if (only) for (const w of wires) if (!w.waypoints.length && !waiting.has(w.id) && next.get(w.id)) taken.push(next.get(w.id)!)
     let i = 0
     const step = () => {
       if (my !== gen) return
@@ -96,18 +112,13 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
     step()
   }
 
-  // Wires changed (drawn, deleted, reshaped, undone): full pass. Only parts moved or turned (a drop): just the wires of
-  // those parts and the ones now running through their new bodies, so the rest of the drawing stays where it was.
+  // Parts only moved or turned (a drop, a zone or group move, its undo): just the wires moveHits names, so the rest of
+  // the drawing stays where it was. Anything else (a wire drawn, deleted, reshaped, a part added): full pass.
   // Live drag step (below): only the wires of the moved parts.
   watch([() => project.value.wires, boxes], ([wires, now], [oldWires, before]) => {
-    if (!before || wires !== oldWires) return nextTick(() => run())
-    const was = new Map(before.map(b => [b.id, JSON.stringify(b)]))
-    const changed = now.filter(b => was.get(b.id) !== JSON.stringify(b))
-    if (now.length !== before.length) return nextTick(() => run())
-    if (!changed.length) return
-    const ids = new Set(changed.map(b => b.id))
-    const hit = new Set(wires.filter(w => ids.has(w.from[0]) || ids.has(w.to[0])
-      || (!w.waypoints.length && changed.some(b => crosses(routes.value.get(w.id) ?? [], b)))).map(w => w.id))
+    if (wires === oldWires && now === before) return
+    const hit = before ? moveHits(oldWires!, wires, before, now, routes.value, CELL) : null
+    if (!hit) return nextTick(() => run())
     nextTick(() => run(hit))
   }, { immediate: true })
   let last = new Map<string, string>()

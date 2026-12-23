@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from './catalog'
 import type { DeviceDef } from './catalog'
-import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, moveZone, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone, defaultNoteSize, wireAwgOptions } from './project'
+import { addNote, addWire, addZone, canConnect, emptyProject, freeSpot, nodesInZone, parseProject, partnerPort, portPosition, recolorNote, recolorZone, removeNode, removeNote, removeZone, renameZone, resizeNote, resizeZone, rotatePoint, setNoteText, setZoneDescription, moveNote, notesInZone, defaultNoteSize, wireAwgOptions } from './project'
 import type { Project } from './project'
+import { moveZone } from './group'
 import { swerveRobot } from './engine/fixtures'
 import { validate } from './engine/validate'
 

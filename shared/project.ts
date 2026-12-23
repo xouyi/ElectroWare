@@ -196,28 +196,11 @@ export function addZone(p: Project, z: Omit<Zone, 'id'>, lang: Lang = 'tr'): Pro
 }
 
 /** Same project back when nothing changes, so no undo step is recorded. */
-function mapZone(p: Project, id: string, f: (z: Zone) => Zone): Project {
+export function mapZone(p: Project, id: string, f: (z: Zone) => Zone): Project {
   const old = p.zones?.find(z => z.id === id)
   if (!old) return p
   const next = f(old)
   return (Object.keys({ ...old, ...next }) as (keyof Zone)[]).every(k => old[k] === next[k]) ? p : { ...p, zones: p.zones!.map(z => (z === old ? next : z)) }
-}
-
-/** Moves a zone and the parts inside it; wires whose two ends both moved keep their shape (corners shift too). */
-export function moveZone(p: Project, id: string, dx: number, dy: number): Project {
-  if (!dx && !dy) return p
-  const inside = new Set(nodesInZone(p, id))
-  const notes = new Set(notesInZone(p, id))
-  const moved = mapZone(p, id, z => ({ ...z, x: z.x + dx, y: z.y + dy }))
-  if (moved === p) return p
-  return {
-    ...moved,
-    nodes: p.nodes.map(n => (inside.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
-    ...(p.notes && { notes: p.notes.map(n => (notes.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }),
-    wires: p.wires.map(w => (inside.has(w.from[0]) && inside.has(w.to[0]) && w.waypoints.length
-      ? { ...w, waypoints: w.waypoints.map(([x, y]) => [x + dx, y + dy] as [number, number]) }
-      : w)),
-  }
 }
 
 export const resizeZone = (p: Project, id: string, r: { x: number; y: number; w: number; h: number }) =>

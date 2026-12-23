@@ -1,5 +1,5 @@
 // Working on several parts (and notes) at once: move, delete, copy/paste, align and distribute. Positions are in cells.
-import { freeBox, newNodeId, nodeBox, parseProject } from './project'
+import { freeBox, mapZone, newNodeId, nodeBox, nodesInZone, notesInZone, parseProject } from './project'
 import type { Note, Project, ProjectNode, Wire } from './project'
 
 /** What Ctrl+C puts on the clipboard: parts, the wires between them, and notes. */
@@ -29,16 +29,18 @@ function shift(p: Project, nodes: Delta, notes: Delta): Project {
     const m = d.get(o.id)
     return m && (m[0] || m[1]) ? { ...o, x: o.x + m[0], y: o.y + m[1] } : o
   }
+  const wires = p.wires.map((w) => {
+    const a = nodes.get(w.from[0]), b = nodes.get(w.to[0])
+    return a && b && a[0] === b[0] && a[1] === b[1] && (a[0] || a[1]) && w.waypoints.length
+      ? { ...w, waypoints: w.waypoints.map(([x, y]) => [x + a[0], y + a[1]] as [number, number]) }
+      : w
+  })
   return {
     ...p,
     nodes: p.nodes.map(by(nodes)),
     ...(p.notes && { notes: p.notes.map(by(notes)) }),
-    wires: p.wires.map((w) => {
-      const a = nodes.get(w.from[0]), b = nodes.get(w.to[0])
-      return a && b && a[0] === b[0] && a[1] === b[1] && (a[0] || a[1]) && w.waypoints.length
-        ? { ...w, waypoints: w.waypoints.map(([x, y]) => [x + a[0], y + a[1]] as [number, number]) }
-        : w
-    }),
+    // The same list when no corner moved: the router then keeps the rest of the drawing as it is.
+    wires: wires.every((w, i) => w === p.wires[i]) ? p.wires : wires,
   }
 }
 
@@ -46,6 +48,12 @@ const uniform = (ids: string[], dx: number, dy: number): Delta => new Map(ids.ma
 
 export const moveGroup = (p: Project, nodeIds: string[], noteIds: string[], dx: number, dy: number) =>
   shift(p, uniform(nodeIds, dx, dy), uniform(noteIds, dx, dy))
+
+/** Moves a zone with the parts and notes inside it: the same move as dragging them as a selection. */
+export function moveZone(p: Project, id: string, dx: number, dy: number): Project {
+  const zoned = dx || dy ? mapZone(p, id, z => ({ ...z, x: z.x + dx, y: z.y + dy })) : p
+  return zoned === p ? p : { ...moveGroup(p, nodesInZone(p, id), notesInZone(p, id), dx, dy), zones: zoned.zones }
+}
 
 export function removeGroup(p: Project, nodeIds: string[], noteIds: string[]): Project {
   const ids = new Set(nodeIds), notes = new Set(noteIds)

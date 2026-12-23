@@ -3,6 +3,7 @@ import { useVueFlow } from '@vue-flow/core'
 import type { GraphNode } from '@vue-flow/core'
 import type { ShallowRef } from 'vue'
 import type { Wire } from '../../shared/project'
+import { dragOffset } from '../../shared/reroute'
 import { route, splitLeads, toPath, toRoundedPath } from '../../shared/route'
 import { WIRE_STROKE } from '../../shared/wire'
 import { chain, movable, moveCorner, moveSegment, pointOnRun, simplify, turns, withCorner } from '../../shared/wireEdit'
@@ -36,9 +37,15 @@ const ends = computed((old?: ReturnType<typeof wireEnd>[]) => {
 
 const draft = ref<[number, number][] | null>(null)
 const waypoints = computed(() => draft.value ?? props.data.wire.waypoints)
+// Hand corners as drawn: they travel with a drag that carries both end parts, before the drop saves them there.
+const home = (n: GraphNode) => { const { node } = n.data as DeviceData; return { x: node.x * CELL, y: node.y * CELL } }
+const kept = computed(() => {
+  const d = dragOffset(ends.value[0]!.box, home(props.sourceNode), ends.value[1]!.box, home(props.targetNode))
+  return waypoints.value.map(([x, y]) => ({ x: x * CELL + d.x, y: y * CELL + d.y }))
+})
 const pts = computed(() => {
   const [s, t] = ends.value as [ReturnType<typeof wireEnd>, ReturnType<typeof wireEnd>]
-  const wps = waypoints.value.map(([x, y]) => ({ x: x * CELL, y: y * CELL }))
+  const wps = kept.value
   const auto = wps.length ? undefined : routes.value.get(props.id)
   // A route made before the last drag step no longer meets the pins: the plain route stands in until the next pass.
   const fresh = auto && auto[0]!.x === s.p.x && auto[0]!.y === s.p.y && auto.at(-1)!.x === t.p.x && auto.at(-1)!.y === t.p.y
@@ -64,7 +71,6 @@ const toCells = (q: Pt[]): [number, number][] => q.map(p => [p.x / CELL, p.y / C
 /** The shown route with its two pin stubs kept, so even a straight wire has a run between them that can be grabbed. */
 const line = computed(() => simplify(pts.value))
 // Stored corners stay in the chain even on a straight line, so a corner just added by double-click splits its run.
-const kept = computed(() => waypoints.value.map(([x, y]) => ({ x: x * CELL, y: y * CELL })))
 const f = computed(() => chain(pts.value, kept.value))
 const segments = computed(() => f.value.slice(1).map((b, i) => {
   const a = f.value[i]!
