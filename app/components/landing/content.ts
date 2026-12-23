@@ -1,11 +1,12 @@
 import type { Lang } from '../../../shared/i18n'
 
-interface Feature { title: string; text: string; alt: string }
+interface Text { title: string; text: string }
+interface Media extends Text { alt: string }
 
 export interface Content {
   title: string
   description: string
-  nav: { how: string; features: string; parts: string; rules: string; limits: string; label: string }
+  nav: { how: string; phone: string; tools: string; parts: string; rules: string; systemcore: string; label: string }
   language: string
   statement: string
   lead: string
@@ -18,146 +19,231 @@ export interface Content {
   pause: string
   play: string
   heroAlt: string
+  /** Labels pinned to the parts in the hero picture. */
+  heroTags: { rio: string; pdh: string; battery: string; breaker: string; motors: string }
   howTitle: string
-  steps: Feature[]
+  steps: Media[]
+  phone: Media & { steps: Text[]; shareAlt: string }
+  toolsTitle: string
+  splice: Text & { before: string; after: string; beforeAlt: string; afterAlt: string }
+  multi: Media
+  zones: Media
+  theme: Media & { dark: string; light: string; compare: string }
+  export: Text & { formats: [format: string, text: string][] }
   partsTitle: string
   partsText: string
+  partsHead: { part: string; terminals: string; gauge: string }
   categories: { power: string; control: string; motor: string; sensor: string; connection: string }
   rulesTitle: string
   rulesText: string
+  rulesAlt: string
   ruleHead: { number: string; check: string }
   rules: [rule: string, text: string][]
-  featuresTitle: string
-  guide: Feature
-  zones: Feature
-  multi: Feature
-  menu: Feature
-  splice: Feature
-  export: Feature
-  share: Feature
-  theme: Feature
+  /** Facts and the legality sentence come from FIRST, WPILib and Limelight documents; keep them in step with the 2027 manual. */
+  systemcore: Media & { legal: string; preview: string; open: string; specs: [name: string, text: string][] }
   limitsTitle: string
   limits: string[]
   ctaTitle: string
   ctaText: string
+  ctaExample: string
   licence: string
 }
 
 export const content: Record<Lang, Content> = {
   tr: {
     title: 'ElectroWare: FRC robot elektrik kablolama simülatörü',
-    description: 'FRC robotunun elektrik tesisatını tarayıcıda kur, 2026 oyun kitapçığı kurallarına göre denetle, adım adım rehberle robota uygula. Ücretsiz, hesap gerektirmez.',
-    nav: { how: 'Nasıl çalışır', features: 'Özellikler', parts: 'Parçalar', rules: 'Kurallar', limits: 'Sınırları', label: 'Sayfa bölümleri' },
+    description: 'FRC robotunun kablolamasını tarayıcıda çiz, 2026 oyun kitapçığının elektrik kurallarına göre denetle, adım adım rehberle robotta kur. Ücretsiz, hesap gerekmez.',
+    nav: { how: 'Nasıl çalışır', phone: 'Telefonda rehber', tools: 'Araçlar', parts: 'Parçalar', rules: 'Kurallar', systemcore: 'Systemcore', label: 'Sayfa bölümleri' },
     language: 'Dil',
-    statement: 'Robotun kablolarını önce ekranda çek, sonra robota.',
-    lead: 'FRC elektrik tesisatı için ücretsiz bir simülatör. Gerçek parçaları yerleştir, kablola, 2026 oyun kitapçığına göre denetle ve adım adım kurulum rehberiyle robota uygula. Hesap yok, her şey tarayıcında.',
+    statement: 'Robotu önce ekranda kablola.',
+    lead: 'ElectroWare, FRC robotları için ücretsiz bir kablolama simülatörü. Gerçek parçaları yerleştir, her kabloyu çek, 2026 oyun kitapçığına göre denetle, sonra adım adım rehberle robotta kur. Hesap da kurulum da gerekmez.',
     open: 'Simülatörü aç',
-    example: 'Örnek robotu aç',
-    phoneNote: 'Simülatörde çizim yapmak için bilgisayar gerekiyor. Telefonda, paylaşılan bir projenin kurulum rehberini izleyebilirsin.',
-    phoneOpen: 'Rehberi telefonda aç',
+    example: 'Bu robotu aç',
+    phoneNote: 'Çizim yapmak için bilgisayar gerekiyor. Telefonda bir projenin kurulum rehberini izleyebilirsin.',
+    phoneOpen: 'Örnek rehberi aç',
     credit: 'made by xouyi',
     github: 'GitHub',
     pause: 'Videoyu durdur',
     play: 'Videoyu oynat',
-    heroAlt: 'Akü, ana şalter, PDH, roboRIO, radyo ve motorlar tuvale yerleştiriliyor, ardından kablolar tek tek çekiliyor.',
-    howTitle: 'Dört adımda bir robot',
+    heroAlt: 'Tuvalde bir kitbot: akü, ana şalter, PDH, roboRIO, radyo, dört SPARK MAX ve dört NEO motor. Kablolar tek tek çekiliyor.',
+    heroTags: { rio: 'roboRIO', pdh: 'PDH', battery: '12 V akü', breaker: '120 A ana şalter', motors: 'SPARK MAX ve NEO' },
+    howTitle: 'Boş tuvalden robota dört adım',
     steps: [
-      { title: 'Parçaları yerleştir', text: 'Listeden bir parçaya tıkla ya da tuvale sürükle. Akü, ana şalter, PDH, roboRIO ve motorlar gerçek görselleriyle ve uçlarıyla gelir.', alt: 'Boş tuvale sırayla robot parçaları ekleniyor.' },
-      { title: 'Kablola', text: 'Bir uca tıkla, köşeleri bırak, hedef uca tıkla. İmleç uca yapışır, uyumsuz uçlar reddedilir. +/− ve CAN H/L çiftlerini birlikte çekebilir, bir kabloya WAGO ile ek yapabilirsin.', alt: 'İmleçle akü, ana şalter ve PDH arasında köşeli kablo çiziliyor, ardından bir motora çift kablo çekiliyor.' },
-      { title: 'Doğrula', text: 'Tek düğme devreyi denetler. Her bulgu ilgili kural numarasını söyler; tıklayınca tuval o parçaya gider. İstersen önerilen sigortaları da takar.', alt: 'Hatalı bir devrede Doğrula düğmesi eksik sigortayı, yanlış kablo rengini ve eksik RSL ışığını kural numaralarıyla listeliyor.' },
-      { title: 'Rehberle kur', text: 'Kurulum sırası projenden üretilir. “Şimdi burayı yap” denen madde tuvalde parlar; Sonraki ile ilerle, biten maddeyi işaretle.', alt: 'Kurulum rehberinde maddeler arasında ilerlendikçe tuval ilgili parçaya odaklanıyor.' },
+      { title: 'Parçaları yerleştir', text: 'Listeden parçaya tıkla, tuvalde yerine sürükle. Her parça kendi fotoğrafı ve gerçek uçlarıyla gelir.', alt: 'Parça listesinden akü, ana şalter, PDH ve roboRIO seçilip tuvalde yerlerine sürükleniyor.' },
+      { title: 'Kabloları çek', text: 'Bir uca tıkla, köşeleri bırak, hedef uca tıkla. Birbirine bağlanamayacak uçlar kabloyu kabul etmez.', alt: 'Akünün artı ucundan ana şaltere, oradan PDH girişine köşeli bir kırmızı kablo, ardından siyah eksi kablo çiziliyor.' },
+      { title: 'Doğrula', text: 'Tek düğme devreyi denetler. Her bulguda kural numarası yazar; tıkla, tuval sorunlu parçaya gitsin.', alt: 'Bulgular listesinde roboRIO’nun yanlış sigortası, sigortasız bir kanal ve RSL’nin eksik köprüsü var; her birine tıklanınca tuval o parçaya gidiyor.' },
+      { title: 'Rehberle kur', text: 'Kurulum sırası çizdiğin devreden çıkar. Sıradaki madde tuvalde parlar, sen de robotta aynısını yaparsın.', alt: 'Kurulum rehberinde Sonraki düğmesiyle ilerledikçe tuval sıradaki kabloya yaklaşıyor.' },
     ],
-    partsTitle: 'Parça kataloğu',
-    partsText: 'Uç konumları ve kabul ettikleri kablo kalınlıkları üretici belgelerinden ve oyun kitapçığından alındı.',
+    phone: {
+      title: 'Rehberi robotun başına götür',
+      text: 'Robotun yanında dizüstü taşımana gerek yok. Rehber telefonda da açılır, üstünde sıradaki maddeyi gösteren küçük şemayla.',
+      alt: 'Telefonda kurulum rehberi: üstte sıradaki kabloyu gösteren şema, altta kablo rengi, kalınlığı ve uçlarıyla işaretlenebilir maddeler.',
+      steps: [
+        { title: 'Devreyi bilgisayarda çiz', text: 'Çizdiklerin o tarayıcıda kendiliğinden kayıtlı kalır.' },
+        { title: 'Dosya menüsünden Paylaş’ı seç', text: 'Projenin tamamı kopyalanan bağlantının içindedir, sunucuya bir şey yüklenmez. Bağlantıyı takım grubuna at.' },
+        { title: 'Bağlantıyı telefonda aç', text: 'Hangi kablo hangi uca gidecek, kaç AWG olacak, üretici belirttiyse kaç mm soyulacak: hepsi maddede yazar. Bitirdiğini işaretle.' },
+      ],
+      shareAlt: 'Dosya menüsü açık, “Paylaş (bağlantıyı kopyala)” satırı seçili.',
+    },
+    toolsTitle: 'Çizim büyüdüğünde',
+    splice: {
+      title: 'WAGO ile ek yap',
+      text: 'Kabloya sağ tıkla, “Çifte ek yap”ı seç. Kalınlığa ve akıma uyan en küçük WAGO 221 kesim yerine oturur; üçüncü ucu yeni bir dal için boş kalır.',
+      before: 'CAN kablosuna sağ tık', after: 'CAN H ve CAN L birlikte eklendi',
+      beforeAlt: 'Bir CAN kablosunun sağ tık menüsü; “Çifte ek yap” satırı seçili.', afterAlt: 'Aynı yerde CAN H ve CAN L kablolarının üstünde iki WAGO 221 konnektörü.',
+    },
+    multi: { title: 'Modülü bütün olarak taşı', text: 'Shift’e basılı tutup modülün etrafına kutu çiz. Parçalar kablolarıyla birlikte taşınır; hizala, çoğalt ya da başka sekmedeki projeye yapıştır.', alt: 'Bir swerve modülünün üç parçası seçili; sağ panelde hizala, dağıt, kopyala ve çoğalt düğmeleri.' },
+    zones: { title: 'Alt sistemlere ad ver', text: 'Atıcının ya da alımın etrafına bir alan çiz, kabloyu çekecek arkadaşına yanına not bırak.', alt: 'Adlandırılmış Shooter ve Intake alanları, yanlarında motorların sigortasını ve CAN numaralarını yazan notlar.' },
+    theme: { title: 'Ekranda koyu, kâğıtta açık', text: 'Temayı tek düğmeyle değiştir. Şemayı açık zeminle de dışa aktarabilirsin.', alt: 'Aynı swerve şasi devresi, koyu ve açık temada.', dark: 'Koyu', light: 'Açık', compare: 'Koyu ve açık temayı karşılaştırmak için sürükle' },
+    export: {
+      title: 'Tarayıcıdan dışarı al',
+      text: 'Hepsi Dosya menüsünde.',
+      formats: [
+        ['PNG, SVG', 'Şemanın kendisi, koyu ya da açık zeminde.'],
+        ['PDF', 'Yazdırma sayfası: şema, parça listesi, toplam kablo ve güç kanalları.'],
+        ['CSV', 'Sigortalar ve tahmini kablo uzunluklarıyla malzeme listesi.'],
+        ['JSON', 'Projenin kendisi. Sakla, sonra yeniden aç.'],
+      ],
+    },
+    partsTitle: 'Katalogdaki parçalar',
+    partsText: 'Uçların yeri ve kabul ettiği kablo kalınlığı üretici belgelerinden ve oyun kitapçığından alındı. Çizgi: üretici kalınlık belirtmiyor ya da hazır kablo takılıyor.',
+    partsHead: { part: 'Parça', terminals: 'Uç', gauge: 'AWG' },
     categories: { power: 'Güç', control: 'Kontrol', motor: 'Motor', sensor: 'Sensör', connection: 'Bağlantı' },
-    rulesTitle: 'Kural denetimi',
-    rulesText: '2026 FRC oyun kitapçığının elektrik kurallarından bazıları. Kitapçıkta geçmeyen iyi uygulama uyarıları ayrıca işaretlenir.',
-    ruleHead: { number: 'Kural', check: 'Neye bakar' },
+    rulesTitle: 'Denetim neye bakar',
+    rulesText: 'Denetlenen 2026 FRC oyun kitapçığı kurallarından sekizi, bir swerve robotun üstünde. Kitapçıkta olmayan iyi uygulama önerileri listede ayrıca belirtilir.',
+    rulesAlt: 'Swerve robotun güç ve kontrol bölümü: akü, ana şalter, PDH, VRM, roboRIO, radyo ve RSL. Kural numaraları ilgili uçları gösteriyor.',
+    ruleHead: { number: 'Kural', check: 'Baktığı şey' },
     rules: [
-      ['R601', 'Robotta tek bir 12 V akü olmalı.'],
-      ['R609', 'Akü, 120 A ana şalter ve güç dağıtım kartı yolu doğru kurulmalı.'],
-      ['R615', 'roboRIO, 10 A korumalı kendi PD kanalından beslenmeli.'],
-      ['R622', 'Kablo, arkasındaki sigorta ya da şaltere göre yeterince kalın olmalı.'],
-      ['R624', 'Artı ve eksi hatlar doğru renkte olmalı.'],
-      ['R703', 'roboRIO Ethernet ucu radyoya doğrudan bağlanmalı.'],
-      ['R709', 'RSL roboRIO’ya bağlı ve sabit yanacak şekilde köprülenmiş olmalı.'],
-      ['R717', 'CANivore ile eklenen her CAN hattı ayrıca denetlenir.'],
+      ['R601', 'Robotta tek bir 12 V akü var.'],
+      ['R609', 'Akü, 120 A ana şalter ve PD arasındaki yol doğru, kablosu en az 6 AWG.'],
+      ['R615', 'roboRIO kendi PD kanalından, 10 A korumayla besleniyor.'],
+      ['R621', 'VRM kendi PD kanalında, en fazla 20 A korumayla.'],
+      ['R622', 'Kablo, önündeki sigorta ya da şaltere göre yeterince kalın.'],
+      ['R624', 'Artı ve eksi kabloların rengi doğru.'],
+      ['R703', 'roboRIO’nun Ethernet ucu doğrudan radyoya gidiyor.'],
+      ['R709', 'RSL roboRIO’ya bağlı, La ile Lb arası köprülü.'],
     ],
-    featuresTitle: 'Çizerken ve kurarken',
-    guide: { title: 'Telefonda kurulum rehberi', text: 'Projeyi bağlantı olarak gönder, telefonda aç: rehber ve küçük şema robotun başında yanında olur. Üreticinin verdiği yerlerde soyma uzunluğu yazar; mm ya da inç seçebilirsin.', alt: 'Telefon görünümünde küçük devre şeması ve altında işaretlenebilir kurulum maddeleri.' },
-    zones: { title: 'Alanlar ve notlar', text: 'Sürüş, atıcı, alım gibi alt sistemleri adlandırılmış alanlarla ayır; tuvale serbest notlar bırak.', alt: 'Sol sürüş, sağ sürüş ve kontrol alanlarına ayrılmış swerve devresi ve üstünde bir CAN hattı notu.' },
-    multi: { title: 'Çoklu seçim ve kopyala yapıştır', text: 'Shift ile kutu çizip bir modülü seç, birlikte taşı, hizala, kopyala. Kablolar ve ayarlar da gelir; başka sekmeye bile yapıştırılır.', alt: 'Seçili altı parça ve sağ panelde hizalama, dağıtma, kopyalama düğmeleri.' },
-    menu: { title: 'Sağ tık menüsü', text: 'Parçada, kabloda, alanda, notta ve boş tuvalde ilgili eylemler. Her eylem tek adımda geri alınır.', alt: 'Bir kablonun sağ tık menüsü: köşe ekle, renk, kalınlık, ek yap, buradan kablo çek, sil.' },
-    splice: { title: 'WAGO ile ek', text: 'Kabloya “Ek yap” de: kalınlığa ve akıma uyan en küçük WAGO 221 kesim yerine oturur, üçüncü ucu yeni dal için boş kalır.', alt: 'CAN H ve CAN L kablolarında yan yana iki WAGO 221 konnektörü.' },
-    export: { title: 'Dışa aktarma', text: 'Şemayı PNG ya da SVG olarak al, yazdır ya da PDF yap, malzeme listesini sigortalar ve kablo uzunluklarıyla CSV olarak indir, projeyi JSON olarak sakla.', alt: 'Dosya menüsünde PNG, SVG, yazdır, malzeme listesi CSV ve proje JSON seçenekleri.' },
-    share: { title: 'Bağlantıyla paylaş', text: 'Projenin tamamı bağlantının içindedir: sunucuya bir şey yüklenmez. Takım arkadaşın bağlantıyı açınca aynı devreyi görür.', alt: 'Dosya menüsünde Paylaş (bağlantıyı kopyala) seçeneği.' },
-    theme: { title: 'Koyu ve açık tema', text: 'Atölye ışığında açık tema, gece koyu tema. Dışa aktarırken açık zemin de seçilebilir.', alt: 'Açık temada swerve şasi devresi.' },
+    systemcore: {
+      title: 'Systemcore ile de kablola',
+      text: 'Yeni FRC kontrolcüsü Systemcore katalogda. Örnek devrede S0 hattındaki motorları, radyosu, RSL’si ve kol enkoderiyle bağlı duruyor.',
+      alt: 'Tuvalde bir Systemcore: PDH’den besleniyor; radyoya, RSL’ye, enkodere ve S0 CAN hattına bağlı.',
+      legal: 'Systemcore, 2027 FRC sezonunda resmi maçların tek yasal ana kontrolcüsüdür; 2026 resmi maçlarında kullanılamaz.',
+      preview: '2027 kılavuzu 9 Ocak 2027’de yayınlanıyor; ElectroWare’deki Systemcore denetimleri o güne kadar önizlemedir.',
+      open: 'Systemcore örneğini aç',
+      specs: [
+        ['CAN', 'Beş ayrı hat, S0–S4. Systemcore ucundaki 120 Ω dahili.'],
+        ['Smart I/O', 'Altı port, 3,3 V. roboRIO 5 V veriyordu.'],
+        ['Güç', '4 pinli Micro-Fit+ girişinden doğrudan akü gerilimi, regülatörsüz.'],
+        ['Diğer portlar', 'Dört USB-A, bir Ethernet, iki I2C, ayrı RSL portu.'],
+      ],
+    },
     limitsTitle: 'Ne değildir',
     limits: [
-      'Planlama ve öğrenme aracıdır, resmi bir robot denetimi (inspection) aracı değildir. Denetimden geçmek bu programın onayına bağlı değildir.',
-      'Kuralların hepsini denetlemez. Her zaman oyun kitapçığının güncel sürümüne bak.',
-      'FIRST ya da üreticilerle bağlantılı değildir; onların onayını ya da desteğini taşımaz. Ürün adları, fotoğrafları ve markalar sahiplerine aittir.',
+      'Resmi robot denetimi (inspection) değildir. Planlamak ve öğrenmek içindir; burada temiz çıkan bir devre denetimden geçeceğin anlamına gelmez.',
+      'Kuralların hepsine bakmaz. Oyun kitapçığının güncel sürümünü mutlaka oku.',
+      'FIRST’le ya da üreticilerle bağlantısı yoktur, onların onayını taşımaz. Ürün adları, fotoğraflar ve markalar sahiplerinindir.',
     ],
-    ctaTitle: 'Kabloyu kesmeden önce dene',
-    ctaText: 'Boş tuvalden başla ya da hazır swerve örneğini kurcala.',
+    ctaTitle: 'Kabloyu kesmeden önce dene.',
+    ctaText: 'Boş tuvalden başla ya da hazır swerve şasiyi söküp incele.',
+    ctaExample: 'Swerve örneğini aç',
     licence: 'Kod MIT lisanslıdır.',
   },
   en: {
     title: 'ElectroWare: FRC robot wiring simulator',
-    description: 'Build your FRC robot’s wiring in the browser, check it against the 2026 game manual rules and follow a step-by-step guide on the robot. Free, no account.',
-    nav: { how: 'How it works', features: 'Features', parts: 'Parts', rules: 'Rules', limits: 'Limits', label: 'Page sections' },
+    description: 'Draw your FRC robot’s wiring in the browser, check it against the electrical rules of the 2026 game manual and build it from a step-by-step guide. Free, no account.',
+    nav: { how: 'How it works', phone: 'Phone guide', tools: 'Tools', parts: 'Parts', rules: 'Rules', systemcore: 'Systemcore', label: 'Page sections' },
     language: 'Language',
-    statement: 'Wire your robot on screen before you wire the robot.',
-    lead: 'A free simulator for FRC electrical wiring. Place real parts, wire them, check them against the 2026 game manual and follow a step-by-step build guide on the robot. No account; everything stays in your browser.',
+    statement: 'Wire the robot on screen first.',
+    lead: 'ElectroWare is a free wiring simulator for FRC robots. Place the real parts, run every wire, check it against the 2026 game manual, then build it from a step-by-step guide. No account, nothing to install.',
     open: 'Open the simulator',
-    example: 'Open the example robot',
-    phoneNote: 'Drawing in the simulator needs a computer. On a phone you can follow the build guide of a shared project.',
-    phoneOpen: 'Open the guide on this phone',
+    example: 'Open this robot',
+    phoneNote: 'Drawing needs a computer. On a phone you can follow the build guide of a project.',
+    phoneOpen: 'Open an example guide',
     credit: 'made by xouyi',
     github: 'GitHub',
     pause: 'Pause video',
     play: 'Play video',
-    heroAlt: 'A battery, main breaker, PDH, roboRIO, radio and motors appear on the canvas, then the wires are run one by one.',
-    howTitle: 'A robot in four steps',
+    heroAlt: 'A kitbot on the canvas: battery, main breaker, PDH, roboRIO, radio, four SPARK MAX and four NEO motors. The wires are run one by one.',
+    heroTags: { rio: 'roboRIO', pdh: 'PDH', battery: '12 V battery', breaker: '120 A main breaker', motors: 'SPARK MAX and NEO' },
+    howTitle: 'Four steps from empty canvas to robot',
     steps: [
-      { title: 'Place the parts', text: 'Click a part in the list or drag it onto the canvas. Battery, main breaker, PDH, roboRIO and motors come with their real pictures and terminals.', alt: 'Robot parts are added one after another to an empty canvas.' },
-      { title: 'Wire them', text: 'Click a pin, drop corners, click the target pin. The pointer snaps to pins and incompatible ones are refused. Run +/− and CAN H/L pairs together, and splice into a wire with a WAGO.', alt: 'The pointer draws a cornered wire from the battery through the main breaker to the PDH, then a paired wire to a motor.' },
-      { title: 'Check', text: 'One button checks the circuit. Each finding names its rule number; click it and the canvas goes to that part. It can fit the suggested fuses for you.', alt: 'On a faulty circuit the Check button lists a missing fuse, a wrong wire colour and a missing RSL with rule numbers.' },
-      { title: 'Build with the guide', text: 'The assembly order is made from your project. The item to do now lights up on the canvas; press Next to move on and tick what is done.', alt: 'As the build guide moves from item to item, the canvas focuses the part in question.' },
+      { title: 'Place the parts', text: 'Click a part in the list and drag it where it goes. Every part comes with its own picture and its real terminals.', alt: 'A battery, main breaker, PDH and roboRIO are picked from the parts list and dragged into place on the canvas.' },
+      { title: 'Run the wires', text: 'Click a pin, drop the corners, click the target pin. Pins that cannot be connected to each other refuse the wire.', alt: 'A red wire with corners is drawn from the battery to the main breaker and on to the PDH input, then the black negative wire.' },
+      { title: 'Check', text: 'One button checks the circuit. Each finding carries its rule number; click it and the canvas goes to the part at fault.', alt: 'The findings list has a wrong fuse on the roboRIO, a channel without a fuse and a missing RSL jumper; a click on each moves the canvas to that part.' },
+      { title: 'Build from the guide', text: 'The build order comes from the circuit you drew. The next item lights up on the canvas, and you do the same on the robot.', alt: 'As Next is pressed in the build guide, the canvas zooms to the wire whose turn it is.' },
     ],
-    partsTitle: 'Parts catalog',
-    partsText: 'Terminal positions and accepted wire gauges come from manufacturer documentation and the game manual.',
+    phone: {
+      title: 'Take the guide to the robot',
+      text: 'You don’t have to balance a laptop on the frame. The guide opens on a phone too, under a small diagram that shows the item you are on.',
+      alt: 'The build guide on a phone: a diagram of the current wire above tickable items with wire colour, gauge and pins.',
+      steps: [
+        { title: 'Draw the circuit on a computer', text: 'It is saved in that browser as you go.' },
+        { title: 'Choose Share in the File menu', text: 'The copied link holds the whole project; nothing is uploaded to a server. Drop it in the team chat.' },
+        { title: 'Open the link on the phone', text: 'Each item says which wire goes to which pin, its gauge and, where the vendor states it, how much to strip in mm or inches. Tick it off when it’s done.' },
+      ],
+      shareAlt: 'The File menu is open with “Share (copy link)” highlighted.',
+    },
+    toolsTitle: 'When the drawing gets big',
+    splice: {
+      title: 'Splice with a WAGO',
+      text: 'Right-click a wire and choose “Splice the pair”. The smallest WAGO 221 that takes the gauge and the current sits on the cut, with its third port free for a branch.',
+      before: 'Right-click on a CAN wire', after: 'CAN H and CAN L spliced together',
+      beforeAlt: 'The right-click menu of a CAN wire with “Splice the pair” highlighted.', afterAlt: 'The same spot with two WAGO 221 connectors on the CAN H and CAN L wires.',
+    },
+    multi: { title: 'Move a module as one', text: 'Hold Shift and drag a box around it. The parts move with their wires; align them, duplicate them or paste them into a project in another tab.', alt: 'The three parts of a swerve module are selected; the side panel has align, distribute, copy and duplicate buttons.' },
+    zones: { title: 'Name the subsystems', text: 'Draw a zone around the shooter or the intake, and leave a note for whoever wires it.', alt: 'Named Shooter and Intake zones with notes beside them giving the motors’ breakers and CAN IDs.' },
+    theme: { title: 'Dark on screen, light on paper', text: 'One button switches the theme. The diagram can be exported on a light background too.', alt: 'The same swerve chassis circuit in the dark and the light theme.', dark: 'Dark', light: 'Light', compare: 'Drag to compare the dark and light theme' },
+    export: {
+      title: 'Take it out of the browser',
+      text: 'All of it is in the File menu.',
+      formats: [
+        ['PNG, SVG', 'The diagram itself, on a dark or a light background.'],
+        ['PDF', 'The print sheet: diagram, parts list, total wire and power channels.'],
+        ['CSV', 'Bill of materials with fuses and estimated wire lengths.'],
+        ['JSON', 'The project itself. Keep it and open it again later.'],
+      ],
+    },
+    partsTitle: 'Parts in the catalog',
+    partsText: 'Terminal positions and accepted wire gauges come from the manufacturers’ documents and the game manual. A dash: no gauge stated, or it takes a ready-made cable.',
+    partsHead: { part: 'Part', terminals: 'Pins', gauge: 'AWG' },
     categories: { power: 'Power', control: 'Control', motor: 'Motors', sensor: 'Sensors', connection: 'Connectors' },
-    rulesTitle: 'Rule checking',
-    rulesText: 'Some of the electrical rules of the 2026 FRC game manual it checks. Good-practice warnings the manual does not state are marked as such.',
-    ruleHead: { number: 'Rule', check: 'What it looks at' },
+    rulesTitle: 'What the check looks at',
+    rulesText: 'Eight of the 2026 FRC game manual rules it checks, on a swerve robot. Good-practice advice that is not in the manual is labelled as such in the list.',
+    rulesAlt: 'The power and control part of a swerve robot: battery, main breaker, PDH, VRM, roboRIO, radio and RSL. Rule numbers point at the pins they concern.',
+    ruleHead: { number: 'Rule', check: 'What must be true' },
     rules: [
       ['R601', 'The robot has exactly one 12 V battery.'],
-      ['R609', 'The battery, 120 A main breaker and power distribution path is correct.'],
-      ['R615', 'The roboRIO is fed from its own PD channel with 10 A protection.'],
-      ['R622', 'A wire is thick enough for the fuse or breaker in front of it.'],
+      ['R609', 'Battery, 120 A main breaker and PD are connected in the right order with 6 AWG or thicker.'],
+      ['R615', 'The roboRIO has its own PD channel with 10 A protection.'],
+      ['R621', 'The VRM has its own PD channel with 20 A protection at most.'],
+      ['R622', 'The wire is thick enough for the fuse or breaker in front of it.'],
       ['R624', 'Positive and negative wires have the right colours.'],
       ['R703', 'The roboRIO Ethernet port goes straight to the radio.'],
-      ['R709', 'The RSL is on the roboRIO and jumpered to stay solid.'],
-      ['R717', 'Every CAN bus a CANivore adds is checked on its own.'],
+      ['R709', 'The RSL is on the roboRIO, with La and Lb jumpered.'],
     ],
-    featuresTitle: 'While drawing and building',
-    guide: { title: 'Build guide on your phone', text: 'Send the project as a link and open it on a phone: the guide and a small diagram come with you to the robot. Strip lengths are listed where the vendor gives one, in mm or inches.', alt: 'Phone view with a small circuit diagram above a tickable list of build items.' },
-    zones: { title: 'Zones and notes', text: 'Separate subsystems such as drive, shooter and intake into named zones, and leave free notes on the canvas.', alt: 'A swerve circuit split into left drive, right drive and control zones, with a note about the CAN chain.' },
-    multi: { title: 'Multi-select and copy-paste', text: 'Shift-drag a box around a module, move it as one, align it, copy it. Its wires and settings come along, even into another tab.', alt: 'Six selected parts, with align, distribute and copy buttons in the side panel.' },
-    menu: { title: 'Right-click menu', text: 'The actions that fit a part, a wire, a zone, a note or empty canvas. Each one is a single undo step.', alt: 'The right-click menu of a wire: add corner, colour, gauge, splice, branch and delete.' },
-    splice: { title: 'WAGO splices', text: 'Choose “Splice” on a wire: the smallest WAGO 221 that takes its gauge and current sits on the cut, with the third port free for a branch.', alt: 'Two WAGO 221 connectors side by side on the CAN H and CAN L wires.' },
-    export: { title: 'Export', text: 'Save the diagram as PNG or SVG, print it or make a PDF, download the parts list with fuses and wire lengths as CSV, or keep the project as JSON.', alt: 'The File menu with PNG, SVG, print, parts list CSV and project JSON.' },
-    share: { title: 'Share by link', text: 'The whole project is inside the link: nothing is uploaded to a server. A teammate who opens it sees the same circuit.', alt: 'The Share (copy link) item in the File menu.' },
-    theme: { title: 'Dark and light', text: 'Light for a bright workshop, dark at night. Exports can use a light background too.', alt: 'The swerve chassis circuit in the light theme.' },
+    systemcore: {
+      title: 'Wire a Systemcore too',
+      text: 'The new FRC controller is in the catalog. The example has it wired to motors on bus S0, a radio, an RSL and an arm encoder.',
+      alt: 'A Systemcore on the canvas, fed from the PDH and wired to a radio, an RSL, an encoder and CAN bus S0.',
+      legal: 'Systemcore is the only legal main robot controller at official FRC events in 2027; it is not legal in official 2026 matches.',
+      preview: 'The 2027 manual comes out on January 9, 2027; until then the Systemcore checks in ElectroWare are a preview.',
+      open: 'Open the Systemcore example',
+      specs: [
+        ['CAN', 'Five separate buses, S0–S4, each with 120 Ω built in at the Systemcore end.'],
+        ['Smart I/O', 'Six ports at 3.3 V. The roboRIO supplied 5 V.'],
+        ['Power', 'Battery voltage directly through a 4‑pin Micro-Fit+ port, no regulator.'],
+        ['Other ports', 'Four USB-A, one Ethernet, two I2C and a dedicated RSL port.'],
+      ],
+    },
     limitsTitle: 'What it is not',
     limits: [
-      'It is a planning and learning aid, not an official robot inspection tool. Passing inspection does not depend on this program.',
-      'It does not check every rule. Always read the current version of the game manual.',
-      'It is not affiliated with, endorsed by or sponsored by FIRST or the manufacturers. Product names, photos and trademarks belong to their owners.',
+      'It is not robot inspection. It is for planning and learning; a circuit with no findings here can still fail inspection.',
+      'It does not check every rule. Read the current version of the game manual.',
+      'It is not affiliated with or endorsed by FIRST or the manufacturers. Product names, photos and trademarks belong to their owners.',
     ],
-    ctaTitle: 'Try it before you cut a wire',
-    ctaText: 'Start from an empty canvas or take the swerve example apart.',
+    ctaTitle: 'Try it before you cut a wire.',
+    ctaText: 'Start from an empty canvas, or take the finished swerve chassis apart.',
+    ctaExample: 'Open the swerve example',
     licence: 'The code is MIT licensed.',
   },
 }
