@@ -44,7 +44,7 @@ const sections = computed(() => [
 ])
 
 const image = `${location.origin}${media('og.jpg')}`
-useHead({ title: () => t.value.title, titleTemplate: '%s' })
+useHead({ title: () => t.value.title, titleTemplate: '%s', link: [{ rel: 'canonical', href: `${location.origin}${base}` }] })
 useSeoMeta({
   description: () => t.value.description,
   ogType: 'website',

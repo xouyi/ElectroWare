@@ -1,5 +1,10 @@
 import tailwindcss from '@tailwindcss/vite'
 
+// Where the site is published: absolute URLs for link previews and search engines.
+const SITE = 'https://electroware.vercel.app'
+const TITLE = 'ElectroWare: FRC robot wiring simulator'
+const DESCRIPTION = 'Free browser-based FRC robot wiring simulator: place real parts, wire them, check the 2026 electrical rules and follow a step-by-step build guide. No account.'
+
 export default defineNuxtConfig({
   modules: ['@xouyi/elfui/nuxt'],
   compatibilityDate: '2025-07-15',
@@ -8,18 +13,38 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      // Fits titleTemplate before the page's useHead runs (the circuit editor; the landing page sets its own).
-      title: 'Circuit design',
+      // What crawlers that run no script see for every route; the pages set their own title and language at runtime.
+      title: 'FRC robot wiring simulator',
       titleTemplate: '%s — ElectroWare',
       htmlAttrs: { lang: 'tr' },
       // The light theme was elfwood before ElfUI 1.x (seaelf now): carry a stored choice over before the theme loads.
-      script: [{ innerHTML: "try{localStorage.getItem('elfui-theme')==='elfwood'&&localStorage.setItem('elfui-theme','seaelf')}catch(e){}" }],
+      script: [{ type: 'application/ld+json', innerHTML: JSON.stringify({
+        '@context': 'https://schema.org', '@type': 'WebApplication', name: 'ElectroWare', url: `${SITE}/`, description: DESCRIPTION,
+        applicationCategory: 'EducationalApplication', operatingSystem: 'Any', inLanguage: ['en', 'tr'], isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@type': 'Person', name: 'xouyi' }, image: `${SITE}/landing/og.jpg`,
+      }) }, { innerHTML: "try{localStorage.getItem('elfui-theme')==='elfwood'&&localStorage.setItem('elfui-theme','seaelf')}catch(e){}" }],
       meta: [
-        { name: 'description', content: 'Free browser-based FRC robot wiring simulator: place parts, wire them, check the electrical rules, follow a build guide.' },
-        { property: 'og:title', content: 'ElectroWare' },
-        { property: 'og:description', content: 'Free browser-based FRC robot wiring simulator: place parts, wire them, check the electrical rules, follow a build guide.' },
+        { name: 'description', content: DESCRIPTION },
+        { name: 'keywords', content: 'FRC, FIRST Robotics Competition, robot wiring, electrical simulator, wiring diagram, roboRIO, Systemcore, REV PDH, Talon FX, Kraken, SPARK MAX, CAN bus, FRC elektrik, robot kablolama' },
+        { name: 'author', content: 'xouyi' },
+        { name: 'robots', content: 'index, follow, max-image-preview:large' },
         { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'ElectroWare' },
+        { property: 'og:title', content: TITLE },
+        { property: 'og:description', content: DESCRIPTION },
+        { property: 'og:url', content: `${SITE}/` },
+        { property: 'og:image', content: `${SITE}/landing/og.jpg` },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: 'An FRC robot wiring diagram in ElectroWare: battery, main breaker, PDH, roboRIO and motor controllers.' },
+        { property: 'og:locale', content: 'en_US' },
+        { property: 'og:locale:alternate', content: 'tr_TR' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: TITLE },
+        { name: 'twitter:description', content: DESCRIPTION },
+        { name: 'twitter:image', content: `${SITE}/landing/og.jpg` },
       ],
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
   },
 

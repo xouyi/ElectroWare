@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://electroware.vercel.app/sitemap.xml
