@@ -246,7 +246,7 @@ const signalLight: Rule = ({ project: p, nets, L }) => {
     if (!rios.some(r => joined([r.id, 'rsl_gnd'], [l.id, 'n']))) e(L(`${ctl} RSL portunun ${minus} ucunu RSL'nin N (orta) ucuna bağla.`, `connect ${minus} of the ${ctl} RSL port to N (middle) on the RSL.`))
     if (!joined([l.id, 'la'], [l.id, 'lb'])) e(L('La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.', 'put a short jumper between La and Lb; R709 needs it for the light to stay solid.'), 'R709')
     const others = [...new Set(['la', 'n', 'lb'].flatMap(x => nets.ports(nets.of([l.id, x])))
-      .filter(r => r[0] !== l.id && !(rioIds.includes(r[0]) && /^rsl_/.test(r[1]))).map(r => r[0]))]
+      .filter(r => r[0] !== l.id && !(rioIds.includes(r[0]) && /^rsl_/.test(r[1])) && defOf(p, r[0])?.role !== 'junction').map(r => r[0]))]
     if (others.length) e(L(`yalnız ${ctl} RSL portundan (${plus} ve ${minus}) beslenir; ${others.map(id => nameOf(p, id)).join(', ')} bağlantısını kaldır.`, `is powered only from the ${ctl} RSL port (${plus} and ${minus}); remove the connection to ${others.map(id => nameOf(p, id)).join(', ')}.`))
   }
   return out

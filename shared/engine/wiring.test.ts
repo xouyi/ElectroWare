@@ -127,3 +127,10 @@ test('a project saved before 3-wire DIO still loads; its signal-only encoder get
   expect(p.wires).toHaveLength(1)
   expect(validate(p).some(f => f.nodeIds.includes('enc') && f.message.includes('5V'))).toBe(true)
 })
+
+test('an RSL whose La-Lb jumper and S lead go through a WAGO is fine', () => {
+  let p = dropWire(dropWire(referenceRobot(), ['rsl', 'la'], ['rsl', 'lb']), ['rio', 'rsl_s'], ['rsl', 'lb'])
+  p = withNodes(p, node('w', 'wago', 100, 0))
+  p = wire(wire(wire(p, ['rio', 'rsl_s'], ['w', 'p1']), ['rsl', 'la'], ['w', 'p2']), ['rsl', 'lb'], ['w', 'p3'])
+  expect(validate(p)).toEqual([])
+})
