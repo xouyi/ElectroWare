@@ -93,6 +93,8 @@ test('no Turkish text outside L() in app sources', async () => {
   const call = new RegExp(String.raw`\bL\(\s*${string}\s*,\s*${string}\s*\)`, 'g')
   const left: string[] = []
   for await (const file of new Bun.Glob('app/**/*.{vue,ts}').scan(root)) {
+    // The landing page keeps its copy in one typed { tr, en } table, checked for equal keys by the compiler.
+    if (file === 'app/components/landing/content.ts') continue
     const src = (await Bun.file(root + file).text())
       .replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
       .replace(call, '')
