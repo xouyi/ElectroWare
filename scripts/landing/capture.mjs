@@ -55,15 +55,15 @@ function recorder(name, b, clip, { width = 1120, poster = -1 } = {}) {
       const list = `${TMP}/${name}.txt`
       await Bun.write(list, [...frames, frames.at(-1)].map(([f, s]) => `file '${f}'\nduration ${s}`).join('\n'))
       const vf = `fps=24,scale=${width}:-2:flags=lanczos,format=yuv420p`
-      await $`ffmpeg -y -v error -f concat -safe 0 -i ${list} -vf ${vf} -c:v libvpx-vp9 -crf 40 -b:v 0 -deadline good -cpu-used 4 -row-mt 1 -tile-columns 2 -an ${OUT}/${name}.webm`
-      await $`ffmpeg -y -v error -f concat -safe 0 -i ${list} -vf ${vf} -c:v libx264 -crf 29 -preset slow -movflags +faststart -an ${OUT}/${name}.mp4`
-      await $`magick ${frames.at(poster)[0]} -resize ${width}x -quality 82 ${OUT}/${name}.webp`
+      await $`ffmpeg -y -v error -f concat -safe 0 -i ${list} -vf ${vf} -c:v libvpx-vp9 -crf 52 -b:v 0 -deadline good -cpu-used 2 -row-mt 1 -tile-columns 2 -an ${OUT}/${name}.webm`
+      await $`ffmpeg -y -v error -f concat -safe 0 -i ${list} -vf ${vf} -c:v libx264 -crf 32 -preset slow -movflags +faststart -an ${OUT}/${name}.mp4`
+      await $`magick ${frames.at(poster)[0]} -resize ${width}x -quality 78 ${OUT}/${name}.webp`
     },
   }
 }
 const still = async (b, name, clip) => {
   await b.shot(`${TMP}/${name}.png`, { clip })
-  await $`magick ${TMP}/${name}.png -quality 84 ${OUT}/${name}.webp`
+  await $`magick ${TMP}/${name}.png -quality 78 ${OUT}/${name}.webp`
 }
 /** Moves the pointer in a straight line, one frame per step; `held` while a button is down. */
 async function glide(b, r, from, to, { steps = 9, held = false } = {}) {
@@ -106,7 +106,9 @@ const jobs = {
       for (const [id, x, y] of [['Battery', 3, 45], ['Main Circuit Breaker', 32, 44], ['Power Distribution', 38, 9], ['roboRIO', 7, 12]]) {
         const from = await b.js(`(() => { const el = [...document.querySelectorAll('aside button')].find(e => e.textContent.includes('${id}')); el.scrollIntoView({ block: 'nearest' }); return __mid(el) })()`)
         p = await glide(b, r, p, from, { steps: 8 })
-        await b.click(...p); await b.sleep(250); await r.add(0.35)
+        await b.click(...p); await b.sleep(250)
+        await b.view([0, 0, 56, 60]) // the first part moves the canvas
+        await r.add(0.35)
         const node = await b.js(`(() => { const n = __u.project.value.nodes.at(-1); const r = document.querySelector('.vue-flow__node[data-id="' + n.id + '"]').getBoundingClientRect(); return { id: n.id, x: r.x, y: r.y, w: r.width, h: r.height } })()`)
         const grab = [node.x + node.w / 2, node.y + node.h / 2]
         p = await glide(b, r, p, grab, { steps: 7 })
@@ -155,7 +157,7 @@ const jobs = {
       await b.js(CURSOR)
       const clip = [320, HEADER + 172, 704, 480]
       const r = recorder(`check-${lang}-${mode}`, b, clip, { poster: 14 })
-      await b.view([-16, -30, 116, 169]); await r.add(0.8)
+      await b.view([-16, -81, 116, 169]); await r.add(0.8)
       await b.js('__u.runValidation()'); await b.sleep(700); await r.add(1.2)
       let p = [700, 480]
       for (let i = 0; i < 3; i++) {
