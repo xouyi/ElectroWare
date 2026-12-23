@@ -1,59 +1,53 @@
 # ElectroWare
 
-ElectroWare is a browser-based FRC robot electrical wiring simulator. Place parts on a 16px grid, wire them, run a rule
-check against the electrical rules of the FRC 2026 game manual, and export the diagram (PNG, SVG, print/PDF), the
-project (JSON) or a bill of materials (CSV). No login and no server: a static Nuxt 4 app (`ssr: false`) that keeps
-the current project and settings in `localStorage`. The interface is in Turkish.
+Draw your FRC robot's electrical system in the browser, check it against the 2026 game manual and follow a step-by-step
+build guide on your phone next to the robot. No login, no server. English and Turkish.
 
-Stack: Bun, Nuxt 4, Vue 3, TypeScript (strict), ElfUI, Tailwind CSS v4, Vue Flow.
+[Türkçe](#türkçe)
 
-- **Rule check** ("Doğrula"): battery and main power path, PD channel protection and wire gauge (R609-R624), roboRIO,
-  radio and RSL power (R615-R617, R709), Ethernet (R703), CAN chains per bus including a CANivore (R717), plus
-  good-practice checks the manual does not state (marked `iyi-uygulama`). "Önerilen sigortaları tak" fills every wired,
-  empty channel with the largest fuse or breaker the rules allow.
-- **Build guide** ("Rehber"): ordered assembly steps for the current project, one item lit on the canvas at a time,
-  with tick boxes, print and Markdown download. "Sonraki" / "Önceki" (and the left / right arrow keys when nothing is
-  selected) walk item by item and cross into the next step only after its last item; "Adım n / m" opens a step list. Strip lengths appear only where a vendor page gives them.
-- **Canvas**: click-to-wire with corners, paired +/- and CAN H/L wires, wire reshaping, a list to pick from where wires
-  overlap, subsystem zones and free notes, undo/redo, keyboard shortcuts ("Kısayollar").
-- **Right-click menu**: on a part or a selection (copy, cut, duplicate, rotate, align, "Alan içine al", delete), on a wire
-  (add corner, reset route, colour and gauge, splice, branch, delete), on a zone (rename, colour, select its parts,
-  delete), on a note (edit, colour, duplicate, delete) and on empty canvas (paste at the pointer, add zone or note,
-  select all, fit). Every action is one undo step. While a wire is being drawn right-click still cancels.
-- **Splicing**: "Ek yap" (menu or wire inspector) cuts a wire where you click and puts the smallest 3-conductor WAGO 221
-  that takes the wire's gauge and fuse current on the cut (221-413, or 221-613 above 32 A); both halves keep colour,
-  gauge and their corners, and the third port stays free for a branch. "Çifte ek yap" splices a +/- or CAN H/L pair with two
-  connectors side by side. "Buradan kablo çek" splices and starts a wire from the free port. While drawing, a
-  click on a compatible wire ends the new wire on a splice (the tag says "ek yap: WAGO 221-…" first). Deleting a
-  connector that joins exactly two wires of one kind joins them back into one wire. 6 AWG leads and Ethernet cannot be
-  spliced.
-- **Abbreviations**: parts with a name the community shortens carry it (`abbr` in the catalog: PDH, MPM, VRM, RSL, RIO). It
-  is used on the canvas tag, in the guide and in wire info, shown as a chip in the palette and found by search; the CSV
-  keeps full names.
-- **Multi-select**: Shift/Ctrl+click, Shift+drag a box on empty canvas, Shift+click a zone name, Ctrl+A. A selected
-  group drags as one (wires inside it keep their shape), arrow keys nudge it (Shift: 4 cells), Delete removes it.
-  Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D copy, cut, paste at the pointer and duplicate parts with their wires and settings;
-  copies get no CAN id (the rule check asks for one) and a numbered label counts on ("Kraken 1" -> "Kraken 2"). The
-  copy also goes to the system clipboard, so another tab can paste it. The inspector aligns and distributes a group;
-  parts wired to each other inside the selection move as one block, so pasted modules line up as modules.
-- **Bill of materials** ("Dosya → Malzeme listesi (CSV)"): parts with maker, fuses and breakers, wires per colour
-  and gauge with estimated length, and totals per gauge. Semicolon-separated UTF-8 with BOM for Turkish Excel. Lengths
-  follow the routed paths (a 16 px grid cell is about 8 mm) plus 10 cm per wire for stripping and slack; the print
-  sheet shows the totals per gauge. The build guide shows no wire lengths.
-- **Settings** ("Ayarlar"): length unit (mm or inch). Themes: ElfUI `nova` (dark, default) and `seaelf` (light); the sun / moon button in the header switches.
-- **Examples**: "Yeni → Örnek: Swerve şasi" and "Örnek: Shooter ve intake" (`shared/engine/fixtures.ts`); more
-  projects to open with "Aç" are in `examples/*.json`.
-- `patches/` holds a Bun patch for `@xouyi/elfui` (a type fix in its Nuxt module), applied on `bun install`.
+![The swerve chassis example in ElectroWare](docs/screenshot.jpg)
 
-## Commands
+## Features
+
+- **Canvas**: drag parts from the palette, click pin to pin, add corners, reshape wires, subsystem zones and notes,
+  undo/redo, right-click menu on everything, keyboard shortcuts (press `?`). Paired wiring (off by default, `P` or
+  Settings) also draws the matching − / CANL wire.
+- **Multi-select**: Shift+click or Shift+drag, copy/paste (also between tabs), duplicate, align and distribute, so one
+  swerve module becomes four.
+- **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one.
+- **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
+  Ethernet, CAN chains including a CANivore, plus good-practice advice. One click fits suggested fuses.
+- **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
+  Markdown download.
+- **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), project (JSON). All under **File**.
+- **Settings**: paired wiring, language, dark or light theme, metric or inch.
+- **Examples**: a swerve chassis and a shooter with intake under **File**; more projects in `examples/*.json`.
+
+It is a study and planning tool: the inspectors and the current game manual have the last word.
+
+## Quick start
+
+Needs [Bun](https://bun.sh) and Node 22.
 
 ```bash
 bun install
 bun run dev        # development server
-bun test           # catalog, engine and project tests
+bun test           # catalog, engine, project and language tests
 bun run typecheck
-bun run generate   # static build into .output/public
+bun run generate   # static site in .output/public
 ```
+
+Stack: Nuxt 4 (`ssr: false`), Vue 3, strict TypeScript, ElfUI, Tailwind CSS v4, Vue Flow. The project and settings are
+kept in `localStorage`. `patches/` holds a Bun patch for `@xouyi/elfui` (a type fix), applied on install.
+
+## Sharing and the phone guide
+
+**File → Share** copies a link that carries the whole project in the URL fragment (`#p=...`), so nothing is sent to a
+server. Opening it asks before it replaces the project already in that browser. Very large projects make long links
+that some apps cut; send the JSON file instead.
+
+On screens narrower than 1024 px the app shows the build guide read-only: open a share link on a phone and work through
+the steps next to the robot. Editing needs a computer.
 
 ## Layers
 
@@ -66,7 +60,7 @@ Dependencies point one way: app -> engine -> catalog.
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
 - `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
   `routeAll.ts` with the layout metrics, `wireEdit.ts`, `splice.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
-  (`guide.ts`, `guideFocus.ts`), storage migration and length units; also pure and tested with `bun test`.
+  (`guide.ts`, `guideFocus.ts`), UI languages (`i18n.ts`), share links (`share.ts`), storage migration and length units; also pure and tested with `bun test`.
 - `app/` — the Nuxt app: the canvas (`SimCanvas`, `DeviceNode`, `WireEdge`), part palette, inspector,
   findings panel, guide panel, zones and notes, export and print sheet. Project state lives in `app/composables/useProject.ts`.
 
@@ -102,6 +96,32 @@ One new file plus one image; the tests pick it up by themselves.
    minimal robot around the part (powered, fused, CAN chained and terminated) that must pass validation and work with
    the guide, parts list, splicing, copy/paste and save. A part that cannot pass goes into `SMOKE_EXCEPTIONS` with
    the reason.
+
+## Türkçe
+
+ElectroWare, FRC robotunun elektrik tesisatını tarayıcıda çizmeni, 2026 oyun kılavuzuna göre denetlemeni ve robotun
+başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve sunucu yok; arayüz Türkçe ve İngilizce
+(**Ayarlar**'dan değişir).
+
+- **Tuval**: parçayı soldan sürükle, uçtan uca tıkla, köşe ekle, alan ve not çiz. Her şeyde sağ tık menüsü var,
+  kısayollar için `?`. "Çift kablo" kapalı başlar; `P` ile ya da Ayarlar'dan açınca + kablosunun yanında − (CANH'ın
+  yanında CANL) de çizilir.
+- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler.
+- **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
+- **Dosya**: yeni proje, örnekler, aç, paylaş, PNG/SVG/yazdır, malzeme listesi (CSV), proje (JSON).
+- **Paylaşım**: "Dosya → Paylaş" tüm projeyi bağlantının içine koyar. Bağlantıyı telefonda açınca (1024 pikselden dar
+  ekran) kurulum rehberi salt okunur görünür.
+
+Çalıştırmak için: `bun install`, sonra `bun run dev`. Yeni parça eklemek için yukarıdaki "Adding a part" bölümüne bak.
+Bu bir çalışma ve planlama aracıdır; son söz güncel oyun kılavuzunun ve teknik kontrol görevlilerinindir.
+
+## Licence / Lisans
+
+The code and the project's own illustrations are under the [MIT licence](LICENSE). It does **not** cover the
+manufacturers' product photos and renders under `public/devices/`, nor their trademarks: see the table below.
+
+MIT lisansı kodu ve projenin kendi çizimlerini kapsar; üreticilere ait ürün fotoğraflarını, renderları ve markaları
+kapsamaz.
 
 ## Image sources
 

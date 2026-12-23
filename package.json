@@ -1,6 +1,7 @@
 {
   "name": "electroware",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "bun --bun nuxt dev",
