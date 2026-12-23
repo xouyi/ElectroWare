@@ -3,6 +3,7 @@ import { catalog } from '../../shared/catalog'
 import { validate } from '../../shared/engine/validate'
 import { suggestFuses } from '../../shared/engine/fuses'
 import type { Finding } from '../../shared/engine/validate'
+import { relocalize } from '../../shared/builtins'
 import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, moveZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
@@ -20,7 +21,7 @@ function load(): Project {
   let raw: string | null = null
   try { raw = localStorage.getItem(KEY) } catch { return emptyProject(uiLang.value) }
   if (raw === null) return emptyProject(uiLang.value)
-  try { return parseProject(JSON.parse(raw)) } catch {
+  try { return relocalize(parseProject(JSON.parse(raw)), uiLang.value) } catch {
     // The first edit overwrites KEY, so keep the unreadable text where nothing writes.
     let kept = true
     try { localStorage.setItem(`${KEY}:backup`, raw) } catch { kept = false }
@@ -37,8 +38,6 @@ const selection = ref<Selection>({})
 let clipboard: Clip | undefined
 const CLIP_TEXT_MAX = 2_000_000
 const findings = ref<Finding[] | null>(null)
-// Findings are sentences: a language switch writes them again.
-watch(uiLang, () => { if (findings.value) findings.value = validate(project.value, uiLang.value) })
 const history = createHistory<Project>()
 // Bumped on every history change so canUndo/canRedo stay reactive.
 const rev = ref(0)
@@ -78,6 +77,13 @@ window.addEventListener('storage', (e) => {
   findings.value = null
   selection.value = {}
   rev.value++
+})
+
+// A language switch translates an untouched example (no undo step) and writes the findings again: they are sentences.
+watch(uiLang, () => {
+  const next = relocalize(project.value, uiLang.value)
+  if (next !== project.value) { project.value = next; rev.value++; save() }
+  if (findings.value) findings.value = validate(next, uiLang.value)
 })
 
 function set(next: Project) {

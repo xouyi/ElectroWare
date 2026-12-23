@@ -147,7 +147,7 @@ function askNew(next: () => Project) {
       <aside class="flex min-h-0 flex-col border-r border-border p-3">
         <PartPalette class="min-h-0 flex-1" />
       </aside>
-      <main class="min-h-0" aria-label="Tuval">
+      <main class="min-h-0" :aria-label="L('Tuval', 'Canvas')">
         <SimCanvas ref="canvas" />
       </main>
       <aside v-if="guideOpen" class="flex min-h-0 flex-col border-l border-border">

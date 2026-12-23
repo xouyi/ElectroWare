@@ -13,8 +13,11 @@ useHead({
 </script>
 
 <template>
-  <div class="min-h-dvh bg-background font-sans text-foreground antialiased">
-    <NuxtPage />
-    <ElfToaster position="bottom-right" :close-label="L('Kapat', 'Close')" :label="L('Bildirimler ({hotkey})', 'Notifications ({hotkey})')" :announce-label="L('Bildirim', 'Notification')" />
-  </div>
+  <!-- ElfUI's own labels (close, search, empty states) follow the interface language too. -->
+  <ElfConfigProvider :locale="uiLang">
+    <div class="min-h-dvh bg-background font-sans text-foreground antialiased">
+      <NuxtPage />
+      <ElfToaster position="bottom-right" :close-label="L('Kapat', 'Close')" :label="L('Bildirimler ({hotkey})', 'Notifications ({hotkey})')" :announce-label="L('Bildirim', 'Notification')" />
+    </div>
+  </ElfConfigProvider>
 </template>
