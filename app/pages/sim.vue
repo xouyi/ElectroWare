@@ -4,6 +4,7 @@ useHead({ title: () => L('Devre Tasarımı', 'Circuit design') })
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
+import { systemcoreRobot } from '../../shared/engine/systemcoreFixtures'
 import { bomCsv } from '../../shared/bom'
 import { emptyProject } from '../../shared/project'
 import type { Pt } from '../../shared/route'
@@ -73,6 +74,7 @@ async function onFile(e: Event) {
 const blank = () => emptyProject(uiLang.value)
 const swerve = () => swerveRobot(uiLang.value)
 const subsystems = () => subsystemRobot(uiLang.value)
+const systemcore = () => systemcoreRobot(uiLang.value)
 let start: () => Project = blank
 async function openNew() {
   newProject(start)
@@ -125,6 +127,7 @@ function askNew(next: () => Project) {
             <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(subsystems)">{{ L('Örnek: Shooter ve intake', 'Example: Shooter and intake') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(systemcore)">{{ L('Örnek: Systemcore robotu (2027)', 'Example: Systemcore robot (2027)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuSeparator />
             <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuSeparator />
