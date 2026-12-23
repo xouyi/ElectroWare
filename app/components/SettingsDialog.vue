@@ -30,7 +30,7 @@ const pairedWires = paired
       </section>
 
       <section class="flex flex-col gap-2 border-t border-border pt-3">
-        <h3 id="set-lang" class="text-xs font-semibold uppercase text-muted-foreground">Dil / Language</h3>
+        <h3 id="set-lang" class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Dil / Language', 'Language') }}</h3>
         <ElfRadioGroup v-model="lang" aria-labelledby="set-lang" class="flex gap-4">
           <label class="flex items-center gap-2 text-sm"><ElfRadioGroupItem value="tr" />Türkçe</label>
           <label class="flex items-center gap-2 text-sm"><ElfRadioGroupItem value="en" />English</label>

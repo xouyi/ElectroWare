@@ -157,6 +157,8 @@ const edges = computed<Edge<WireData>[]>((old) => {
     return stable(edgeObjs, w.id, {
       id: w.id,
       type: 'wire',
+      // Vue Flow's default is English and names internal ids.
+      ariaLabel: L('Kablo', 'Wire'),
       source: w.from[0],
       sourceHandle: w.from[1],
       target: w.to[0],
