@@ -16,6 +16,7 @@ export interface Content {
   phoneOpen: string
   credit: string
   github: string
+  simulator: string
   pause: string
   play: string
   heroAlt: string
@@ -63,6 +64,7 @@ export const content: Record<Lang, Content> = {
     phoneOpen: 'Örnek rehberi aç',
     credit: 'made by xouyi',
     github: 'GitHub',
+    simulator: 'Simülatör',
     pause: 'Videoyu durdur',
     play: 'Videoyu oynat',
     heroAlt: 'Tuvalde bir kitbot: akü, ana şalter, PDH, roboRIO, radyo, dört SPARK MAX ve dört NEO motor. Kablolar tek tek çekiliyor.',
@@ -161,6 +163,7 @@ export const content: Record<Lang, Content> = {
     phoneOpen: 'Open an example guide',
     credit: 'made by xouyi',
     github: 'GitHub',
+    simulator: 'Simulator',
     pause: 'Pause video',
     play: 'Play video',
     heroAlt: 'A kitbot on the canvas: battery, main breaker, PDH, roboRIO, radio, four SPARK MAX and four NEO motors. The wires are run one by one.',

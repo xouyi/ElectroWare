@@ -63,7 +63,7 @@ useSeoMeta({
 <template>
   <div class="overflow-x-clip">
     <header class="border-b border-border">
-      <div class="wrap flex items-center gap-2 py-2">
+      <div class="wrap flex items-center gap-1 py-2 sm:gap-2">
         <div class="mr-auto flex items-center gap-2">
           <BrandMark />
           <p class="flex flex-col leading-tight">
@@ -78,7 +78,8 @@ useSeoMeta({
           <ElfButton v-for="l in (['tr', 'en'] as const)" :key="l" :variant="lang === l ? 'secondary' : 'ghost'" size="sm" class="min-w-9 pointer-coarse:h-11" :aria-pressed="lang === l" :lang="l" @click="lang = l">{{ l.toUpperCase() }}</ElfButton>
         </div>
         <ThemeToggle class="pointer-coarse:size-11" />
-        <a :href="REPO_URL" class="px-1 text-sm underline-offset-4 hover:underline">{{ t.github }}</a>
+        <a :href="REPO_URL" class="hidden px-1 sm:inline text-sm underline-offset-4 hover:underline">{{ t.github }}</a>
+        <ElfButton as-child size="sm" class="max-sm:px-2 sm:ml-1 pointer-coarse:h-11"><NuxtLink :to="SIM_PATH">{{ t.simulator }}</NuxtLink></ElfButton>
       </div>
     </header>
 
