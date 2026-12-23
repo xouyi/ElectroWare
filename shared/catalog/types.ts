@@ -55,6 +55,8 @@ export interface DeviceDef {
   slots?: SlotDef[]
   role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
     | 'can_device' | 'junction' | 'terminator' | 'regulator' | 'sub_pd' | 'can_bridge'
+  /** First FRC season (year) a robot controller is legal in, when that is after the project's ruleset. */
+  legalFrom?: number
   canTermination?: 'fixed' | 'switch'
   /** Caption per port `group`, drawn beside the group on a body without an image (default: from the port labels). */
   groupLabels?: Record<string, string>

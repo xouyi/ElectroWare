@@ -17,6 +17,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one.
 - **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
   Ethernet, CAN chains including a CANivore, plus good-practice advice. One click fits suggested fuses.
+  Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
+  yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
   Markdown download.
 - **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), project (JSON). All under **File**.
@@ -82,7 +84,8 @@ One new file plus one image; the tests pick it up by themselves.
      `can_h…` / `can_l…`;
    - `description` (what it is) and `hint` (how it is wired) in Turkish, plus `descriptionEn` and `hintEn`, at most
      240 characters each;
-   - optional `abbr` or `shortName` (at most 12 characters), `role`, `slots` (fused channels), `internal`
+   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalFrom` (a controller of a later season),
+     `slots` (fused channels), `internal`
      (connected terminals), `supply` (volts), `canTermination`.
 
    Also add the maker to `shared/catalog/vendors.ts`, and either a row in the guide's `FACTS` table
@@ -107,7 +110,8 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Tuval**: parçayı soldan sürükle, uçtan uca tıkla, köşe ekle, alan ve not çiz. Her şeyde sağ tık menüsü var,
   kısayollar için `?`. "Çift kablo" kapalı başlar; `P` ile ya da Ayarlar'dan açınca + kablosunun yanında − (CANH'ın
   yanında CANL) de çizilir.
-- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler.
+- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. **Systemcore**'lu robotlar için 2027
+  önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Dosya**: yeni proje, örnekler, aç, paylaş, PNG/SVG/yazdır, malzeme listesi (CSV), proje (JSON).
 - **Paylaşım**: "Dosya → Paylaş" tüm projeyi bağlantının içine koyar. Bağlantıyı telefonda açınca (1024 pikselden dar
@@ -139,6 +143,7 @@ of these manufacturers or by *FIRST*.
 | REV Mini Power Module (`mpm.png`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
 | CTRE Voltage Regulator Module (`vrm.png`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
 | roboRIO 2.0 (`roborio.png`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
+| Limelight Systemcore (`systemcore.png`) | Limelight Vision STEP model (`SYSTEMCORE_SIMPLIFIED_STEP`) | Render from vendor CAD, logos removed |
 | Vivid-Hosting VH-109 Radio (`radio.png`) | Vivid-Hosting STEP model | Render from vendor CAD |
 | Robot Signal Light (`rsl.png`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
 | CTRE CANivore (`canivore.png`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |

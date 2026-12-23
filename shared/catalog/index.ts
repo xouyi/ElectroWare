@@ -19,6 +19,7 @@ import { roborio } from './devices/roborio'
 import { rsl } from './devices/rsl'
 import { sparkFlex } from './devices/spark_flex'
 import { sparkMax } from './devices/spark_max'
+import { systemcore } from './devices/systemcore'
 import { throughBoreEncoder } from './devices/through_bore_encoder'
 import { vrm } from './devices/vrm'
 import { wago, wagoFamily } from './devices/wago'
@@ -35,7 +36,7 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
   d.role === 'junction' || d.role === 'terminator' ? 'connection' : d.category
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
-  [battery, mainBreaker, pdh, vrm, mpm, roborio, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
+  [battery, mainBreaker, pdh, vrm, mpm, roborio, systemcore, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator]
     .map(d => [d.id, d]),
 )

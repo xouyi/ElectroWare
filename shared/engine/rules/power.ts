@@ -1,19 +1,23 @@
 // Rule text checked against the 2026 FRC Game Manual, section 8.6 and R709:
 // https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
+// Systemcore (legal from 2027; the 2027 manual comes out on 2027-01-09, so its checks carry the preview tag, not a rule number):
+//   only legal controller in 2027   https://community.firstinspires.org/2026-systemcore-on-sale-date-update
+//   battery voltage, no regulator   https://github.com/wpilibsuite/SystemcoreTesting#powering-on
+//   10 A, own non-switched channel  2026 R615 for the roboRIO; no 2027 value is published (the unit draws at most 40 W)
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
 import { wireColorName } from '../../wire'
 import type { Lang, Tr } from '../../i18n'
-import { usbAttached } from './can'
+import { controllerName, isPreview, previewTag, usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
 const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   breaker: [[5, 22], [20, 18], [30, 14], [40, 12]],
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
-/** The protection the rules ask for by load: roboRIO and radio exactly 10A (R615, R617), a VRM at most 20A (R621). */
+/** The protection the rules ask for by load: robot controller and radio 10A (R615, R617; for a Systemcore a preview value), a VRM at most 20A (R621). */
 export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, regulator: 20 }
 /** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
 export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
@@ -46,9 +50,14 @@ const channel = (g: string, L: Tr) => {
 }
 const isEncoder = (p: Project, id: string) => defOf(p, id)?.id === 'through_bore_encoder'
 const portName = (p: Project, r: PortRef) => `${nameOf(p, r[0])} ${defOf(p, r[0])?.ports.find(x => x.id === r[1])?.label ?? ''}`.trim()
-/** A roboRIO DIO header 5V pin: a 5V rail for low-current sensors (NI roboRIO user manual, table 1). */
-const isDio5v = (p: Project, r: PortRef) => defOf(p, r[0])?.role === 'controller' && /^dio\d+_5v$/.test(r[1])
-const onDio5v = ({ project: p, nets }: Ctx, id: string, port: string) => nets.ports(nets.of([id, port])).some(r => isDio5v(p, r))
+/** Volts on a controller's sensor supply pin: 5V on a roboRIO DIO header (NI user manual, table 1), 3.3V on Systemcore Smart I/O and I2C. */
+const railVolts = (p: Project, r: PortRef): number | undefined =>
+  defOf(p, r[0])?.role !== 'controller' ? undefined : /^dio\d+_5v$/.test(r[1]) ? 5 : /^(io|i2c)\d+_3v3$/.test(r[1]) ? 3.3 : undefined
+const railOn = ({ project: p, nets }: Ctx, id: string, port: string) => nets.ports(nets.of([id, port])).map(r => railVolts(p, r)).find(v => v !== undefined)
+/** The controller's sensor header in messages. */
+const header = (p: Project) => isPreview(p)
+  ? { name: 'Systemcore Smart I/O', plus: '+ (3.3V)', minus: '-' }
+  : { name: 'roboRIO DIO', plus: '5V', minus: 'GND' }
 const colorName = (c: string, L: Tr) => wireColorName(c, L('tr', 'en') as Lang).toLocaleLowerCase(L('tr', 'en'))
 
 const battery: Rule = ({ project: p, L }) => {
@@ -93,16 +102,17 @@ const supply: Rule = (ctx) => {
     const pos = def?.ports.find(x => x.kind === 'power_pos')
     if (!def || !pos || NOT_LOADS.has(def.role)) continue
     const neg = def.ports.find(x => x.kind === 'power_neg')
-    const rule = def.role === 'controller' ? 'R615' : def.role === 'radio' ? 'R617' : 'R610'
+    const preview = def.legalFrom !== undefined
+    const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' ? 'R617' : 'R610'
     const name = nameOf(p, n.id)
     if (mainNets.has(nets.of([n.id, pos.id]))) {
       out.push(err('R610', L(`${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, `${name} is on the PD main input or directly on the battery; it must be fed from a fused PD channel.`), [n.id]))
       continue
     }
-    // The encoder's supply is checked by `encoder`; anything on a DIO 5V pin by `dioSupply`. The CANivore is USB-powered and V+/V-
-    // are optional redundancy (CTRE CANivore User's Guide; v6 docs "V+/V- or USB power"): USB on the roboRIO = powered.
+    // The encoder's supply is checked by `encoder`; anything on a DIO 5V pin by `railSupply`. The CANivore is USB-powered and V+/V-
+    // are optional redundancy (CTRE CANivore User's Guide; v6 docs "V+/V- or USB power"): USB on the controller = powered.
     const vWired = p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id]))
-    if (isEncoder(p, n.id) || onDio5v(ctx, n.id, pos.id) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
+    if (isEncoder(p, n.id) || (def.role !== 'controller' && railOn(ctx, n.id, pos.id) !== undefined) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
     if (!mine.length) {
       // A load on a VRM / MPM output is unfed because that VRM / MPM is not itself on a PD channel (e.g. VRM on an MPM).
@@ -122,6 +132,10 @@ const supply: Rule = (ctx) => {
       out.push(err('R621', L(`${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; motor sürücüsü PD'deki kendi sigortasına bağlı olmalı.`, `${name} is fed from an output of ${nameOf(p, f.sourceNodeId)}; a motor controller needs its own fuse on the PD.`), ids, f.wireIds))
       continue
     }
+    if (preview && defOf(p, f.sourceNodeId)?.role === 'regulator') {
+      out.push(err(rule, L(`${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; regülatör kullanma, akü gerilimini doğrudan bir PD kanalından ver (WPILib Systemcore notları).`, `${name} is fed from an output of ${nameOf(p, f.sourceNodeId)}; do not use a regulator, give it battery voltage straight from a PD channel (WPILib Systemcore notes).`), ids, f.wireIds))
+      continue
+    }
     if (neg && !p.wires.some(w => f.wireIds.includes(w.id) && (same(w.from, [n.id, neg.id]) || same(w.to, [n.id, neg.id])))) {
       out.push(err(rule, L(`${name} eksi ucu, beslendiği ${channel(f.slot.group, L)} eksi terminaline bağlı olmalı.`, `The negative lead of ${name} must go to the negative terminal of the ${channel(f.slot.group, L)} that feeds it.`), ids, f.wireIds))
     }
@@ -132,7 +146,9 @@ const supply: Rule = (ctx) => {
       f.amps !== LOAD_AMPS[def.role!] && (f.amps === undefined ? L('sigorta yok', 'no fuse') : L(`şu an ${f.amps}A`, `now ${f.amps} A`)),
       f.loadNodeIds.length > 1 && L('kanalda başka yük var', 'another load on the channel'),
     ].filter(Boolean)
-    if (problems.length) {
+    if (problems.length && preview) {
+      out.push(warn(rule, L(`${name} için PD'de ayrı, anahtarsız, 10A sigortalı bir kanal kullan (${problems.join(', ')}). 2027 değeri yayınlanmadı; bu, roboRIO'nun 2026 kuralıdır (R615).`, `Give ${name} its own non-switched PD channel with a 10 A fuse (${problems.join(', ')}). The 2027 value is not published; this is the 2026 roboRIO rule (R615).`), [...new Set([...ids, ...f.loadNodeIds])]))
+    } else if (problems.length) {
       out.push(err(rule, L(`${name} 10A sigortalı, anahtarsız bir kanala tek başına bağlı olmalı (${problems.join(', ')}).`, `${name} must be alone on a non-switched channel with a 10 A fuse (${problems.join(', ')}).`), [...ids, ...f.loadNodeIds], f.wireIds))
     }
   }
@@ -212,23 +228,26 @@ const reversed: Rule = (ctx) => {
 
 const signalLight: Rule = ({ project: p, nets, L }) => {
   const rsls = byRole(p, 'rsl'), rios = byRole(p, 'controller')
-  if (!rsls.length) return [err('R709', L('RSL (robot sinyal lambası) yok; en az bir RSL roboRIO RSL portuna bağlı olmalı.', 'No RSL (robot signal light); at least one RSL must be connected to the roboRIO RSL port.'))]
+  const ctl = controllerName(p), preview = isPreview(p)
+  const [plus, minus] = preview ? ['+', '-'] : ['S', 'GND']
+  if (!rsls.length) return [err('R709', L(`RSL (robot sinyal lambası) yok; en az bir RSL ${ctl} RSL portuna bağlı olmalı.`, `No RSL (robot signal light); at least one RSL must be connected to the ${ctl} RSL port.`))]
   const out: Finding[] = []
   if (rsls.length > 2) out.push(err('R709', L(`Robotta ${rsls.length} RSL var; en çok iki olabilir.`, `The robot has ${rsls.length} RSLs; there may be at most two.`), rsls.map(n => n.id)))
   const joined = (a: PortRef, b: PortRef) => nets.of(a) === nets.of(b)
   const rioIds = rios.map(r => r.id)
   for (const l of rsls) {
     const name = nameOf(p, l.id)
-    const e = (message: string) => out.push(err('R709', `${name}: ${message}`, [l.id, ...rioIds]))
-    // WPILib: roboRIO S to Lb, GND to N, La and Lb jumpered; with the jumper S on La is the same terminal.
+    // The port it hangs on is a 2027 preview check on a Systemcore; the jumper is a rule about the lamp itself.
+    const e = (message: string, rule = preview ? previewTag(L) : 'R709') => out.push(err(rule, `${name}: ${message}`, [l.id, ...rioIds]))
+    // WPILib: roboRIO S (Systemcore +) to Lb, GND (-) to N, La and Lb jumpered; with the jumper S on La is the same terminal.
     if (!rios.some(r => joined([r.id, 'rsl_s'], [l.id, 'lb']) || joined([r.id, 'rsl_s'], [l.id, 'la']))) {
-      e(L('roboRIO RSL portunun S ucunu RSL\'nin Lb ucuna bağla.', 'connect S of the roboRIO RSL port to Lb on the RSL.'))
+      e(L(`${ctl} RSL portunun ${plus} ucunu RSL'nin Lb ucuna bağla.`, `connect ${plus} of the ${ctl} RSL port to Lb on the RSL.`))
     }
-    if (!rios.some(r => joined([r.id, 'rsl_gnd'], [l.id, 'n']))) e(L('roboRIO RSL portunun GND ucunu RSL\'nin N (orta) ucuna bağla.', 'connect GND of the roboRIO RSL port to N (middle) on the RSL.'))
-    if (!joined([l.id, 'la'], [l.id, 'lb'])) e(L('La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.', 'put a short jumper between La and Lb; R709 needs it for the light to stay solid.'))
+    if (!rios.some(r => joined([r.id, 'rsl_gnd'], [l.id, 'n']))) e(L(`${ctl} RSL portunun ${minus} ucunu RSL'nin N (orta) ucuna bağla.`, `connect ${minus} of the ${ctl} RSL port to N (middle) on the RSL.`))
+    if (!joined([l.id, 'la'], [l.id, 'lb'])) e(L('La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.', 'put a short jumper between La and Lb; R709 needs it for the light to stay solid.'), 'R709')
     const others = [...new Set(['la', 'n', 'lb'].flatMap(x => nets.ports(nets.of([l.id, x])))
       .filter(r => r[0] !== l.id && !(rioIds.includes(r[0]) && /^rsl_/.test(r[1]))).map(r => r[0]))]
-    if (others.length) e(L(`yalnız roboRIO'nun RSL portundan (S ve GND) beslenir; ${others.map(id => nameOf(p, id)).join(', ')} bağlantısını kaldır.`, `is powered only from the roboRIO RSL port (S and GND); remove the connection to ${others.map(id => nameOf(p, id)).join(', ')}.`))
+    if (others.length) e(L(`yalnız ${ctl} RSL portundan (${plus} ve ${minus}) beslenir; ${others.map(id => nameOf(p, id)).join(', ')} bağlantısını kaldır.`, `is powered only from the ${ctl} RSL port (${plus} and ${minus}); remove the connection to ${others.map(id => nameOf(p, id)).join(', ')}.`))
   }
   return out
 }
@@ -288,39 +307,57 @@ const capacity: Rule = ({ project: p, L }) => p.nodes.flatMap((n) => {
 })
 
 /**
- * The Through Bore Encoder needs a signal lead and a 5V supply: +V and GND on a roboRIO DIO header's 5V and GND pins
- * (any channel) or on a VRM 5V output. A +V on another source is the `voltage` rule's finding.
+ * The Through Bore Encoder needs a signal lead and a 3.3-5V supply: +V and GND on the supply and ground pins of a
+ * controller sensor header (any channel) or on a VRM 5V output. A +V on another source is the `voltage` rule's finding.
  */
 const encoder: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
   const name = nameOf(p, n.id)
   const def = catalog[n.device]!
+  const at = header(p)
   const wired = (port: string) => p.wires.some(w => same(w.from, [n.id, port]) || same(w.to, [n.id, port]))
   if (!def.ports.some(x => x.kind === 'signal' && wired(x.id))) {
-    return [warn('iyi-uygulama', L(`${name} sinyal ucu bağlı değil; ABS ya da ENC A ucunu roboRIO'nun bir DIO S pinine bağla.`, `The signal lead of ${name} is not connected; connect ABS or ENC A to a roboRIO DIO S pin.`), [n.id])]
+    return [warn('iyi-uygulama', L(`${name} sinyal ucu bağlı değil; ABS ya da ENC A ucunu bir ${at.name} S pinine bağla.`, `The signal lead of ${name} is not connected; connect ABS or ENC A to a ${at.name} S pin.`), [n.id])]
   }
   const pos = nets.ports(nets.of([n.id, 'pos'])).filter(r => r[0] !== n.id)
   const neg = nets.ports(nets.of([n.id, 'neg'])).filter(r => r[0] !== n.id)
   const supplied = pos.some(r => sourceVolts(p, r) !== undefined)
     && neg.some(r => defOf(p, r[0])?.ports.find(x => x.id === r[1])?.kind === 'power_neg')
-  if (supplied || pos.some(r => sourceVolts(p, r) !== 5 && sourceVolts(p, r) !== undefined)) return []
-  return [err('iyi-uygulama', L(`${name} sinyali bağlı ama beslemesi yok: +V ucunu roboRIO DIO başlığındaki 5V pinine, GND ucunu aynı başlığın GND pinine bağla.`, `${name} has its signal wired but no supply: connect +V to the 5V pin of the roboRIO DIO header and GND to the GND pin of the same header.`), [n.id])]
+  if (supplied || pos.some(r => sourceVolts(p, r) === 12)) return []
+  return [err('iyi-uygulama', L(`${name} sinyali bağlı ama beslemesi yok: +V ucunu ${at.name} başlığındaki ${at.plus} pinine, GND ucunu aynı başlığın ${at.minus} pinine bağla.`, `${name} has its signal wired but no supply: connect +V to the ${at.plus} pin of a ${at.name} header and GND to the ${at.minus} pin of the same header.`), [n.id])]
 })
 
-/** A DIO 5V pin feeds only low-current 5V sensors; a device that cannot run on 5V is the `voltage` rule's finding. */
-const dioSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
+/**
+ * Systemcore reads a quadrature encoder only on ports 0/1, 2/3 or 4/5, channel A on the lower one:
+ * https://docs.wpilib.org/en/latest/docs/hardware/sensors/encoders-hardware.html
+ */
+const quadPair: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
+  const io = (port: string) => nets.ports(nets.of([n.id, port])).find(r => /^io\d$/.test(r[1]) && defOf(p, r[0])?.role === 'controller')
+  const a = io('enc_a'), b = io('enc_b')
+  if (!a || !b) return []
+  const [i, j] = [Number(a[1].slice(2)), Number(b[1].slice(2))]
+  return i % 2 === 0 && j === i + 1
+    ? []
+    : [err('iyi-uygulama', L(`${nameOf(p, n.id)} ENC A ve ENC B, IO${i} ve IO${j} portlarında; Systemcore dörtlü (quadrature) enkoderi yalnız 0/1, 2/3 ya da 4/5 çiftinde okur, A küçük numaralı portta olmalı.`, `ENC A and ENC B of ${nameOf(p, n.id)} are on IO${i} and IO${j}; Systemcore reads a quadrature encoder only on the pairs 0/1, 2/3 or 4/5, with A on the lower port.`), [n.id, a[0]])]
+})
+
+/** A controller's sensor supply pin feeds only low-current sensors; a device that cannot run on its voltage is the `voltage` rule's finding. */
+const railSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
   const def = catalog[n.device]
   const pos = def?.ports.find(x => x.kind === 'power_pos')
-  if (!def || !pos || NOT_LOADS.has(def.role) || def.role === 'controller' || !onDio5v(ctx, n.id, pos.id)) return []
+  if (!def || !pos || NOT_LOADS.has(def.role) || def.role === 'controller') return []
+  const volts = railOn(ctx, n.id, pos.id)
+  if (volts === undefined) return []
+  const at = header(ctx.project)
   const [min, max] = def.supply ?? [12, 12]
-  return min <= 5 && max > 5
-    ? [err('iyi-uygulama', ctx.L(`${nameOf(ctx.project, n.id)} roboRIO DIO 5V pininden beslenemez; bu pin yalnız enkoder gibi düşük akımlı 5V sensörler içindir. PD'nin sigortalı bir kanalından besle.`, `${nameOf(ctx.project, n.id)} cannot be powered from a roboRIO DIO 5V pin; that pin is only for low-current 5 V sensors such as encoders. Feed it from a fused PD channel.`), [n.id])]
+  return min <= volts && max > 5
+    ? [err('iyi-uygulama', ctx.L(`${nameOf(ctx.project, n.id)} ${at.name} ${at.plus} pininden beslenemez; bu pin yalnız enkoder gibi düşük akımlı sensörler içindir. PD'nin sigortalı bir kanalından besle.`, `${nameOf(ctx.project, n.id)} cannot be powered from a ${at.name} ${at.plus} pin; that pin is only for low-current sensors such as encoders. Feed it from a fused PD channel.`), [n.id])]
     : []
 })
 
 /** Voltage a source terminal puts on its net: VRM outputs per group, every other supply terminal the 12V system. */
 const sourceVolts = (p: Project, r: PortRef): number | undefined => {
   const role = defOf(p, r[0])?.role
-  if (role === 'controller') return isDio5v(p, r) ? 5 : undefined
+  if (role === 'controller') return railVolts(p, r)
   if (role === 'regulator') return /^out_5v_\w+_pos(_2)?$/.test(r[1]) ? 5 : /^out_12v_\w+_pos(_2)?$/.test(r[1]) ? 12 : undefined
   if (role === 'pd' || role === 'sub_pd') return /^(ch\d+|main)_pos$/.test(r[1]) ? 12 : undefined
   return role === 'battery' && r[1] === 'pos' ? 12 : role === 'main_breaker' ? 12 : undefined
@@ -337,7 +374,7 @@ const voltage: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
   if (!bad.length) return []
   const v = (x: number) => String(x).replace('.', L(',', '.'))
   const accepts = min === max ? `${v(min)}V` : `${v(min)}–${v(max)}V`
-  return [err('iyi-uygulama', L(`${nameOf(p, n.id)} ${accepts} ile çalışır ama ${pos.label} ucu ${bad.join('V ve ')}V beslemeye bağlı; uygun gerilimli bir çıkıştan beslenmeli.`, `${nameOf(p, n.id)} runs on ${accepts} but its ${pos.label} pin is on a ${bad.join(' V and ')} V supply; feed it from an output with a suitable voltage.`), [n.id])]
+  return [err('iyi-uygulama', L(`${nameOf(p, n.id)} ${accepts} ile çalışır ama ${pos.label} ucu ${bad.map(v).join('V ve ')}V beslemeye bağlı; uygun gerilimli bir çıkıştan beslenmeli.`, `${nameOf(p, n.id)} runs on ${accepts} but its ${pos.label} pin is on a ${bad.map(v).join(' V and ')} V supply; feed it from an output with a suitable voltage.`), [n.id])]
 })
 
 /** REV MPM: 40A for the whole device, whatever the per-channel fuses add up to. */
@@ -348,8 +385,10 @@ const mpmTotal: Rule = ({ project: p, L }) => byRole(p, 'sub_pd').flatMap((n) =>
     : []
 })
 
-/** R701 one roboRIO controls the robot; R702 the radio is the only way to talk to it. */
+/** R701 one roboRIO controls the robot (a Systemcore is not legal in 2026); R702 the radio is the only way to talk to it. */
 const controlSystem: Rule = ({ project: p, L }) => [
+  ...(byRole(p, 'controller').length > 1 ? [err('R701', L(`Robotta ${byRole(p, 'controller').length} ana kontrolcü var; robotu tek bir kontrolcü yönetir.`, `The robot has ${byRole(p, 'controller').length} main controllers; exactly one controls the robot.`), byRole(p, 'controller').map(n => n.id))] : []),
+  ...(isPreview(p) ? [warn('R701', L("Systemcore 2026 sezonunda resmi maçta kullanılamaz (R701 roboRIO ister); 2027'de tek yasal kontrolcüdür. Bu denetim 2027 önizlemesidir: kesin kurallar 9 Ocak 2027'deki kılavuzda (FIRST blogu, 17.11.2026).", 'Systemcore is not legal in official 2026 matches (R701 requires a roboRIO); in 2027 it is the only legal controller. This check is a 2027 preview: the final rules come with the manual on January 9, 2027 (FIRST blog, 2026-11-17).'), p.nodes.filter(n => catalog[n.device]?.legalFrom !== undefined).map(n => n.id))] : []),
   ...(byRole(p, 'controller').length ? [] : [err('R701', L('roboRIO yok: robot tek bir roboRIO ile kontrol edilmeli.', 'No roboRIO: the robot is controlled by exactly one roboRIO.'))]),
   ...(byRole(p, 'radio').length ? [] : [err('R702', L('Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.', 'No radio: the robot may only communicate through the specified radio (VH-109).'))]),
 ]
@@ -366,6 +405,13 @@ const ethernet: Rule = ({ project: p, nets, L }) => {
     const eth = def?.ports.filter(x => x.kind === 'ethernet') ?? []
     if (!def || !eth.length || def.role === 'radio') return []
     const name = nameOf(p, n.id)
+    if (def.legalFrom !== undefined) {
+      const to = ['rio', 'aux1', 'aux2'].find(x => radios.some(r => eth.some(q => wireBetween(p, [n.id, q.id], [r.id, x]))))
+      if (to === 'rio') return []
+      return to
+        ? [warn(previewTag(L), L(`${name} Ethernet ucu radyonun AUX portunda; RIO portunu kullan. 2026'da AUX yalnız v1.0 radyoda serbestti (R703), 2027 kuralı yayınlanmadı.`, `The Ethernet port of ${name} is on a radio AUX port; use the RIO port. In 2026 AUX was allowed only on a v1.0 radio (R703); the 2027 rule is not published.`), [n.id, ...radios.map(r => r.id)])]
+        : [err(previewTag(L), L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla bağlı olmalı.`, `The Ethernet port of ${name} must be connected directly to the radio RIO port with one Ethernet cable.`), [n.id, ...radios.map(r => r.id)])]
+    }
     if (def.role === 'controller') {
       return radios.some(r => eth.some(x => wireBetween(p, [n.id, x.id], [r.id, 'rio'])))
         ? []
@@ -386,5 +432,5 @@ const junctionRating: Rule = ({ project: p, feeds, L }) => feeds.flatMap(f => f.
 
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, encoder, dioSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
+  wireColor, reversed, signalLight, motorPairs, encoder, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
 ]

@@ -10,7 +10,7 @@ import { powerRules } from './rules/power'
 
 export interface Finding {
   severity: 'error' | 'warning'
-  /** Game manual rule number (e.g. 'R615') or 'iyi-uygulama' for checks the manual does not state. */
+  /** Game manual rule number (e.g. 'R615') 'iyi-uygulama' for checks the manual does not state, or the 2027 preview tag (rules/can.ts). */
   rule: string
   message: string
   nodeIds: string[]

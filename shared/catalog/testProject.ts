@@ -22,15 +22,15 @@ function wire(p: Project, a: PortRef, b: PortRef, paired = false): Project {
   return next
 }
 
-/** Battery, breaker, PDH, roboRIO, radio and RSL, with CAN from the roboRIO to the terminated PDH. Validates clean. */
-export function baseRobot(skipCan = false): Project {
+/** Battery, breaker, PDH, controller, radio and RSL, with CAN from the controller to the terminated PDH. Validates clean. */
+export function baseRobot(skipCan = false, controller = 'roborio'): Project {
   let p: Project = {
     ...emptyProject(),
     name: 'Deneme robotu',
     nodes: [
       node('bat', 'battery', 0, 60), node('brk', 'main_breaker', 30, 58),
       node('pdh', 'pdh', 50, 20, { termination: true, canId: 1, slots: { ch20: 10, ch21: 10 } }),
-      node('rio', 'roborio', 10, 0), node('radio', 'radio', 10, 24), node('rsl', 'rsl', 30, 26),
+      node('rio', controller, 10, 0), node('radio', 'radio', 10, 24), node('rsl', 'rsl', 30, 26),
     ],
   }
   p = wire(p, ['bat', 'pos'], ['brk', 'batt'])
@@ -42,7 +42,7 @@ export function baseRobot(skipCan = false): Project {
   p = wire(p, ['rio', 'rsl_s'], ['rsl', 'lb'])
   p = wire(p, ['rio', 'rsl_gnd'], ['rsl', 'n'])
   p = wire(p, ['rsl', 'la'], ['rsl', 'lb'])
-  if (!skipCan) for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+  if (!skipCan) for (const s of ['h', 'l']) p = wire(p, ['rio', catalog[controller]!.ports.find(x => x.kind === `can_${s}`)!.id], ['pdh', `can_${s}_1`])
   return p
 }
 
@@ -109,6 +109,7 @@ function powered(p: Project, d: DeviceDef, id: string): Project {
 export function deviceRobot(deviceId: string, controller = 'spark_max'): Project {
   const d = catalog[deviceId]!
   if (deviceId in IN_BASE) return baseRobot()
+  if (d.role === 'controller') return baseRobot(false, deviceId)
   if (d.role === 'junction') return throughJunction(d)
   const hasCan = portsOf(d, 'can_h').length > 0
   // A motor has no CAN itself, but its controller takes the roboRIO's line.

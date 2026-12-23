@@ -10,6 +10,7 @@ const VENDORS: Record<string, string> = {
   vrm: 'CTR Electronics',
   mpm: 'REV Robotics',
   roborio: 'National Instruments',
+  systemcore: 'Limelight Vision',
   radio: 'Vivid-Hosting',
   rsl: 'Allen-Bradley',
   canivore: 'CTR Electronics',

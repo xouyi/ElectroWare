@@ -16,6 +16,7 @@
 //   WPILib robot wiring      https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html
 //                            (roboRIO power 5/16" 8 mm, roboRIO CAN 5/16" 8 mm, SPARK MAX power 1/2" 12 mm, breaker studs 7/16" wrench)
 //   WCP Kraken X60 wiring    https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity
+//   Limelight Systemcore    https://downloads.limelightvision.io/documents/systemcore_motioncore_cable_specifications.pdf (Micro-Fit+ and Molex SL ready-made leads)
 //   FRC 2026 manual R622     https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
 // Where no source gives a strip length the row has no `stripMm` and the guide says nothing about it; never add a number
 // without a page behind it.
@@ -24,6 +25,7 @@ import { catalog, shortOf } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
+import { canPairs, controllerName } from './engine/rules/can'
 import { minAwgFor } from './engine/rules/power'
 import type { PortRef, Project, ProjectNode, Wire } from './project'
 import { formatLength } from './units'
@@ -50,6 +52,7 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'brainboxes-sw005', title: 'Brainboxes SW-005 veri sayfası (3 yollu vidalı terminal, #26-#16 AWG)', en: 'Brainboxes SW-005 datasheet (3-way screw terminal, #26-#16 AWG)', url: 'https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf' },
   { id: 'anderson-sb50', title: 'Anderson Power SB50 veri sayfası (kontaklar 16-6 AWG)', en: 'Anderson Power SB50 datasheet (contacts 16-6 AWG)', url: 'https://www.andersonpower.com/en-in/resource-center/sb50-datasheet/' },
   { id: 'wpilib-dio', title: 'WPILib: roboRIO DIO (her port S, V, GND olmak üzere 3 pin)', en: 'WPILib: roboRIO DIO (each port has 3 pins: S, V, GND)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html' },
+  { id: 'limelight-cables', title: 'Limelight Systemcore kablo belgesi (güç: Micro-Fit+, 20 AWG; CAN, RSL ve Smart I/O: Molex SL, 22 AWG)', en: 'Limelight Systemcore cable specifications (power: Micro-Fit+, 20 AWG; CAN, RSL and Smart I/O: Molex SL, 22 AWG)', url: 'https://downloads.limelightvision.io/documents/systemcore_motioncore_cable_specifications.pdf' },
   { id: 'wcp-kraken', title: 'WCP Kraken X60 kablolama (vida ölçüleri, 10 AWG güç kabloları)', en: 'WCP Kraken X60 wiring (screw sizes, 10 AWG power leads)', url: 'https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity' },
   { id: 'wpilib-practices', title: 'WPILib: kablolama en iyi uygulamalar (bağlantıları çekerek kontrol)', en: 'WPILib: wiring best practices (tug-test every connection)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-best-practices.html' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
@@ -127,6 +130,8 @@ const FACTS: Row[] = [
   { dev: /^roborio$/, port: /^(pos|neg)$/, stripMm: 8, stripIn: 0.31, act: ['V = +, C = −; vidayı sık', 'V = +, C = −; tighten the screw'], src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^can_/, stripMm: 8, stripIn: 0.31, act: PUSH, src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^dio/, act: ['3 pinli fişi tak', 'plug in the 3-pin connector'], src: 'wpilib-dio' },
+  { dev: /^systemcore$/, port: /^(pos|neg)$/, act: ['Micro-Fit+ güç kablosunu tak', 'plug in the Micro-Fit+ power cable'], src: 'limelight-cables' },
+  { dev: /^systemcore$/, port: /^(can_|rsl_|io|i2c)/, act: ['Molex SL fişi tak', 'plug in the Molex SL connector'], src: 'limelight-cables' },
   { dev: /^network_switch$/, port: /^(pos|neg)$/, act: ['vidayı sık', 'tighten the screw'], src: 'brainboxes-sw005' },
   { dev: /^kraken_/, act: RING, src: 'wcp-kraken' },
   { dev: /^spark_max$/, port: /^can_/, act: PLUG, src: 'wpilib-wiring' },
@@ -191,6 +196,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     if (d.role === 'junction' && /^\d+$/.test(pt.label)) return L(`${pt.label}. giriş`, `port ${pt.label}`)
     return portLabel(pt.label, lang)
   }
+  const ctl = controllerName(p)
   const portName = (r: PortRef) => `${nameOf(r[0])} ${pinOf(r)}`
 
   const zoneNames = new Map<string, string[]>()
@@ -298,15 +304,21 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   }
   const wiresOf = (id: string, sort?: (a: Wire, b: Wire) => number) => [...(byStep.get(id) ?? [])].sort(sort)
 
-  // CAN wires per bus in true order: walk outwards from the roboRIO and from each CANivore, listing every wire
+  // CAN wires per bus in true order: walk outwards from the controller (from each bus port of a Systemcore) and from each CANivore, listing every wire
   // from the part it leaves to the part it reaches.
-  interface Bus { root: string; wires: Wire[]; nodes: string[] }
+  interface Bus { root: string; /** "S1" on a controller with several buses. */ tag: string; wires: Wire[]; nodes: string[] }
   const canBuses = (): Bus[] => {
     const rest = new Set(wiresOf('can'))
     const roots = [...p.nodes.filter(n => roleOf(n.id) === 'controller'), ...p.nodes.filter(n => roleOf(n.id) === 'can_bridge')]
-      .filter(n => [...rest].some(w => w.from[0] === n.id || w.to[0] === n.id)).map(n => n.id)
-    const buses: Bus[] = roots.map((root) => {
-      const bus: Bus = { root, wires: [], nodes: [] }
+      .flatMap((n) => {
+        const pairs = canPairs(catalog[n.device])
+        return pairs.length > 1
+          ? pairs.map(c => ({ root: n.id, tag: c.tag, on: (w: Wire) => [nets.of([n.id, c.h]), nets.of([n.id, c.l])].includes(nets.of(w.from)) }))
+          : [{ root: n.id, tag: '', on: (_: Wire) => true }]
+      })
+      .filter(r => [...rest].some(w => (w.from[0] === r.root || w.to[0] === r.root) && r.on(w)))
+    const buses: Bus[] = roots.map(({ root, tag, on }) => {
+      const bus: Bus = { root, tag, wires: [], nodes: [] }
       const queue = [root]
       const seen = new Set<string>()
       while (queue.length) {
@@ -314,7 +326,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
         if (seen.has(id)) continue
         seen.add(id)
         bus.nodes.push(id)
-        const mine = [...rest].filter(w => w.from[0] === id || w.to[0] === id)
+        const mine = [...rest].filter(w => (w.from[0] === id || w.to[0] === id) && on(w))
           .sort((a, b) => Number(/can_l/.test(a.from[1] + a.to[1])) - Number(/can_l/.test(b.from[1] + b.to[1])))
         for (const w of mine) {
           rest.delete(w)
@@ -325,7 +337,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
       }
       return bus
     })
-    if (!buses.length) buses.push({ root: '', wires: [], nodes: [] })
+    if (!buses.length) buses.push({ root: '', tag: '', wires: [], nodes: [] })
     buses[0]!.wires.push(...rest)
     return buses
   }
@@ -391,8 +403,8 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     wireItems('regulators', wiresOf('regulators', byPower)),
     L(`${vrms.map(n => nameOf(n.id)).join(', ')} çıkışlarına yalnız aşağıdaki cihazları bağla.`, `Connect only the devices below to the outputs of ${vrms.map(n => nameOf(n.id)).join(', ')}.`), vrms.map(n => n.id))
 
-  add('rio', L('roboRIO, radyo ve RSL gücü', 'roboRIO, radio and RSL power'), wireItems('rio', wiresOf('rio', byPower)),
-    L('roboRIO ve radyoyu 10 A kanallardan besle; RSL\'de La ile Lb arasına kısa bir köprü tak.', 'Feed the roboRIO and radio from 10 A channels; put a short jumper between La and Lb on the RSL.'))
+  add('rio', L(`${ctl}, radyo ve RSL gücü`, `${ctl}, radio and RSL power`), wireItems('rio', wiresOf('rio', byPower)),
+    L(`${ctl} ve radyoyu 10 A kanallardan besle; RSL'de La ile Lb arasına kısa bir köprü tak.`, `Feed the ${ctl} and radio from 10 A channels; put a short jumper between La and Lb on the RSL.`))
 
   add('net', L('Ethernet ve USB kabloları', 'Ethernet and USB cables'), wireItems('net', wiresOf('net')),
     L('Hazır kablolardır: soyma yok, yalnız tak.', 'These are ready-made cables: nothing to strip, just plug them in.'))
@@ -401,7 +413,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   const canNodes = new Set(buses.flatMap(b => b.nodes))
   const termOf = (n: ProjectNode) => catalog[n.device]?.canTermination === 'fixed' || (catalog[n.device]?.canTermination === 'switch' && n.termination === true)
   const canBusStep = (b: Bus, first: boolean) => {
-    const id = first ? 'can' : `can:${b.root}`
+    const id = first ? 'can' : `can:${b.root}${b.tag && `:${b.tag}`}`
     const rootNode = node(b.root)
     const isRio = roleOf(b.root) === 'controller'
     const onBus = b.nodes.map(node).filter((n): n is ProjectNode => !!n)
@@ -410,8 +422,8 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
       const other = w && (w.from[0] === term.id ? w.to[0] : w.from[0])
       return other ? nameOf(other) : undefined
     }
-    const start = rootNode ? nameOf(b.root) : 'roboRIO'
-    const intro = L(`${start}${isRio ? '' : ' (roboRIO hattından ayrı)'} ile başla, zincirin sonuna doğru bağla: sarı CANH, yeşil CANL.`, `Start at ${start}${isRio ? '' : ' (separate from the roboRIO bus)'} and wire towards the end of the chain: yellow CANH, green CANL.`)
+    const start = rootNode ? `${nameOf(b.root)}${b.tag && ` ${b.tag}`}` : ctl
+    const intro = L(`${start}${isRio ? '' : ` (${ctl} hattından ayrı)`} ile başla, zincirin sonuna doğru bağla: sarı CANH, yeşil CANL.`, `Start at ${start}${isRio ? '' : ` (separate from the ${ctl} bus)`} and wire towards the end of the chain: yellow CANH, green CANL.`)
     const switches = onBus.filter(n => catalog[n.device]?.canTermination === 'switch').map((n) => {
       const isRoot = n.id === b.root
       if (n.termination) return textItem(id, `term:${n.id}`, isRoot
@@ -425,13 +437,15 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
       L(`${nameOf(n.id)}: ${peerOf(n) ?? 'son cihaz'} sonrasına tak (zincirin sonu, 120 Ω).`, `${nameOf(n.id)}: plug in after ${peerOf(n) ?? 'the last device'} (end of the chain, 120 Ω).`), n.id))
     const ids = [...onBus, ...(first ? p.nodes.filter(n => !canNodes.has(n.id)) : [])].filter(n => n.canId !== undefined)
       .map(n => textItem(id, `id:${n.id}`, L(`${nameOf(n.id)}: CAN ID ${n.canId} ata.`, `${nameOf(n.id)}: set CAN ID ${n.canId}.`), n.id))
-    add(id, buses.length > 1 ? L(`CAN zinciri: ${rootNode ? nameOf(b.root) : 'roboRIO'}`, `CAN chain: ${rootNode ? nameOf(b.root) : 'roboRIO'}`) : L('CAN zinciri', 'CAN chain'),
+    add(id, buses.length > 1 ? L(`CAN zinciri: ${start}`, `CAN chain: ${start}`) : L('CAN zinciri', 'CAN chain'),
       [...wireItems(id, b.wires), ...switches, ...terms, ...ids], intro, onBus.filter(n => termOf(n) || roleOf(n.id) === 'terminator').map(n => n.id))
   }
   buses.forEach((b, i) => canBusStep(b, i === 0))
 
   add('io', L('Sensör kabloları', 'Sensor wires'), wireItems('io', wiresOf('io')),
-    L('Sensör kablolarını roboRIO DIO\'da aynı numaralı S, 5V ve GND pinlerine tak.', 'Plug each sensor into the roboRIO DIO header’s S, 5V and GND pins of the same number.'))
+    ctl === 'roboRIO'
+      ? L('Sensör kablolarını roboRIO DIO\'da aynı numaralı S, 5V ve GND pinlerine tak.', 'Plug each sensor into the roboRIO DIO header’s S, 5V and GND pins of the same number.')
+      : L(`Sensör kablolarını ${ctl} Smart I/O'da aynı numaralı S, + (3,3V) ve - pinlerine tak.`, `Plug each sensor into the S, + (3.3V) and - pins of the same ${ctl} Smart I/O port.`))
 
   add('final', L('Güç vermeden önce son kontroller', 'Final checks before power'), [
     textItem('final', 'tug', L('Her kabloyu hafifçe çek; hiçbir uç çıkmasın.', 'Tug every wire gently; no end may come out.')),
