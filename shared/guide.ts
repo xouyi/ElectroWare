@@ -19,6 +19,7 @@
 //   FRC 2026 manual R622     https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
 // Where no source gives a strip length the row has no `stripMm` and the guide says nothing about it; never add a number
 // without a page behind it.
+import { portLabel } from './wireInfo'
 import { catalog, shortOf } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
 import { buildNets } from './engine/nets'
@@ -188,7 +189,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     if (d.role === 'pd' && /^main_/.test(pt.id)) return L(`akü girişi ${sign}`, `battery input ${sign}`)
     if ((d.role === 'pd' || d.role === 'terminator') && (pt.kind === 'can_h' || pt.kind === 'can_l')) return `CAN ${pt.kind === 'can_h' ? 'H' : 'L'}`
     if (d.role === 'junction' && /^\d+$/.test(pt.label)) return L(`${pt.label}. giriş`, `port ${pt.label}`)
-    return pt.label
+    return portLabel(pt.label, lang)
   }
   const portName = (r: PortRef) => `${nameOf(r[0])} ${pinOf(r)}`
 

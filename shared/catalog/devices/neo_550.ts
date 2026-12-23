@@ -21,8 +21,8 @@ export const neo550: DeviceDef = {
   role: 'motor',
   // Port x/y measured from public/devices/neo_550.png.
   ports: [
-    { id: 'a', label: 'A (red)', kind: 'motor_phase', x: 1.77, y: 0.55, awg: [16, 16] },
-    { id: 'b', label: 'B (black)', kind: 'motor_phase', x: 2.17, y: 0.55, awg: [16, 16] },
-    { id: 'c', label: 'C (white)', kind: 'motor_phase', x: 2.57, y: 0.55, awg: [16, 16] },
+    { id: 'a', label: 'A (red)', shortLabel: 'A', kind: 'motor_phase', x: 1.77, y: 0.55, awg: [16, 16] },
+    { id: 'b', label: 'B (black)', shortLabel: 'B', kind: 'motor_phase', x: 2.17, y: 0.55, awg: [16, 16] },
+    { id: 'c', label: 'C (white)', shortLabel: 'C', kind: 'motor_phase', x: 2.57, y: 0.55, awg: [16, 16] },
   ],
 }

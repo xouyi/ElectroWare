@@ -20,8 +20,8 @@ export const neo: DeviceDef = {
   role: 'motor',
   // Pins on the rear face edge of public/devices/neo.png.
   ports: [
-    { id: 'a', label: 'A (red)', kind: 'motor_phase', x: 11.55, y: 3, awg: [12, 12] },
-    { id: 'b', label: 'B (black)', kind: 'motor_phase', x: 11.55, y: 4, awg: [12, 12] },
-    { id: 'c', label: 'C (white)', kind: 'motor_phase', x: 11.55, y: 5, awg: [12, 12] },
+    { id: 'a', label: 'A (red)', shortLabel: 'A', kind: 'motor_phase', x: 11.55, y: 3, awg: [12, 12] },
+    { id: 'b', label: 'B (black)', shortLabel: 'B', kind: 'motor_phase', x: 11.55, y: 4, awg: [12, 12] },
+    { id: 'c', label: 'C (white)', shortLabel: 'C', kind: 'motor_phase', x: 11.55, y: 5, awg: [12, 12] },
   ],
 }

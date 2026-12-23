@@ -6,6 +6,9 @@ import { canConnect, rotatePoint } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
 import { shortOf } from '../../shared/catalog'
 import type { DeviceDef, PortDef, PortKind } from '../../shared/catalog'
+import { ringSize } from '../../shared/pinRing'
+import { portLabel } from '../../shared/wireInfo'
+import { pinGaps } from '../utils/pins'
 import { SLOT_OFFSET, pinLayout, slotCentres } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
 import type { PortRef } from '../../shared/project'
@@ -67,6 +70,18 @@ function pinState(port: PortDef) {
   const t = draw.value?.target
   if (t && t[0] === props.id && t[1] === port.id) return 'is-target'
   return canConnect(s.port, port) ? 'is-ok' : 'is-dim'
+}
+
+const gaps = computed(() => pinGaps(def.value, CELL))
+// One ring per pin, whatever its state: sizes and the 2 px line are kept in screen px at any zoom.
+const RING: Record<string, { line: number; color: string }> = {
+  'is-from': { line: 2, color: 'var(--elf-foreground)' },
+  'is-target': { line: 2, color: 'var(--elf-primary)' },
+  'is-ok': { line: 1, color: 'var(--elf-primary)' },
+}
+function ringStyle(pin: typeof pins.value[number], line: number, color: string) {
+  const side = `${ringSize(pin.size, gaps.value.get(pin.port.id)!, viewport.value.zoom)}px`
+  return { left: `${pin.p.x}px`, top: `${pin.p.y}px`, width: side, height: side, transform: 'translate(-50%, -50%)', boxShadow: `inset 0 0 0 ${line / viewport.value.zoom}px ${color}` }
 }
 
 const slots = computed(() => slotCentres(def.value, pins.value).map(s => ({ ...s, amps: props.data.node.slots?.[s.id] })))
@@ -194,7 +209,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
     <!-- The two ends of the guide's wire: a ring on the pin and a "1" (start end) or "2" (end) badge, matching the panel. -->
     <template v-for="e in data.ends" :key="`e${e.port}`">
       <template v-for="pin in pins.filter(x => x.port.id === e.port)" :key="pin.port.id">
-        <span data-export-skip class="pointer-events-none absolute z-20 size-5 border-2 border-primary" :style="{ left: `${pin.p.x}px`, top: `${pin.p.y}px`, transform: 'translate(-50%, -50%)' }" />
+        <span v-if="!RING[pinState(pin.port)]" data-export-skip class="sim-ring pointer-events-none absolute z-20" :data-pin="pin.port.id" :style="ringStyle(pin, 2, 'var(--elf-primary)')" />
         <span data-export-skip class="pointer-events-none absolute z-20 flex size-4 items-center justify-center bg-primary text-[10px] leading-none font-bold text-primary-foreground" :style="{ left: `${pin.p.x}px`, top: `${pin.p.y}px`, transform: `translate(${pin.p.x > center.x ? 8 : -24}px, -22px)` }">{{ e.n }}</span>
       </template>
     </template>
@@ -206,13 +221,14 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :style="{ bottom: 'calc(100% + 14px)', transform: `translateX(-50%) scale(${1 / viewport.zoom})`, transformOrigin: 'bottom center' }"
     >{{ data.callout }}</div>
 
-    <!-- The pin a click would take, ringed at a size that stays visible at any zoom (at least 18 screen px). -->
+    <!-- The pin a click would take, the wire's start and the pins it may end on. -->
     <template v-for="pin in pins" :key="`r${pin.port.id}`">
       <span
-        v-if="pinState(pin.port) === 'is-target'"
+        v-if="RING[pinState(pin.port)]"
         data-export-skip
-        class="pointer-events-none absolute z-20 border-2 border-primary"
-        :style="{ left: `${pin.p.x}px`, top: `${pin.p.y}px`, width: `${Math.max(pin.size + 8, 18 / viewport.zoom)}px`, height: `${Math.max(pin.size + 8, 18 / viewport.zoom)}px`, transform: 'translate(-50%, -50%)' }"
+        class="sim-ring pointer-events-none absolute z-20"
+        :data-pin="pin.port.id"
+        :style="ringStyle(pin, RING[pinState(pin.port)]!.line, RING[pinState(pin.port)]!.color)"
       />
     </template>
     <Handle
@@ -221,7 +237,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       :key="pin.port.id"
       type="source"
       :position="portPositions[i]"
-      :title="pin.port.label"
+      :aria-label="portLabel(pin.port.label, uiLang)"
       class="sim-pin"
       :class="pinState(pin.port)"
       :style="{
@@ -241,14 +257,12 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
   bottom: auto;
   transform: translate(-50%, -50%);
   border: 1px solid var(--elf-muted-foreground);
-  transition: scale 80ms, opacity 80ms;
+  transition: opacity 80ms;
 }
 
-/* No :hover scale here: the canvas lights the nearest pin (is-target), which is not always the one under the pointer. */
+/* The states only lift the pin; the ring above draws them. No scale here: it would shift the pin off its centre. */
 .sim-pin.is-from {
   z-index: 10;
-  scale: 1.6;
-  border-color: var(--elf-foreground);
 }
 
 /* A pin is hit from a few px around it. */
@@ -260,16 +274,10 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
 .sim-pin.is-target {
   z-index: 12;
-  scale: 2;
-  border-color: var(--elf-foreground);
-  outline: 2px solid var(--elf-primary);
-  outline-offset: 1px;
 }
 
 .sim-pin.is-ok {
   z-index: 5;
-  scale: 1.3;
-  outline: 2px solid var(--elf-primary);
 }
 
 .sim-pin.is-dim {

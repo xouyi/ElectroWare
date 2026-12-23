@@ -28,15 +28,19 @@ const TITLES: Partial<Record<PortKind, [tr: string, en: string]>> = {
   motor_phase: ['Motor fazı', 'Motor phase'], signal: ['Sinyal', 'Signal'], ethernet: ['Ethernet', 'Ethernet'],
 }
 
-function resolve(p: Project, r: PortRef) {
+/** A catalog pin label in the given language: only the lead colours in brackets need translating. */
+export const portLabel = (label: string, lang: Lang = 'tr') =>
+  label.replace(/\((red|black|white)\)/, (_, c: string) => `(${wireColorName(c, lang).toLocaleLowerCase(lang)})`)
+
+function resolve(p: Project, r: PortRef, lang: Lang = 'tr') {
   const n = p.nodes.find(x => x.id === r[0])
   const def = n && catalog[n.device]
   const port = def?.ports.find(x => x.id === r[1])
-  return n && def && port ? { text: `${n.label ?? shortOf(def)} ${port.label}`, port } : undefined
+  return n && def && port ? { text: `${n.label ?? shortOf(def)} ${portLabel(port.label, lang)}`, port } : undefined
 }
 
 /** "Part name pin label" for a pin, e.g. "Kraken X60 (Talon FX) V+". */
-export const portName = (p: Project, r: PortRef) => resolve(p, r)?.text
+export const portName = (p: Project, r: PortRef, lang: Lang = 'tr') => resolve(p, r, lang)?.text
 
 /**
  * Name and ends of a wire for the inspector and tooltips; `undefined` when the wire or one of its parts is gone.
@@ -45,7 +49,7 @@ export const portName = (p: Project, r: PortRef) => resolve(p, r)?.text
 export function wireInfo(p: Project, wireId: string, withFuse = true, lang: Lang = 'tr'): WireInfo | undefined {
   const L = translator(lang)
   const w = p.wires.find(x => x.id === wireId)
-  const ref = (r: PortRef) => resolve(p, r)
+  const ref = (r: PortRef) => resolve(p, r, lang)
   const a = w && ref(w.from), b = w && ref(w.to)
   if (!w || !a || !b) return undefined
   // A WAGO ('any') end says nothing: take the kind of the first typed pin on its net.

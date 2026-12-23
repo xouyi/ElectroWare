@@ -338,7 +338,6 @@ function onPointerMove(e: PointerEvent) {
   if (!d) {
     const q = e.buttons ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
     if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
-    hoverClient.value = { x: e.clientX, y: e.clientY }
     return
   }
   d.cursor = flowAt(e)
@@ -427,19 +426,31 @@ const draw = computed(() => {
 })
 const drawPath = computed(() => (draw.value ? toPath(draw.value.pts) : ''))
 // Before a wire starts, the tag names the pin a click would start from (pins are too small to read when zoomed out).
-const hoverClient = ref<Pt>({ x: 0, y: 0 })
-const drawTag = computed(() => {
+const drawTag = computed<{ text: string; ok: boolean; x: number; y: number; transform?: string } | null>(() => {
   const d = drawing.value
   const r = root.value?.getBoundingClientRect()
+  // Beside the pin's ring, on the side away from the part, so it never covers the pin or its labels.
+  const beside = (ref: PortRef) => {
+    const n = findNode(ref[0])
+    if (!n) return undefined
+    const { p, dir } = wireEnd(n, ref[1]), { x, y, zoom } = viewport.value
+    const off = 9 * Math.max(1, zoom) + 6
+    return {
+      x: p.x * zoom + x + dir.x * off, y: p.y * zoom + y + dir.y * off,
+      transform: `translate(${dir.x < 0 ? '-100%' : dir.x > 0 ? '0' : '-50%'}, ${dir.y < 0 ? '-100%' : dir.y > 0 ? '0' : '-50%'})`,
+    }
+  }
   if (!d) {
     const h = hoverPin.value
-    const name = h && portName(project.value, h)
-    return name && r ? { text: L(`${name} · tıkla: kablo başlat`, `${name} · click: start a wire`), ok: true, x: hoverClient.value.x - r.left + 14, y: hoverClient.value.y - r.top + 14 } : null
+    const name = h && portName(project.value, h, uiLang.value)
+    const at = h && beside(h)
+    return name && at ? { text: L(`${name} · tıkla: kablo başlat`, `${name} · click: start a wire`), ok: true, ...at } : null
   }
   if (d.wire && !d.target && !d.near) return { text: d.wire.text, ok: d.wire.ok, x: d.client.x - (r?.left ?? 0) + 14, y: d.client.y - (r?.top ?? 0) + 14 }
   const q = d.target ?? d.near
-  const name = q && portName(project.value, q)
-  return q && name && r ? { text: d.target ? name : `${name} · ${refusal(d.from, q)}`, ok: !!d.target, x: d.client.x - r.left + 14, y: d.client.y - r.top + 14 } : null
+  const name = q && portName(project.value, q, uiLang.value)
+  const at = q && beside(q)
+  return q && name && at ? { text: d.target ? name : `${name} · ${refusal(d.from, q)}`, ok: !!d.target, ...at } : null
 })
 
 // The tag next to the wire that was clicked, in flow coordinates so it follows pan and zoom.
@@ -944,7 +955,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           v-if="drawTag"
           class="pointer-events-none absolute z-20 border bg-background px-1.5 py-0.5 text-xs whitespace-nowrap"
           :class="drawTag.ok ? 'border-primary text-foreground' : 'border-border text-muted-foreground'"
-          :style="{ left: `${drawTag.x}px`, top: `${drawTag.y}px` }"
+          :style="{ left: `${drawTag.x}px`, top: `${drawTag.y}px`, transform: drawTag.transform }"
         >{{ drawTag.text }}</div>
         <div
           v-if="armed"
