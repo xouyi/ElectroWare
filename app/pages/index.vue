@@ -1,214 +1,229 @@
 <script setup lang="ts">
-useHead({ title: () => L('Devre Tasarımı', 'Circuit design') })
+// The public landing page. Every picture and clip under public/landing is a capture of the running app.
+import { content } from '../components/landing/content'
+import { PALETTE_GROUPS, catalog, paletteGroup } from '../../shared/catalog'
+import { REPO_URL, SIM_PATH, exampleHash } from '../utils/landingLinks'
+import { SHARE_PARAM } from '../../shared/share'
 
-import { toast } from '@xouyi/elfui'
-import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
-import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
-import { bomCsv } from '../../shared/bom'
-import { emptyProject } from '../../shared/project'
-import type { Pt } from '../../shared/route'
-import type { Project } from '../../shared/project'
+const t = computed(() => content[uiLang.value])
+const lang = uiLang
 
-const { project, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
-const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; spliceMid: (id: string, pair?: boolean) => void; routes: Map<string, Pt[]> }>()
-const fileInput = ref<HTMLInputElement>()
-const confirmNew = ref(false)
-const printImage = ref('')
-// The print sheet (parts list, channel table, guide) is built only while printing: kept mounted it recomputed the parts
-// list and power channels on every edit. Ctrl+P works too: Vue renders it in the beforeprint handler's microtasks.
-const printing = ref(false)
-onMounted(() => {
-  window.addEventListener('beforeprint', () => { printing.value = true })
-  window.addEventListener('afterprint', () => { printing.value = false })
-})
-const { open: guideOpen } = useGuide()
-const { unit } = useSettings()
-// Below lg only the guide is offered. Printing narrows the page: that must not swap the views mid-print.
-const lg = window.matchMedia('(min-width: 64rem)')
-const wide = ref(lg.matches)
-const onWidth = () => { if (!window.matchMedia('print').matches) wide.value = lg.matches }
-onMounted(() => lg.addEventListener('change', onWidth))
-onUnmounted(() => lg.removeEventListener('change', onWidth))
-const { incoming, manualLink, answer, dismiss, copyLink } = useShare(() => canvas.value?.fitView())
+const base = useRuntimeConfig().app.baseURL
+const media = (name: string) => `${base}landing/${name}`
+const simHref = useRouter().resolve(SIM_PATH).href
+// Links shared before the simulator moved to its own route carry the project in the hash of the root URL.
+if (location.hash.startsWith(SHARE_PARAM)) location.replace(simHref + location.hash)
+// A full page load (plain <a>): the simulator reads the project from the hash when it mounts.
+const exampleHref = ref(simHref)
+watch(uiLang, async (l) => { exampleHref.value = simHref + await exampleHash(l) }, { immediate: true })
 
-const onRename = (e: Event) => {
-  const el = e.target as HTMLInputElement
-  renameProject(el.value)
-  el.value = project.value.name
-}
+const groups = PALETTE_GROUPS.map(id => ({ id, names: Object.values(catalog).filter(d => paletteGroup(d) === id).map(d => d.name) }))
 
-const run = async (job: () => Promise<void>) => {
-  try { await job() } catch (e) { toast((e as Error).message || L('Dışa aktarma başarısız.', 'Export failed.'), { variant: 'destructive' }) }
-}
+// The four step clips; place is language neutral, the others show interface text.
+const steps = computed(() => [
+  { src: 'place', w: 960, h: 720 },
+  { src: `wire${uiLang.value}`, w: 960, h: 720 },
+  { src: `check${uiLang.value}`, w: 844, h: 652 },
+  { src: `guide${uiLang.value}`, w: 844, h: 652 },
+])
 
-function save(text: string, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  downloadUrl(url, name)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-const saveProject = () => save(exportJson(), 'application/json', `${slug(project.value.name)}.json`)
-const routes = () => canvas.value?.routes ?? new Map<string, Pt[]>()
-const saveBom = () => save(bomCsv(project.value, routes(), unit.value, uiLang.value), 'text/csv;charset=utf-8', L(`${slug(project.value.name)}-malzeme-listesi.csv`, `${slug(project.value.name)}-parts-list.csv`))
-
-const print = () => run(async () => {
-  // An empty canvas still prints its (empty) sheet, just without a diagram.
-  printImage.value = project.value.nodes.length ? await diagramImage('png', true) : ''
-  printing.value = true
-  await nextTick()
-  await document.querySelector<HTMLImageElement>('#print-sheet img')?.decode()
-  window.print()
+const shots = computed(() => {
+  const l = uiLang.value, c = t.value
+  return [
+    { ...c.zones, src: `zones-${l}`, w: 960, h: 701, span: '' },
+    { ...c.theme, src: `light-${l}`, w: 960, h: 701, span: '' },
+    { ...c.multi, src: `multi-${l}`, w: 1280, h: 692, span: 'md:col-span-2' },
+    { ...c.menu, src: `menu-${l}`, w: 960, h: 780, span: '' },
+    { ...c.splice, src: 'splice', w: 840, h: 630, span: '' },
+  ]
 })
 
-async function onFile(e: Event) {
-  const el = e.target as HTMLInputElement
-  const file = el.files?.[0]
-  el.value = ''
-  if (!file) return
-  importJson(await file.text())
-  // An opened project shows whole, like a new example.
-  await nextTick()
-  canvas.value?.fitView()
-}
+const sections = computed(() => [
+  ['how', t.value.nav.how], ['features', t.value.nav.features], ['parts', t.value.nav.parts],
+  ['rules', t.value.nav.rules], ['limits', t.value.nav.limits],
+])
 
-const blank = () => emptyProject(uiLang.value)
-const swerve = () => swerveRobot(uiLang.value)
-const subsystems = () => subsystemRobot(uiLang.value)
-let start: () => Project = blank
-async function openNew() {
-  newProject(start)
-  await nextTick()
-  canvas.value?.fitView()
-}
-function askNew(next: () => Project) {
-  start = next
-  if (project.value.nodes.length) confirmNew.value = true
-  else openNew()
-}
+const image = `${location.origin}${media('og.jpg')}`
+useHead({ title: () => t.value.title, titleTemplate: '%s' })
+useSeoMeta({
+  description: () => t.value.description,
+  ogType: 'website',
+  ogTitle: () => t.value.title,
+  ogDescription: () => t.value.description,
+  ogImage: image,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  twitterCard: 'summary_large_image',
+})
 </script>
 
 <template>
-  <MobileGuide v-if="!wide" class="print:hidden" />
-
-  <div v-else class="flex h-dvh flex-col print:hidden">
-    <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
-      <span class="flex flex-col leading-none">
-        <span class="font-semibold text-primary">ElectroWare</span>
-        <span class="mt-0.5 text-[10px] text-muted-foreground">made by xouyi</span>
-      </span>
-      <ElfInput
-        :model-value="project.name"
-        class="h-8 w-44 xl:w-56"
-        maxlength="60"
-        :aria-label="L('Proje adı', 'Project name')"
-        @change="onRename"
-        @keydown.enter="($event.target as HTMLInputElement).blur()"
-      />
-      <div class="flex items-center gap-1">
-        <ElfButton variant="ghost" size="icon" :disabled="!canUndo" :title="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" :aria-label="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" @click="undo">
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-        </ElfButton>
-        <ElfButton variant="ghost" size="icon" :disabled="!canRedo" :title="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" :aria-label="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" @click="redo">
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
-        </ElfButton>
-      </div>
-      <div class="flex items-center gap-2">
-        <ElfButton size="sm" @click="runValidation">{{ L('Doğrula', 'Check') }}</ElfButton>
-        <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" :aria-pressed="guideOpen" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
-      </div>
-      <div class="ml-auto flex items-center gap-2">
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Dosya', 'File') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="max-h-[80dvh] w-60">
-            <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(subsystems)">{{ L('Örnek: Shooter ve intake', 'Example: Shooter and intake') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuLabel>{{ L('Dışa aktar', 'Export') }}</ElfDropdownMenuLabel>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">{{ L('PNG (açık zemin)', 'PNG (light background)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">{{ L('SVG (açık zemin)', 'SVG (light background)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="print">{{ L('Yazdır / PDF', 'Print / PDF') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="saveBom">{{ L('Malzeme listesi (CSV)', 'Parts list (CSV)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="saveProject">{{ L('Proje (JSON)', 'Project (JSON)') }}</ElfDropdownMenuItem>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <SettingsDialog />
+  <div class="overflow-x-clip">
+    <header class="border-b border-border">
+      <div class="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 sm:px-6">
+        <p class="mr-auto flex flex-col leading-tight">
+          <span class="font-semibold text-primary">ElectroWare</span>
+          <span class="text-[11px] text-muted-foreground">{{ t.credit }}</span>
+        </p>
+        <nav :aria-label="t.nav.label" class="mr-2 hidden gap-4 text-sm lg:flex">
+          <a v-for="[id, name] in sections" :key="id" :href="`#${id}`" class="text-muted-foreground hover:text-foreground">{{ name }}</a>
+        </nav>
+        <div class="flex" role="group" :aria-label="t.language">
+          <ElfButton v-for="l in (['tr', 'en'] as const)" :key="l" :variant="lang === l ? 'default' : 'outline'" size="sm" class="min-w-9" :aria-pressed="lang === l" :lang="l" @click="lang = l">{{ l.toUpperCase() }}</ElfButton>
+        </div>
         <ThemeToggle />
-        <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" :aria-label="L('Proje dosyası seç', 'Choose a project file')" @change="onFile">
+        <a :href="REPO_URL" class="px-1 text-sm underline-offset-4 hover:underline">{{ t.github }}</a>
       </div>
     </header>
-    <div class="grid min-h-0 flex-1" :class="guideOpen ? 'grid-cols-[16rem_1fr_26rem]' : 'grid-cols-[16rem_1fr_20rem]'">
-      <aside class="flex min-h-0 flex-col border-r border-border p-3">
-        <PartPalette class="min-h-0 flex-1" />
-      </aside>
-      <main class="min-h-0" aria-label="Tuval">
-        <SimCanvas ref="canvas" />
-      </main>
-      <aside v-if="guideOpen" class="flex min-h-0 flex-col border-l border-border">
-        <GuidePanel class="min-h-0 flex-1" @print="print" />
-      </aside>
-      <!-- The inspector takes the column; findings stay a short bar until there is something to list. -->
-      <aside v-else class="flex min-h-0 flex-col border-l border-border">
-        <section class="min-h-0 flex-1 overflow-y-auto p-3">
-          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">{{ L('Seçili öğe', 'Selection') }}</h2>
-          <InspectorPanel @splice="(id, pair) => canvas?.spliceMid(id, pair)" />
-        </section>
-        <section class="max-h-[45%] min-h-0 shrink-0 overflow-y-auto border-t border-border p-3">
-          <h2 class="mb-2 text-xs font-semibold uppercase text-muted-foreground">{{ L('Bulgular', 'Findings') }}</h2>
-          <FindingsPanel @focus="canvas?.focusNode($event)" />
-        </section>
-      </aside>
-    </div>
+
+    <main>
+      <section class="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 sm:pt-16" aria-labelledby="hero-title">
+        <div class="grid gap-6 lg:grid-cols-[3fr_2fr] lg:items-end lg:gap-12">
+          <div>
+            <h1 id="hero-title" class="text-5xl font-bold tracking-tight text-primary sm:text-7xl">ElectroWare</h1>
+            <p class="mt-4 max-w-[22ch] text-balance text-2xl font-semibold leading-tight sm:text-4xl">{{ t.statement }}</p>
+          </div>
+          <div>
+            <p class="max-w-prose text-muted-foreground">{{ t.lead }}</p>
+            <div class="mt-5 hidden flex-wrap gap-3 lg:flex">
+              <ElfButton as-child size="lg"><NuxtLink :to="SIM_PATH">{{ t.open }}</NuxtLink></ElfButton>
+              <ElfButton as-child size="lg" variant="outline"><a :href="exampleHref">{{ t.example }}</a></ElfButton>
+            </div>
+            <div class="mt-5 lg:hidden">
+              <ElfButton as-child size="lg" class="h-auto min-h-11 whitespace-normal py-2"><a :href="exampleHref">{{ t.phoneOpen }}</a></ElfButton>
+              <p class="mt-3 max-w-prose border-l-2 border-primary pl-3 text-sm">{{ t.phoneNote }}</p>
+            </div>
+          </div>
+        </div>
+        <LandingVideo class="mt-10" :src="media('hero')" :width="1280" :height="720" :alt="t.heroAlt" :pause-label="t.pause" :play-label="t.play" eager />
+      </section>
+
+      <section id="how" class="border-t border-border" aria-labelledby="how-title">
+        <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <h2 id="how-title" class="text-3xl font-bold tracking-tight">{{ t.howTitle }}</h2>
+          <ol class="mt-10">
+            <li v-for="(step, i) in t.steps" :key="i" class="relative grid gap-5 pb-14 pl-12 last:pb-0 lg:grid-cols-[2fr_3fr] lg:gap-10 lg:pl-16">
+              <!-- One red and black pair runs from terminal to terminal, like the wires on the canvas. -->
+              <span v-if="i < t.steps.length - 1" class="absolute bottom-0 left-2.5 top-8 flex gap-1.5" aria-hidden="true">
+                <span class="w-0.5 bg-wire-red" /><span class="w-0.5 bg-wire-casing" />
+              </span>
+              <span class="absolute left-0 top-0 grid size-8 place-items-center bg-primary font-mono font-bold text-primary-foreground" aria-hidden="true">{{ i + 1 }}</span>
+              <div>
+                <h3 class="text-xl font-semibold leading-8">{{ step.title }}</h3>
+                <p class="mt-2 max-w-prose text-muted-foreground">{{ step.text }}</p>
+              </div>
+              <LandingVideo :key="steps[i]!.src" :src="media(steps[i]!.src)" :width="steps[i]!.w" :height="steps[i]!.h" :alt="step.alt" :pause-label="t.pause" :play-label="t.play" />
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="features" class="border-t border-border" aria-labelledby="features-title">
+        <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <h2 id="features-title" class="text-3xl font-bold tracking-tight">{{ t.featuresTitle }}</h2>
+
+          <div class="mt-10 grid items-center gap-8 md:grid-cols-[1fr_auto] md:gap-16">
+            <div>
+              <h3 class="text-2xl font-semibold">{{ t.guide.title }}</h3>
+              <p class="mt-3 max-w-prose text-muted-foreground">{{ t.guide.text }}</p>
+            </div>
+            <img :src="media(`phone-${lang}.webp`)" :alt="t.guide.alt" width="585" height="1170" loading="lazy" class="mx-auto h-auto w-full max-w-72 border border-border">
+          </div>
+
+          <div class="mt-14 grid gap-x-8 gap-y-12 md:grid-cols-2">
+            <figure v-for="s in shots" :key="s.src" :class="s.span">
+              <img :src="media(`${s.src}.webp`)" :alt="s.alt" :width="s.w" :height="s.h" loading="lazy" class="h-auto w-full border border-border">
+              <figcaption class="mt-3">
+                <h3 class="text-lg font-semibold">{{ s.title }}</h3>
+                <p class="mt-1 max-w-prose text-muted-foreground">{{ s.text }}</p>
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="mt-14 grid items-start gap-8 border-t border-border pt-12 md:grid-cols-[1fr_auto] md:gap-16">
+            <div class="grid gap-8">
+              <div v-for="f in [t.export, t.share]" :key="f.title">
+                <h3 class="text-2xl font-semibold">{{ f.title }}</h3>
+                <p class="mt-3 max-w-prose text-muted-foreground">{{ f.text }}</p>
+              </div>
+            </div>
+            <img :src="media(`export-${lang}.webp`)" :alt="`${t.export.alt} ${t.share.alt}`" width="630" height="743" loading="lazy" class="mx-auto h-auto w-full max-w-72 border border-border">
+          </div>
+        </div>
+      </section>
+
+      <section id="parts" class="border-t border-border bg-card" aria-labelledby="parts-title">
+        <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <h2 id="parts-title" class="text-3xl font-bold tracking-tight">{{ t.partsTitle }}</h2>
+          <p class="mt-3 max-w-prose text-muted-foreground">{{ t.partsText }}</p>
+          <div class="mt-8 gap-8 sm:columns-2 lg:columns-3">
+            <div v-for="g in groups" :key="g.id" class="mb-8 break-inside-avoid">
+              <h3 class="border-b-2 border-primary pb-1 font-semibold">{{ t.categories[g.id] }}</h3>
+              <ul class="font-mono text-sm">
+                <li v-for="name in g.names" :key="name" class="border-b border-border py-1.5">{{ name }}</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="rules" class="border-t border-border" aria-labelledby="rules-title">
+        <div class="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[2fr_3fr] lg:gap-12">
+          <div>
+            <h2 id="rules-title" class="text-3xl font-bold tracking-tight">{{ t.rulesTitle }}</h2>
+            <p class="mt-3 max-w-prose text-muted-foreground">{{ t.rulesText }}</p>
+          </div>
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr class="border-b-2 border-primary">
+                <th scope="col" class="w-20 py-2 font-semibold">{{ t.ruleHead.number }}</th>
+                <th scope="col" class="py-2 font-semibold">{{ t.ruleHead.check }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="[rule, text] in t.rules" :key="rule" class="border-b border-border align-top">
+                <th scope="row" class="py-2.5 font-mono font-normal text-primary">{{ rule }}</th>
+                <td class="py-2.5">{{ text }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="limits" class="border-t border-border" aria-labelledby="limits-title">
+        <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div class="border-l-4 border-primary pl-5">
+            <h2 id="limits-title" class="text-2xl font-bold">{{ t.limitsTitle }}</h2>
+            <ul class="mt-4 grid max-w-prose gap-3 text-muted-foreground">
+              <li v-for="line in t.limits" :key="line">{{ line }}</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="border-t border-border bg-card" aria-labelledby="cta-title">
+        <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <h2 id="cta-title" class="text-3xl font-bold tracking-tight sm:text-4xl">{{ t.ctaTitle }}</h2>
+          <p class="mt-3 max-w-prose text-muted-foreground">{{ t.ctaText }}</p>
+          <div class="mt-6 hidden flex-wrap gap-3 lg:flex">
+            <ElfButton as-child size="lg"><NuxtLink :to="SIM_PATH">{{ t.open }}</NuxtLink></ElfButton>
+            <ElfButton as-child size="lg" variant="outline"><a :href="exampleHref">{{ t.example }}</a></ElfButton>
+          </div>
+          <div class="mt-6 lg:hidden">
+            <ElfButton as-child size="lg" class="h-auto min-h-11 whitespace-normal py-2"><a :href="exampleHref">{{ t.phoneOpen }}</a></ElfButton>
+            <p class="mt-3 max-w-prose text-sm text-muted-foreground">{{ t.phoneNote }}</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-border">
+      <div class="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted-foreground sm:px-6">
+        <span class="font-semibold text-foreground">ElectroWare</span>
+        <span>{{ t.credit }}</span>
+        <span>{{ t.licence }}</span>
+        <a :href="REPO_URL" class="ml-auto text-foreground underline underline-offset-4">{{ t.github }}</a>
+      </div>
+    </footer>
   </div>
-
-  <PrintSheet v-if="printing" :image="printImage" :routes="routes()" />
-
-  <ElfAlertDialog v-model:open="confirmNew">
-    <ElfAlertDialogContent>
-      <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>{{ L('Yeni proje açılsın mı?', 'Start a new project?') }}</ElfAlertDialogTitle>
-        <ElfAlertDialogDescription>
-          {{ L('Mevcut devre tuvalden kaldırılır. Pişman olursan "Geri Al" ile geri getirebilirsin.', 'The current circuit is removed from the canvas. You can bring it back with “Undo”.') }}
-        </ElfAlertDialogDescription>
-      </ElfAlertDialogHeader>
-      <ElfAlertDialogFooter>
-        <ElfAlertDialogCancel>{{ L('Vazgeç', 'Cancel') }}</ElfAlertDialogCancel>
-        <ElfAlertDialogAction @click="openNew">{{ L('Yeni proje', 'New project') }}</ElfAlertDialogAction>
-      </ElfAlertDialogFooter>
-    </ElfAlertDialogContent>
-  </ElfAlertDialog>
-
-  <ElfAlertDialog :open="!!incoming" @update:open="v => v || dismiss()">
-    <ElfAlertDialogContent>
-      <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>{{ L('Bağlantıdaki proje açılsın mı?', 'Open the project from the link?') }}</ElfAlertDialogTitle>
-        <ElfAlertDialogDescription>
-          {{ L(`“${incoming?.name}” açılırsa bu tarayıcıdaki “${project.name}” projesinin yerini alır.`, `Opening “${incoming?.name}” replaces the project “${project.name}” saved in this browser.`) }}
-        </ElfAlertDialogDescription>
-      </ElfAlertDialogHeader>
-      <ElfAlertDialogFooter>
-        <ElfAlertDialogCancel>{{ L('Kendi projemde kal', 'Keep my project') }}</ElfAlertDialogCancel>
-        <ElfAlertDialogAction @click="answer(true)">{{ L('Bağlantıdaki projeyi aç', 'Open the linked project') }}</ElfAlertDialogAction>
-      </ElfAlertDialogFooter>
-    </ElfAlertDialogContent>
-  </ElfAlertDialog>
-
-  <ElfAlertDialog :open="!!manualLink" @update:open="v => v || (manualLink = '')">
-    <ElfAlertDialogContent>
-      <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>{{ L('Bağlantıyı kopyala', 'Copy the link') }}</ElfAlertDialogTitle>
-        <ElfAlertDialogDescription>{{ L(`Tarayıcı panoya yazmaya izin vermedi (${manualLink.length} karakter). Aşağıdan seçip kopyala.`, `The browser did not allow writing to the clipboard (${manualLink.length} characters). Select it below and copy.`) }}</ElfAlertDialogDescription>
-      </ElfAlertDialogHeader>
-      <ElfInput :model-value="manualLink" readonly :aria-label="L('Paylaşım bağlantısı', 'Share link')" @focus="($event.target as HTMLInputElement).select()" />
-      <ElfAlertDialogFooter>
-        <ElfAlertDialogCancel>{{ L('Kapat', 'Close') }}</ElfAlertDialogCancel>
-      </ElfAlertDialogFooter>
-    </ElfAlertDialogContent>
-  </ElfAlertDialog>
 </template>

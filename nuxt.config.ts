@@ -8,13 +8,17 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      // Fits titleTemplate before the page's useHead runs (only page: the circuit editor).
+      // Fits titleTemplate before the page's useHead runs (the circuit editor; the landing page sets its own).
       title: 'Circuit design',
       titleTemplate: '%s — ElectroWare',
       htmlAttrs: { lang: 'tr' },
       // The light theme was elfwood before ElfUI 1.x (seaelf now): carry a stored choice over before the theme loads.
       script: [{ innerHTML: "try{localStorage.getItem('elfui-theme')==='elfwood'&&localStorage.setItem('elfui-theme','seaelf')}catch(e){}" }],
       meta: [
+        { name: 'description', content: 'Free browser-based FRC robot wiring simulator: place parts, wire them, check the electrical rules, follow a build guide.' },
+        { property: 'og:title', content: 'ElectroWare' },
+        { property: 'og:description', content: 'Free browser-based FRC robot wiring simulator: place parts, wire them, check the electrical rules, follow a build guide.' },
+        { property: 'og:type', content: 'website' },
       ],
     },
   },
