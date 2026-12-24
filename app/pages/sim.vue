@@ -8,10 +8,11 @@ import { virtualRobot } from '../../shared/engine/guideSchematics'
 import { systemcoreRobot } from '../../shared/engine/systemcoreFixtures'
 import { bomCsv } from '../../shared/bom'
 import { emptyProject } from '../../shared/project'
+import { ago } from '../../shared/recent'
 import type { Pt } from '../../shared/route'
 import type { Project } from '../../shared/project'
 
-const { project, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson } = useProject()
+const { project, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson, recents, openRecent, removeRecent, keepCurrent } = useProject()
 const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; spliceMid: (id: string, pair?: boolean) => void; routes: Map<string, Pt[]> }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
@@ -31,7 +32,7 @@ const wide = ref(lg.matches)
 const onWidth = () => { if (!window.matchMedia('print').matches) wide.value = lg.matches }
 onMounted(() => lg.addEventListener('change', onWidth))
 onUnmounted(() => lg.removeEventListener('change', onWidth))
-const { incoming, manualLink, answer, dismiss, copyLink } = useShare(() => canvas.value?.fitView())
+const { incoming, manualLink, answer, dismiss, copyLink, kept } = useShare(() => canvas.value?.fitView())
 
 const onRename = (e: Event) => {
   const el = e.target as HTMLInputElement
@@ -66,10 +67,9 @@ async function onFile(e: Event) {
   const file = el.files?.[0]
   el.value = ''
   if (!file) return
-  importJson(await file.text())
+  const text = await file.text()
   // An opened project shows whole, like a new example.
-  await nextTick()
-  canvas.value?.fitView()
+  await show(() => importJson(text))
 }
 
 const blank = () => emptyProject(uiLang.value)
@@ -77,17 +77,19 @@ const swerve = () => swerveRobot(uiLang.value)
 const subsystems = () => subsystemRobot(uiLang.value)
 const systemcore = () => systemcoreRobot(uiLang.value)
 const virtual = () => virtualRobot(uiLang.value)
-let start: () => Project = blank
-async function openNew() {
-  newProject(start)
+// Puts another project on the canvas and shows it whole. It asks only when the open one could not be kept.
+let pending = () => {}
+async function show(load: () => void) {
+  load()
   await nextTick()
   canvas.value?.fitView()
 }
-function askNew(next: () => Project) {
-  start = next
-  if (project.value.nodes.length) confirmNew.value = true
-  else openNew()
+function ask(load: () => void) {
+  if (keepCurrent()) return show(load)
+  pending = load
+  confirmNew.value = true
 }
+const askNew = (start: () => Project) => ask(() => newProject(start))
 </script>
 
 <template>
@@ -127,7 +129,7 @@ function askNew(next: () => Project) {
           <ElfDropdownMenuTrigger as-child>
             <ElfButton variant="outline" size="sm">{{ L('Dosya', 'File') }}</ElfButton>
           </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="max-h-[80dvh] w-60">
+          <ElfDropdownMenuContent align="end" class="max-h-[80dvh] w-64">
             <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
@@ -135,6 +137,19 @@ function askNew(next: () => Project) {
             <ElfDropdownMenuItem @select="askNew(systemcore)">{{ L('Örnek: Systemcore robotu (2027)', 'Example: Systemcore robot (2027)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(virtual)">{{ L('Örnek: Sanal kablolu robot', 'Example: Virtual-wire robot') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuSeparator />
+            <template v-if="recents.length">
+              <ElfDropdownMenuLabel>{{ L('Son projeler', 'Recent projects') }}</ElfDropdownMenuLabel>
+              <div v-for="r in recents" :key="r.id" class="flex items-stretch">
+                <ElfDropdownMenuItem class="min-w-0 flex-1 flex-col items-start gap-0" :title="r.name" @select="ask(() => openRecent(r.id))">
+                  <span class="w-full truncate">{{ r.name }}</span>
+                  <span class="text-xs text-muted-foreground">{{ L(`${r.project.nodes.length} parça`, `${r.project.nodes.length} ${r.project.nodes.length === 1 ? 'part' : 'parts'}`) }} · {{ ago(r.savedAt, Date.now(), uiLang) }}</span>
+                </ElfDropdownMenuItem>
+                <ElfDropdownMenuItem class="shrink-0 justify-center text-muted-foreground" :title="L('Listeden sil', 'Remove from the list')" :aria-label="L(`Listeden sil: ${r.name}`, `Remove from the list: ${r.name}`)" @select.prevent="removeRecent(r.id)">
+                  <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                </ElfDropdownMenuItem>
+              </div>
+              <ElfDropdownMenuSeparator />
+            </template>
             <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuSeparator />
             <ElfDropdownMenuLabel>{{ L('Dışa aktar', 'Export') }}</ElfDropdownMenuLabel>
@@ -181,14 +196,14 @@ function askNew(next: () => Project) {
   <ElfAlertDialog v-model:open="confirmNew">
     <ElfAlertDialogContent>
       <ElfAlertDialogHeader>
-        <ElfAlertDialogTitle>{{ L('Yeni proje açılsın mı?', 'Start a new project?') }}</ElfAlertDialogTitle>
+        <ElfAlertDialogTitle>{{ L('Bu proje saklanamadı, devam edilsin mi?', 'This project could not be kept. Continue?') }}</ElfAlertDialogTitle>
         <ElfAlertDialogDescription>
-          {{ L('Mevcut devre tuvalden kaldırılır. Pişman olursan "Geri Al" ile geri getirebilirsin.', 'The current circuit is removed from the canvas. You can bring it back with “Undo”.') }}
+          {{ L('Tarayıcı bu projeyi "Son projeler"e kaydedemedi (depolama dolu ya da kapalı). Devam edersen tuvalden kalkar; sayfa açıkken "Geri Al" ile dönersin.', 'The browser could not keep this project under “Recent projects” (storage full or blocked). Continuing removes it from the canvas; “Undo” brings it back while the page is open.') }}
         </ElfAlertDialogDescription>
       </ElfAlertDialogHeader>
       <ElfAlertDialogFooter>
         <ElfAlertDialogCancel>{{ L('Vazgeç', 'Cancel') }}</ElfAlertDialogCancel>
-        <ElfAlertDialogAction @click="openNew">{{ L('Yeni proje', 'New project') }}</ElfAlertDialogAction>
+        <ElfAlertDialogAction @click="show(pending)">{{ L('Devam et', 'Continue') }}</ElfAlertDialogAction>
       </ElfAlertDialogFooter>
     </ElfAlertDialogContent>
   </ElfAlertDialog>
@@ -198,7 +213,7 @@ function askNew(next: () => Project) {
       <ElfAlertDialogHeader>
         <ElfAlertDialogTitle>{{ L('Bağlantıdaki proje açılsın mı?', 'Open the project from the link?') }}</ElfAlertDialogTitle>
         <ElfAlertDialogDescription>
-          {{ L(`“${incoming?.name}” açılırsa bu tarayıcıdaki “${project.name}” projesinin yerini alır.`, `Opening “${incoming?.name}” replaces the project “${project.name}” saved in this browser.`) }}
+          {{ kept ? L(`“${incoming?.name}” açılır; “${project.name}” projen "Dosya → Son projeler" altında durur.`, `“${incoming?.name}” opens; your project “${project.name}” stays under “File → Recent projects”.`) : L(`“${incoming?.name}” açılırsa bu tarayıcıdaki “${project.name}” projesinin yerini alır.`, `Opening “${incoming?.name}” replaces the project “${project.name}” saved in this browser.`) }}
         </ElfAlertDialogDescription>
       </ElfAlertDialogHeader>
       <ElfAlertDialogFooter>

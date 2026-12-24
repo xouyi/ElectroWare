@@ -13,6 +13,13 @@ const canon = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === 'ob
   ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
   : x))
 
+let shipped: Set<string> | undefined
+/** Whether `p` is a built-in as shipped, in either language. */
+export function isBuiltin(p: Project): boolean {
+  shipped ??= new Set(BUILTINS.flatMap(make => [canon(make('tr')), canon(make('en'))]))
+  return shipped.has(canon(p))
+}
+
 /** `p` in `lang` when it equals a built-in in the other language, otherwise `p` itself. */
 // shortcut: only the current shape of each built-in is recognised; an example saved by a release that laid it out
 // differently keeps its language. Store old shapes here if that ever matters.

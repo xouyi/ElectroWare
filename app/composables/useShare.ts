@@ -1,14 +1,15 @@
 import { toast } from '@xouyi/elfui'
 import { SHARE_PARAM, SHARE_WARN, decodeShare, encodeShare, shareData } from '../../shared/share'
 import type { Project } from '../../shared/project'
-
-const isBlank = (p: Project) => !p.nodes.length && !p.zones?.length && !p.notes?.length
+import { isBlank } from '../../shared/recent'
 
 /** Sharing a project as a link: "Paylaş" copies it, opening one loads it (asking first when other work would go). */
 export function useShare(opened: () => void) {
-  const { project, newProject } = useProject()
+  const { project, newProject, keepCurrent } = useProject()
   /** A linked project waiting for the answer to "replace yours?". */
   const incoming = ref<Project>()
+  /** Whether the own project stays in the recent list when the linked one opens. */
+  const kept = ref(true)
   /** The link, shown for copying by hand when the clipboard refuses. */
   const manualLink = ref('')
 
@@ -28,8 +29,11 @@ export function useShare(opened: () => void) {
       toast((e as Error).message, { variant: 'destructive' })
       return
     }
-    if (!isBlank(project.value) && JSON.stringify(project.value) !== JSON.stringify(p)) { incoming.value = p; return }
+    const same = JSON.stringify(project.value) === JSON.stringify(p)
+    if (!isBlank(project.value) && !same) { kept.value = keepCurrent(); incoming.value = p; return }
     clearHash()
+    // The open project already is the linked one: no second slot for it.
+    if (same) return opened()
     await load(p)
   }
   /** Answers the question; closing the dialog any other way keeps the own project. */
@@ -54,5 +58,5 @@ export function useShare(opened: () => void) {
   onMounted(() => { void openLink(); window.addEventListener('hashchange', openLink) })
   onUnmounted(() => window.removeEventListener('hashchange', openLink))
 
-  return { incoming, manualLink, answer, dismiss, copyLink }
+  return { incoming, kept, manualLink, answer, dismiss, copyLink }
 }

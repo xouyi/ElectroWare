@@ -53,10 +53,16 @@ bun run generate   # static site in .output/public
 Stack: Nuxt 4 (`ssr: false`), Vue 3, strict TypeScript, ElfUI, Tailwind CSS v4, Vue Flow. The project and settings are
 kept in `localStorage`. `patches/` holds a Bun patch for `@xouyi/elfui` (a type fix), applied on install.
 
+## Where projects are kept
+
+The open project is saved as you work, and the last 8 are listed under **File → Recent projects**. They live in this
+browser's `localStorage` only: clearing site data removes them, and another browser or computer does not see them.
+Empty projects and untouched examples are not listed. For a real backup use **File → Project (JSON)**.
+
 ## Sharing and the phone guide
 
 **File → Share** copies a link that carries the whole project in the URL fragment (`#p=...`), so nothing is sent to a
-server. Opening it asks before it replaces the project already in that browser. Very large projects make long links
+server. Opening it asks first; the project already in that browser stays under Recent projects. Very large projects make long links
 that some apps cut; send the JSON file instead.
 
 On screens narrower than 1024 px the app shows the build guide read-only: open a share link on a phone and work through
@@ -73,7 +79,7 @@ Dependencies point one way: app -> engine -> catalog.
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
 - `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
   `routeAll.ts` with the layout metrics, `wireEdit.ts`, `splice.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
-  (`guide.ts`, `guideFocus.ts`), UI languages (`i18n.ts`), share links (`share.ts`), storage migration and length units; also pure and tested with `bun test`.
+  (`guide.ts`, `guideFocus.ts`), UI languages (`i18n.ts`), share links (`share.ts`), storage migration, recent projects (`recent.ts`) and length units; also pure and tested with `bun test`.
 - `app/` — the Nuxt app: the canvas (`SimCanvas`, `DeviceNode`, `WireEdge`), part palette, inspector,
   findings panel, guide panel, zones and notes, export and print sheet. Project state lives in `app/composables/useProject.ts`.
 
@@ -128,6 +134,8 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. **Systemcore**'lu robotlar için 2027
   önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
+- **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
+  dosyasını indir.
 - **Dosya**: yeni proje, örnekler, aç, paylaş, PNG/SVG/yazdır, malzeme listesi (CSV), proje (JSON).
 - **Paylaşım**: "Dosya → Paylaş" tüm projeyi bağlantının içine koyar. Bağlantıyı telefonda açınca (1024 pikselden dar
   ekran) kurulum rehberi salt okunur görünür.

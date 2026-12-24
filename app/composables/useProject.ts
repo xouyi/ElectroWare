@@ -15,8 +15,11 @@ import type { Pt } from '../../shared/route'
 import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, moveZone, parseClip, pasteClip, removeGroup } from '../../shared/group'
 import type { Align, Clip } from '../../shared/group'
 import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
+import { isBlank, readRecent, record, recordable, remove, setMakingRoom, writeRecent } from '../../shared/recent'
 
 const KEY = `${STORAGE_PREFIX}project`
+const ID_KEY = `${STORAGE_PREFIX}project-id`
+const RECENT_KEY = `${STORAGE_PREFIX}recent`
 try { migrateStorage(localStorage) } catch { /* storage blocked */ }
 
 function load(): Project {
@@ -32,7 +35,20 @@ function load(): Project {
   }
 }
 
-const project = ref<Project>(load())
+const newSlot = () => Math.random().toString(36).slice(2, 10)
+const storedSlot = () => { try { return localStorage.getItem(ID_KEY) } catch { return null } }
+const listRecent = () => { try { return readRecent(localStorage, RECENT_KEY) } catch { return [] } }
+
+const loaded = load()
+const project = ref<Project>(loaded)
+// The open project's place in the recent list. A blank start (nothing stored, or unreadable) must not take over the
+// entry of the project that was there.
+const slot = ref((!isBlank(loaded) && storedSlot()) || newSlot())
+const recent = shallowRef(listRecent())
+// The slot each project in the undo history belongs to: undo can go back to the project that was open before.
+const slotOf = new WeakMap<Project, string>()
+/** The open project, about to go into the history. */
+const leaving = () => { slotOf.set(project.value, slot.value); return project.value }
 /** One part, wire, zone or note; or a group of parts and notes (`nodeIds` / `noteIds`, two items or more). */
 export interface Selection { nodeId?: string; wireId?: string; zoneId?: string; noteId?: string; nodeIds?: string[]; noteIds?: string[] }
 const selection = ref<Selection>({})
@@ -65,7 +81,15 @@ let adopted = false
 function write() {
   clearTimeout(timer)
   timer = undefined
-  try { localStorage.setItem(KEY, JSON.stringify(project.value)) } catch { /* storage full or blocked: keep working in memory */ }
+  try {
+    // The id goes first: another tab reads it when the project arrives.
+    setMakingRoom(localStorage, ID_KEY, slot.value, RECENT_KEY)
+    setMakingRoom(localStorage, KEY, JSON.stringify(project.value), RECENT_KEY)
+    const p = project.value
+    if (recordable(p)) record(localStorage, RECENT_KEY, { id: slot.value, name: p.name, savedAt: Date.now(), project: p })
+  }
+  catch { /* storage blocked: keep working in memory */ }
+  recent.value = listRecent()
 }
 
 function save() {
@@ -79,6 +103,7 @@ window.addEventListener('pagehide', () => { if (timer !== undefined) write() })
 // Another tab saved: adopt its project (one undo step back to ours) rather than overwrite it with our next save.
 // Not saved back, so two open tabs do not echo the same project to each other.
 window.addEventListener('storage', (e) => {
+  if (e.key === RECENT_KEY) recent.value = listRecent()
   if (e.key !== KEY || e.newValue === null || e.newValue === JSON.stringify(project.value)) return
   let next: Project
   try { next = parseProject(JSON.parse(e.newValue)) } catch { return }
@@ -86,10 +111,11 @@ window.addEventListener('storage', (e) => {
   timer = undefined
   // A run of saves from the other tab is one undo step, so it does not push this tab's own history out.
   if (!adopted) {
-    history.push(project.value)
+    history.push(leaving())
     toast(L('Proje başka bir sekmede değiştirildi; bu sekme güncellendi. Önceki hâli "Geri Al" ile geri gelir.', 'The project was changed in another tab; this tab was updated. “Undo” brings the previous state back.'))
   }
   adopted = true
+  slot.value = storedSlot() ?? slot.value
   project.value = next
   findings.value = null
   selection.value = {}
@@ -120,8 +146,25 @@ function commit(change: (p: Project) => Project, replaced = false) {
   const prev = project.value
   const next = change(prev)
   if (next === prev) return
-  history.push(prev)
+  history.push(leaving())
   set(replaced ? next : dropStaleCorners(prev, next))
+}
+
+/** `set`, for a project that may live in another slot: the one being left is written first, the new one at once. */
+function goTo(next: Project, id: string) {
+  if (id === slot.value) return set(next)
+  write()
+  slot.value = id
+  selection.value = {}
+  isolation.value = null
+  set(next)
+  write()
+}
+
+/** Puts another project on the canvas, one undo step away from this one. */
+function replace(next: Project, id = newSlot()) {
+  history.push(leaving())
+  goTo(next, id)
 }
 
 /** Shallow: nested arrays/objects count as changed unless they are the same reference. */
@@ -280,12 +323,12 @@ export function useProject() {
       return { ...n, slots: amps === undefined ? rest : { ...rest, [slotId]: amps } }
     })),
     undo() {
-      const s = history.undo(project.value)
-      if (s) { set(s); selection.value = {} }
+      const s = history.undo(leaving())
+      if (s) { goTo(s, slotOf.get(s) ?? slot.value); selection.value = {} }
     },
     redo() {
-      const s = history.redo(project.value)
-      if (s) { set(s); selection.value = {} }
+      const s = history.redo(leaving())
+      if (s) { goTo(s, slotOf.get(s) ?? slot.value); selection.value = {} }
     },
     /** True once something was copied here (the menu offers Paste then). */
     canPaste: () => clipboard !== undefined,
@@ -301,18 +344,34 @@ export function useProject() {
       commit(p => next === p.name ? p : { ...p, name: next })
     },
     /** Replaces the project with a blank one, or with `start()` (e.g. the swerve example). */
-    newProject(start: () => Project = () => emptyProject(uiLang.value)) { commit(() => start(), true); selection.value = {}; isolation.value = null },
+    newProject(start: () => Project = () => emptyProject(uiLang.value)) { replace(start()) },
     importJson(text: string) {
       try {
-        const next = parseProject(JSON.parse(text), uiLang.value)
-        commit(() => next, true)
-        selection.value = {}
-        isolation.value = null
+        replace(parseProject(JSON.parse(text), uiLang.value))
       } catch (e) {
         toast(e instanceof SyntaxError ? L('Dosya geçerli bir JSON değil.', 'The file is not valid JSON.') : (e as Error).message, { variant: 'destructive' })
       }
     },
     exportJson: () => JSON.stringify(project.value, null, 2),
+    /** The kept projects other than the open one, newest first. */
+    recents: computed(() => recent.value.filter(e => e.id !== slot.value)),
+    openRecent(id: string) {
+      // Read before the flush: with a full list it may push this very entry out.
+      const e = listRecent().find(e => e.id === id)
+      if (e) replace(e.project, e.id)
+    },
+    removeRecent(id: string) {
+      try { writeRecent(localStorage, RECENT_KEY, remove(listRecent(), id)) } catch { /* storage blocked */ }
+      recent.value = listRecent()
+    },
+    /** Saves now; true when replacing the open project loses nothing (it is in the list, or not worth listing). */
+    keepCurrent(): boolean {
+      write()
+      const p = project.value
+      if (!recordable(p)) return true
+      const text = JSON.stringify(p)
+      return recent.value.some(e => e.id === slot.value && JSON.stringify(e.project) === text)
+    },
     picked,
     pick,
     isolation,
