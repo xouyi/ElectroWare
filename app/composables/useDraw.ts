@@ -20,11 +20,14 @@ export type Arm = { kind: 'zone'; name: string; color: ZoneColor } | { kind: 'no
 // What the next drag on the canvas draws (null: nothing armed), and the zone or note whose name or text opens for typing.
 const armed = ref<Arm | null>(null)
 const editing = ref<{ kind: 'zone' | 'note'; id: string } | null>(null)
+// Sticky mode: wires drawn from now on are virtual. Not saved; a reload turns it off.
+const virtualMode = ref(false)
 
 export function useDraw() {
   return {
     armed,
     editing,
+    virtualMode,
     armZone: (name: string, color: ZoneColor) => { armed.value = { kind: 'zone', name, color } },
     armNote: () => { armed.value = { kind: 'note' } },
   }

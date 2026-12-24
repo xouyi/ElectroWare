@@ -20,6 +20,12 @@ export function setVirtual(p: Project, ids: readonly string[], on: boolean): Pro
   return changed ? { ...p, wires } : p
 }
 
+/** `next` with the wires `prev` did not have made virtual: what was drawn in virtual mode (a pair too). */
+export const virtualizeNew = (prev: Project, next: Project): Project => {
+  const old = new Set(prev.wires.map(w => w.id))
+  return setVirtual(next, next.wires.filter(w => !old.has(w.id)).map(w => w.id), true)
+}
+
 /** Wires with exactly one end on the given parts: what leaves a zone or a selection. */
 export function outgoingWires(p: Project, nodeIds: readonly string[]): Wire[] {
   const ids = new Set(nodeIds)

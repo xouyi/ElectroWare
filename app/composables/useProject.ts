@@ -8,7 +8,7 @@ import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, nodesInZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
-import { dropStaleCorners, outgoingWires, setVirtual } from '../../shared/virtual'
+import { dropStaleCorners, outgoingWires, setVirtual, virtualizeNew } from '../../shared/virtual'
 import { moveEnd, removeJoining, spliceEnd, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
 import type { Pt } from '../../shared/route'
 import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, moveZone, parseClip, pasteClip, removeGroup } from '../../shared/group'
@@ -187,9 +187,12 @@ export function useProject() {
       selection.value = {}
     },
     /** Adds the wire (and its pair) and selects it, so the inspector shows its gauge and colour and its handles show. */
-    connect(from: PortRef, to: PortRef, waypoints: [number, number][] = [], style?: { awg: number; color: string }) {
+    connect(from: PortRef, to: PortRef, waypoints: [number, number][] = [], style?: { awg: number; color: string }, virtual = false) {
       const before = project.value.wires.length
-      commit(p => addWire(p, from, to, paired.value, waypoints, style))
+      commit((p) => {
+        const next = addWire(p, from, to, paired.value, waypoints, style)
+        return virtual ? virtualizeNew(p, next) : next
+      })
       const added = project.value.wires[before]
       if (added) selection.value = { wireId: added.id }
     },
@@ -200,7 +203,7 @@ export function useProject() {
      * wire is plugged into it instead. Returns the connector's id and free
      * port, or undefined (with a toast) when the wire cannot be spliced.
      */
-    splice(wireId: string, routeOf: (id: string) => Pt[] | undefined, at: Pt, opts: { pair?: boolean; from?: PortRef; corners?: [number, number][]; move?: { id: string; end: 'from' | 'to' } } = {}): { nodeId: string; free: string; style: { awg: number; color: string } } | undefined {
+    splice(wireId: string, routeOf: (id: string) => Pt[] | undefined, at: Pt, opts: { pair?: boolean; from?: PortRef; corners?: [number, number][]; virtual?: boolean; move?: { id: string; end: 'from' | 'to' } } = {}): { nodeId: string; free: string; style: { awg: number; color: string } } | undefined {
       const line = routeOf(wireId)
       const why = !line ? L('Kablo henüz çizilmedi.', 'The wire is not drawn yet.') : spliceRefusal(project.value, wireId, uiLang.value)
       if (why || !line) { toast(why!, { variant: 'destructive' }); return undefined }
@@ -218,7 +221,7 @@ export function useProject() {
         if (!opts.from) return next
         const joined = addWire(next, opts.from, [out.nodeId, out.free], paired.value, opts.corners)
         wireSel = joined.wires.at(-1)?.id
-        return joined
+        return opts.virtual ? virtualizeNew(next, joined) : joined
       })
       if (!out) return undefined
       selection.value = wireSel ? { wireId: wireSel } : { nodeId: out.nodeId }

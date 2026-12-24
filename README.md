@@ -17,7 +17,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Virtual wires**: net-label style. Tick *Virtual wire* on a wire (or right-click it), or right-click a zone or a
   selection and make every wire leaving it virtual: each end shows a short stub and a tag naming the other end
   (hover for a dashed line, double-click to jump there). Electrically nothing changes; the parts list counts the
-  right-angle distance between the pins.
+  right-angle distance between the pins. Or press `V` (or the chip above the zoom bar) before or while drawing: the
+  wires drawn from then on are virtual, with no corners to click.
 - **Isolate**: select parts or a zone and press `I` (or right-click): they, their wires and the parts at the other
   ends (through splices) stay bright, the rest is dimmed. Shift+click adds or removes parts, `Esc` leaves. A view
   only: not saved, shared or exported.

@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import { bomCsv, wireTotals } from './bom'
 import { virtualRobot } from './engine/guideSchematics'
 import { validate } from './engine/validate'
-import { emptyProject, nodesInZone, parseProject } from './project'
+import { addWire, emptyProject, nodesInZone, parseProject } from './project'
 import type { PortRef, Project } from './project'
 import { routeAll } from './routeAll'
 import { decodeShare, encodeShare } from './share'
-import { dropStaleCorners, layoutTags, outgoingWires, setVirtual, tagText } from './virtual'
+import { dropStaleCorners, layoutTags, outgoingWires, setVirtual, tagText, virtualizeNew } from './virtual'
 import type { TagEnd } from './virtual'
 
 const project = (...wires: [PortRef, PortRef][]): Project => ({
@@ -131,4 +131,13 @@ test.each(['tr', 'en'] as const)('the virtual-wire example passes every rule in 
   const leaving = new Set(p.zones!.flatMap(z => outgoingWires(p, nodesInZone(p, z.id)).map(w => w.id)))
   expect(new Set(p.wires.filter(w => w.virtual).map(w => w.id))).toEqual(leaving)
   expect(p.zones!.map(z => nodesInZone(p, z.id).length)).toEqual([12, 2, 2])
+})
+
+describe('virtualizeNew', () => {
+  test('marks what was just drawn, both wires of a pair, and nothing else', () => {
+    const p = project([['a', 'can_h_2'], ['b', 'can_h_1']])
+    const q = virtualizeNew(p, addWire(p, ['pdh', 'ch03_pos'], ['a', 'pos'], true))
+    expect(q.wires.map(w => !!w.virtual)).toEqual([false, true, true])
+    expect(virtualizeNew(p, p)).toBe(p)
+  })
 })

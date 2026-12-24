@@ -39,7 +39,7 @@ const CELL = 16
 const props = defineProps<{ readonly?: boolean }>()
 const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate, isolation, exitIsolation, isolateSelection, toggleIsolated } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
-const { armed, editing } = useDraw()
+const { armed, editing, virtualMode } = useDraw()
 const { unit } = useSettings()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick, step: guideStep } = useGuide()
 
@@ -240,7 +240,7 @@ function isValidConnection(c: Connection | Edge) {
 
 function onConnect(c: Connection) {
   linkDrop.value = undefined
-  if (!cancelled && isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!])
+  if (!cancelled && isValidConnection(c)) connect([c.source, c.sourceHandle!], [c.target, c.targetHandle!], [], undefined, virtualMode.value)
 }
 
 // Drawing a wire by clicks: click a pin, click the canvas for each corner (half-cell grid), click a pin to finish.
@@ -253,6 +253,12 @@ const SNAP = 12
 // being dragged; `from` is then its other end.
 interface Drawing { from: PortRef; corners: Pt[]; steps: number[]; cursor: Pt; client: Pt; target?: PortRef; near?: PortRef; wire?: { id: string; at: Pt; ok: boolean; text: string }; style?: { awg: number; color: string }; moving?: { id: string; end: 'from' | 'to' } }
 const drawing = ref<Drawing | null>(null)
+// A new wire follows the mode; a dragged end keeps its wire's own kind. Virtual ones take no corners.
+const drawingVirtual = computed(() => {
+  const d = drawing.value
+  if (!d) return false
+  return d.moving ? !!project.value.wires.find(w => w.id === d.moving!.id)?.virtual : virtualMode.value
+})
 // DeviceNode dims incompatible pins and lights the one a click would take.
 provide('sim-draw', drawing)
 // The pin a click would start a wire from while none is being drawn (DeviceNode lights it).
@@ -376,18 +382,19 @@ function onClickCapture(e: MouseEvent) {
   e.preventDefault()
   const at = flowAt(e)
   const { target } = pinNear(d.from, at, h)
-  const corners = d.corners.map((p): [number, number] => [p.x / CELL, p.y / CELL])
+  const virtual = virtualMode.value
+  const corners = virtual ? [] : d.corners.map((p): [number, number] => [p.x / CELL, p.y / CELL])
   if (target) {
-    connect(d.from, target, corners, d.style)
+    connect(d.from, target, corners, d.style, virtual)
     drawing.value = null
     return
   }
   // Ending on a wire: splice it with a WAGO and end the new wire on the connector (one undo step). A refused wire does nothing.
   if (d.wire) {
-    if (d.wire.ok && splice(d.wire.id, routeOf, d.wire.at, { from: d.from, corners })) drawing.value = null
+    if (d.wire.ok && splice(d.wire.id, routeOf, d.wire.at, { from: d.from, corners, virtual })) drawing.value = null
     return
   }
-  if (h) return
+  if (h || virtual) return
   const c = { x: snapHalf(at.x), y: snapHalf(at.y) }
   const l = draw.value?.last
   if (!l || (l.x === c.x && l.y === c.y)) return
@@ -457,7 +464,7 @@ function onConnectEnd() {
   linking = linkDrop.value = undefined
   if (!from || !t?.ok || cancelled) return
   swallowNextClick()
-  splice(t.id, routeOf, t.at, { from })
+  splice(t.id, routeOf, t.at, { from, virtual: virtualMode.value })
 }
 
 // Dragging an end of the chosen wire: the same preview, targets and tag as drawing, from the end that stays.
@@ -550,6 +557,8 @@ const draw = computed(() => {
   if (!d || !n) return null
   const s = wireEnd(n, d.from[1])
   const tn = d.target && findNode(d.target[0])
+  // Virtual: the straight dashed line a virtual wire shows on hover, from the pin to the target or the pointer.
+  if (drawingVirtual.value) return { pts: [s.p, d.target && tn ? wireEnd(tn, d.target[1]).p : d.cursor], last: s.p, pending: undefined }
   const stub = { x: s.p.x + s.dir.x * 16, y: s.p.y + s.dir.y * 16 }
   const last = d.corners.at(-1) ?? stub
   if (d.target && tn) {
@@ -806,6 +815,7 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === 'r' || e.key === 'R') { if (selection.value.nodeId) rotateNode(selection.value.nodeId) }
   else if (e.key === 'f' || e.key === 'F') fitAll()
   else if (e.key === 'p' || e.key === 'P') togglePaired()
+  else if (e.key === 'v' || e.key === 'V') virtualMode.value = !virtualMode.value
   else if (e.key === '+' || e.key === '=') zoomIn({ duration: 150 })
   else if (e.key === '-') zoomOut({ duration: 150 })
   else if (e.key === '?') keysOpen.value = !keysOpen.value
@@ -996,6 +1006,7 @@ const KEYS = computed<[string, string][]>(() => [
   [L('Tekerlek', 'Wheel'), L('Yakınlaş / uzaklaş (+ ve − tuşları da)', 'Zoom in / out (+ and − keys too)')],
   ['F', L('Hepsini sığdır', 'Fit everything')],
   ['P', L('Çift kablo aç / kapat', 'Paired wires on / off')],
+  ['V', L('Sanal kablo modu: açıkken çizdiğin kablolar sanal (köşe istenmez)', 'Virtual wire mode: the wires you draw are virtual (no corners)')],
   ['I', L('Seçili parçaları izole et: yalnız onlar ve kabloları parlak kalır (Shift+tık: ekle / çıkar, Esc: çık)', 'Isolate the selected parts: only they and their wires stay bright (Shift+click: add / remove, Esc: exit)')],
   [L('Kablo ucunu sürükle', 'Drag a wire’s end'), L('Seçili kablonun ucunu başka bir uca ya da kabloya taşı', 'Move the chosen wire’s end to another pin or onto a wire')],
   [L('Kabloda çift tık', 'Double-click a wire'), L('Köşe ekle; köşede çift tık: köşeyi sil', 'Add a corner; double-click a corner to remove it')],
@@ -1091,8 +1102,8 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             />
             <svg v-if="drawing" data-export-skip class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
               <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
-              <path :d="drawPath" fill="none" stroke="var(--elf-primary)" stroke-width="2.5" stroke-dasharray="6 3" stroke-linejoin="round" />
-              <rect v-for="(c, i) in drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
+              <path :d="drawPath" fill="none" stroke="var(--elf-primary)" :stroke-width="drawingVirtual ? 1.5 : 2.5" :stroke-dasharray="drawingVirtual ? '6 4' : '6 3'" stroke-linejoin="round" />
+              <rect v-for="(c, i) in drawingVirtual ? [] : drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
               <rect v-if="drawing.wire && !drawing.target" :x="snapHalf(drawing.wire.at.x) - 6" :y="snapHalf(drawing.wire.at.y) - 6" width="12" height="12" fill="none" :stroke="drawing.wire.ok ? 'var(--elf-primary)' : 'var(--elf-muted-foreground)'" stroke-width="2" />
             <rect v-if="draw?.pending" :x="draw.pending.x - 4" :y="draw.pending.y - 4" width="8" height="8" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" />
             </svg>
@@ -1181,14 +1192,23 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             </ElfPopoverContent>
           </ElfPopover>
         </div>
-        <button
-          v-if="isolation"
-          type="button"
-          data-export-skip
-          data-overlay
-          class="absolute bottom-11 left-2 z-10 border border-primary bg-background px-2 py-1 text-xs hover:bg-accent"
-          @click="exitIsolation"
-        >{{ L(`İzole: ${isolation.size} parça — Kapat (Esc)`, `Isolated: ${isolation.size} ${isolation.size === 1 ? 'part' : 'parts'} — Exit (Esc)`) }}</button>
+        <!-- The modes that are on (or can be turned on), stacked above the view controls. -->
+        <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-11 left-2 z-10 flex flex-col items-start gap-1 text-xs">
+          <button
+            v-if="isolation"
+            type="button"
+            class="border border-primary bg-background px-2 py-1 hover:bg-accent"
+            @click="exitIsolation"
+          >{{ L(`İzole: ${isolation.size} parça — Kapat (Esc)`, `Isolated: ${isolation.size} ${isolation.size === 1 ? 'part' : 'parts'} — Exit (Esc)`) }}</button>
+          <button
+            type="button"
+            class="border px-2 py-1"
+            :class="virtualMode ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-border bg-background hover:bg-accent'"
+            :aria-pressed="virtualMode"
+            :title="L('Açıkken çizdiğin kablolar sanal olur (V)', 'While on, the wires you draw are virtual (V)')"
+            @click="virtualMode = !virtualMode"
+          >{{ virtualMode ? L('Sanal kablo: açık (V)', 'Virtual wire: on (V)') : L('Sanal kablo (V)', 'Virtual wire (V)') }}</button>
+        </div>
         <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
         <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
@@ -1227,11 +1247,16 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           {{ armed.kind === 'zone' ? L('Alanı çizmek için tuvalde sürükle', 'Drag on the canvas to draw the zone') : L('Notu çizmek için tuvalde sürükle', 'Drag on the canvas to draw the note') }} · {{ L('Esc: vazgeç', 'Esc: cancel') }}
         </div>
         <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-          {{ drawing.moving ? L('Bir uca ya da ek yapmak için bir kabloya bırak · Esc ya da sağ tık iptal', 'Drop on a pin, or on a wire to splice · Esc or right-click cancels') : L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
+          {{ drawing.moving ? L('Bir uca ya da ek yapmak için bir kabloya bırak · Esc ya da sağ tık iptal', 'Drop on a pin, or on a wire to splice · Esc or right-click cancels') : drawingVirtual ? L('Sanal kablo: hedef uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal', 'Virtual wire: click the target pin (or a wire to splice) · Esc or right-click cancels') : L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
           <!-- A button, not only text: the one wiring option that matters while drawing. -->
-          <button v-if="!drawing.moving" type="button" class="pointer-events-auto mx-auto mt-1 block border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
-            {{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}
-          </button>
+          <div v-if="!drawing.moving" data-overlay class="mt-1 flex flex-wrap justify-center gap-1">
+            <button type="button" class="pointer-events-auto border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
+              {{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}
+            </button>
+            <button type="button" class="pointer-events-auto border px-2 py-0.5" :class="virtualMode ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'" :aria-pressed="virtualMode" @pointerdown.stop @click.stop="virtualMode = !virtualMode">
+              {{ virtualMode ? L('Sanal kablo: açık — V ile kapat', 'Virtual wire: on — press V to turn off') : L('Sanal kablo: kapalı — V ile aç', 'Virtual wire: off — press V to turn on') }}
+            </button>
+          </div>
         </div>
       </div>
     </ElfContextMenuTrigger>
