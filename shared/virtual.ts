@@ -1,6 +1,7 @@
 // Virtual wires (net-label style): electrically ordinary wires, drawn as a short stub and a tag at each end instead of
 // a path across the canvas. Everything here is pure, so it is tested without the UI.
 import { catalog, shortOf } from './catalog'
+import { translator } from './i18n'
 import type { Lang } from './i18n'
 import { portPosition } from './project'
 import type { PortRef, Project, Wire } from './project'
@@ -67,8 +68,36 @@ export function tagText(p: Project, to: PortRef, lang: Lang = 'tr'): string {
   return `→ ${n.label ?? shortOf(def)} ${pin}`
 }
 
+const CHIP_MAX = 18
+
+/**
+ * Zoomed out the tags cannot be read: each part gets one chip naming where its virtual wires go, or counting them when
+ * the names do not fit.
+ */
+export function chipSummaries(p: Project, lang: Lang = 'tr'): { node: string; text: string; wires: string[] }[] {
+  const at = new Map<string, { names: Set<string>; wires: string[] }>()
+  for (const w of p.wires) {
+    if (!w.virtual) continue
+    for (const [a, b] of [[w.from, w.to], [w.to, w.from]] as const) {
+      const other = p.nodes.find(n => n.id === b[0]), def = other && catalog[other.device]
+      if (!other || !def) continue
+      const c = at.get(a[0]) ?? { names: new Set<string>(), wires: [] }
+      c.names.add(other.label ?? shortOf(def) ?? def.name)
+      c.wires.push(w.id)
+      at.set(a[0], c)
+    }
+  }
+  return [...at].map(([node, { names, wires }]) => {
+    const all = [...names].join(', ')
+    const text = all.length <= CHIP_MAX ? all : names.size === 1 ? `${[...names][0]!.slice(0, CHIP_MAX - 1)}…` : translator(lang)(`${wires.length} kablo`, `${wires.length} wires`)
+    return { node, text: `→ ${text}`, wires }
+  })
+}
+
 // Canvas px. The text is squeezed to TAG_CHAR per character (9 px monospace), so the box always fits it.
 export const TAG_CHAR = 5.4
+// Below this zoom the 9 px tag text is unreadable: tags give way to the per-part chips.
+export const TAG_MIN_ZOOM = 0.65
 export const TAG_THICK = 13
 const STUB = 24 // 1.5 cells past the body
 const GAP = 1

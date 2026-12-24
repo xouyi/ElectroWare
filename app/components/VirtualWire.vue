@@ -29,7 +29,7 @@ const centre = (t: Tag) => `translate(${t.rect.x + t.rect.w / 2} ${t.rect.y + t.
 
 <template>
   <g v-if="stubs">
-    <path v-if="link" data-export-skip :d="toPath(ends)" pointer-events="none" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" stroke-dasharray="6 4" />
+    <path v-if="link" data-export-skip :d="toPath(ends)" pointer-events="none" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" />
     <g v-for="(t, i) in stubs" :key="i" :data-tag="t.text" @pointerenter="enter" @pointerleave="hovered = false" @dblclick.stop="jump(i)">
       <path v-if="lit" data-export-skip :d="toPath(t.points)" :class="data.current ? 'sim-glow' : ''" pointer-events="none" fill="none" stroke="var(--elf-primary)" :stroke-width="width + 7" stroke-opacity="0.45" />
       <path v-if="data.flagged" data-export-skip :d="toPath(t.points)" pointer-events="none" fill="none" stroke="var(--elf-destructive)" :stroke-width="width + 6" stroke-dasharray="5 4" />
@@ -37,10 +37,12 @@ const centre = (t: Tag) => `translate(${t.rect.x + t.rect.w / 2} ${t.rect.y + t.
       <path :d="toPath(t.points.slice(1))" pointer-events="none" fill="none" :stroke="color" :stroke-width="width" stroke-linejoin="round" />
       <path :d="toPath(t.points.slice(0, 2))" pointer-events="none" fill="none" :stroke="color" stroke-width="1.5" />
       <path data-export-skip :d="toPath(t.points)" clip-path="url(#sim-pin-holes)" fill="none" stroke="transparent" :stroke-width="Math.max(10, width + 4)" class="cursor-pointer" style="pointer-events: stroke"><title v-if="tip">{{ tip }}</title></path>
-      <rect :x="t.rect.x" :y="t.rect.y" :width="t.rect.w" :height="t.rect.h" fill="var(--elf-card)" stroke="var(--color-wire-casing, var(--elf-input))" stroke-width="3" class="cursor-pointer" style="pointer-events: all"><title v-if="tip">{{ tip }}</title></rect>
-      <rect :x="t.rect.x" :y="t.rect.y" :width="t.rect.w" :height="t.rect.h" pointer-events="none" fill="none" :stroke="color" stroke-width="1.5" />
-      <rect v-if="lit || data.flagged" data-export-skip :x="t.rect.x - 3" :y="t.rect.y - 3" :width="t.rect.w + 6" :height="t.rect.h + 6" pointer-events="none" fill="none" :stroke="data.flagged ? 'var(--elf-destructive)' : 'var(--elf-primary)'" stroke-width="1.5" />
-      <text class="font-mono select-none" :transform="centre(t)" font-size="9" text-anchor="middle" dominant-baseline="central" fill="var(--elf-foreground)" pointer-events="none" :textLength="t.text.length * TAG_CHAR" lengthAdjust="spacingAndGlyphs">{{ t.text }}</text>
+      <g class="sim-vtag">
+        <rect :x="t.rect.x" :y="t.rect.y" :width="t.rect.w" :height="t.rect.h" fill="var(--elf-card)" stroke="var(--color-wire-casing, var(--elf-input))" stroke-width="3" class="cursor-pointer" style="pointer-events: all"><title v-if="tip">{{ tip }}</title></rect>
+        <rect :x="t.rect.x" :y="t.rect.y" :width="t.rect.w" :height="t.rect.h" pointer-events="none" fill="none" :stroke="color" stroke-width="1.5" />
+        <rect v-if="lit || data.flagged" data-export-skip :x="t.rect.x - 3" :y="t.rect.y - 3" :width="t.rect.w + 6" :height="t.rect.h + 6" pointer-events="none" fill="none" :stroke="data.flagged ? 'var(--elf-destructive)' : 'var(--elf-primary)'" stroke-width="1.5" />
+        <text class="font-mono select-none" :transform="centre(t)" font-size="9" text-anchor="middle" dominant-baseline="central" fill="var(--elf-foreground)" pointer-events="none" :textLength="t.text.length * TAG_CHAR" lengthAdjust="spacingAndGlyphs">{{ t.text }}</text>
+      </g>
     </g>
   </g>
 </template>

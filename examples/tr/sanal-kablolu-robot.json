@@ -6,7 +6,7 @@
     {
       "id": "pdh",
       "device": "pdh",
-      "x": 62,
+      "x": 76,
       "y": 30,
       "rotation": 0,
       "termination": true,
@@ -34,35 +34,35 @@
     {
       "id": "rio",
       "device": "roborio",
-      "x": 60,
+      "x": 74,
       "y": 0,
       "rotation": 0
     },
     {
       "id": "radio",
       "device": "radio",
-      "x": 90,
+      "x": 104,
       "y": 70,
       "rotation": 0
     },
     {
       "id": "rsl",
       "device": "rsl",
-      "x": 112,
+      "x": 126,
       "y": 70,
       "rotation": 0
     },
     {
       "id": "bat",
       "device": "battery",
-      "x": 36,
+      "x": 50,
       "y": 88,
       "rotation": 0
     },
     {
       "id": "brk",
       "device": "main_breaker",
-      "x": 68,
+      "x": 82,
       "y": 84,
       "rotation": 0
     },
@@ -78,7 +78,7 @@
     {
       "id": "fl_steer",
       "device": "kraken_x60",
-      "x": 14,
+      "x": 23,
       "y": 4,
       "rotation": 0,
       "canId": 12,
@@ -87,7 +87,7 @@
     {
       "id": "fl_cc",
       "device": "cancoder",
-      "x": 28,
+      "x": 45,
       "y": 7,
       "rotation": 0,
       "canId": 13,
@@ -97,7 +97,7 @@
       "id": "fr_drive",
       "device": "kraken_x60",
       "x": 0,
-      "y": 23,
+      "y": 24,
       "rotation": 0,
       "canId": 21,
       "label": "Ön sağ sürüş"
@@ -105,8 +105,8 @@
     {
       "id": "fr_steer",
       "device": "kraken_x60",
-      "x": 14,
-      "y": 23,
+      "x": 23,
+      "y": 24,
       "rotation": 0,
       "canId": 22,
       "label": "Ön sağ dönüş"
@@ -114,8 +114,8 @@
     {
       "id": "fr_cc",
       "device": "cancoder",
-      "x": 28,
-      "y": 26,
+      "x": 45,
+      "y": 27,
       "rotation": 0,
       "canId": 23,
       "label": "Ön sağ enkoder"
@@ -124,7 +124,7 @@
       "id": "bl_drive",
       "device": "kraken_x60",
       "x": 0,
-      "y": 42,
+      "y": 44,
       "rotation": 0,
       "canId": 31,
       "label": "Arka sol sürüş"
@@ -132,8 +132,8 @@
     {
       "id": "bl_steer",
       "device": "kraken_x60",
-      "x": 14,
-      "y": 42,
+      "x": 23,
+      "y": 44,
       "rotation": 0,
       "canId": 32,
       "label": "Arka sol dönüş"
@@ -141,8 +141,8 @@
     {
       "id": "bl_cc",
       "device": "cancoder",
-      "x": 28,
-      "y": 45,
+      "x": 45,
+      "y": 47,
       "rotation": 0,
       "canId": 33,
       "label": "Arka sol enkoder"
@@ -151,7 +151,7 @@
       "id": "br_drive",
       "device": "kraken_x60",
       "x": 0,
-      "y": 61,
+      "y": 64,
       "rotation": 0,
       "canId": 41,
       "label": "Arka sağ sürüş"
@@ -159,8 +159,8 @@
     {
       "id": "br_steer",
       "device": "kraken_x60",
-      "x": 14,
-      "y": 61,
+      "x": 23,
+      "y": 64,
       "rotation": 0,
       "canId": 42,
       "label": "Arka sağ dönüş"
@@ -168,8 +168,8 @@
     {
       "id": "br_cc",
       "device": "cancoder",
-      "x": 28,
-      "y": 64,
+      "x": 45,
+      "y": 67,
       "rotation": 0,
       "canId": 43,
       "label": "Arka sağ enkoder"
@@ -177,7 +177,7 @@
     {
       "id": "sh_top",
       "device": "kraken_x60",
-      "x": 106,
+      "x": 122,
       "y": 4,
       "rotation": 0,
       "canId": 51,
@@ -186,7 +186,7 @@
     {
       "id": "sh_bot",
       "device": "kraken_x60",
-      "x": 122,
+      "x": 144,
       "y": 4,
       "rotation": 0,
       "canId": 52,
@@ -195,7 +195,7 @@
     {
       "id": "in_sm",
       "device": "spark_max",
-      "x": 106,
+      "x": 122,
       "y": 34,
       "rotation": 0,
       "canId": 53,
@@ -204,7 +204,7 @@
     {
       "id": "in_neo",
       "device": "neo",
-      "x": 124,
+      "x": 142,
       "y": 32,
       "rotation": 0,
       "label": "Intake motoru"
@@ -1320,17 +1320,17 @@
       "description": "Dört modül: sürüş, dönüş, CANcoder",
       "x": -8,
       "y": -1,
-      "w": 48,
-      "h": 81,
+      "w": 65,
+      "h": 84,
       "color": "blue",
       "id": "z1"
     },
     {
       "name": "Shooter",
       "description": "İki Kraken X60",
-      "x": 98,
+      "x": 112,
       "y": -1,
-      "w": 40,
+      "w": 50,
       "h": 20,
       "color": "red",
       "id": "z2"
@@ -1338,9 +1338,9 @@
     {
       "name": "Intake",
       "description": "SPARK MAX + NEO",
-      "x": 98,
+      "x": 112,
       "y": 27,
-      "w": 44,
+      "w": 48,
       "h": 22,
       "color": "green",
       "id": "z3"
@@ -1349,10 +1349,10 @@
   "notes": [
     {
       "text": "Alan dışına çıkan kablolar sanal: etikete çift tıkla, karşı uca git.",
-      "x": 98,
+      "x": 112,
       "y": 54,
-      "w": 24,
-      "h": 11,
+      "w": 28,
+      "h": 14,
       "id": "n1"
     }
   ]

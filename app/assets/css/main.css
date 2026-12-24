@@ -102,6 +102,11 @@ html[data-theme] {
   --color-wire-ethernet-core: #a5f3fc;
 }
 
+/* Zoomed out, virtual-wire tags give way to the per-part chips (SimCanvas); an export draws the tags. */
+.sim-compact .sim-vtag {
+  display: none;
+}
+
 /* Note text that does not fit fades out at the bottom edge (the padding below the last line is the fade). */
 .sim-note-text {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 8px), transparent);

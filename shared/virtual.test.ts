@@ -6,7 +6,7 @@ import { addWire, emptyProject, nodesInZone, parseProject } from './project'
 import type { PortRef, Project } from './project'
 import { routeAll } from './routeAll'
 import { decodeShare, encodeShare } from './share'
-import { dropStaleCorners, layoutTags, outgoingWires, setVirtual, tagText, virtualizeNew } from './virtual'
+import { dropStaleCorners, layoutTags, outgoingWires, setVirtual, tagText, virtualizeNew, chipSummaries } from './virtual'
 import type { TagEnd } from './virtual'
 
 const project = (...wires: [PortRef, PortRef][]): Project => ({
@@ -139,5 +139,17 @@ describe('virtualizeNew', () => {
     const q = virtualizeNew(p, addWire(p, ['pdh', 'ch03_pos'], ['a', 'pos'], true))
     expect(q.wires.map(w => !!w.virtual)).toEqual([false, true, true])
     expect(virtualizeNew(p, p)).toBe(p)
+  })
+})
+
+describe('chipSummaries', () => {
+  test('names the far parts, counts when the names do not fit, ignores normal wires', () => {
+    const p = setVirtual(base(), ['w1'], true)
+    expect(chipSummaries(p, 'en')).toEqual([{ node: 'pdh', text: '→ Intake', wires: ['w1'] }, { node: 'a', text: '→ PDH', wires: ['w1'] }])
+    p.nodes[2]!.label = 'Back right drive motor'
+    const both = setVirtual(p, ['w2'], true)
+    expect(chipSummaries(both, 'en').find(c => c.node === 'a')!.text).toBe('→ 2 wires')
+    expect(chipSummaries(both, 'en').find(c => c.node === 'b')!.text).toBe('→ Intake')
+    expect(chipSummaries(base(), 'en')).toEqual([])
   })
 })

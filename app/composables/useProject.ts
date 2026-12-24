@@ -8,6 +8,7 @@ import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, nodesInZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
 import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
+import { followParts, isolated } from '../../shared/isolate'
 import { dropStaleCorners, outgoingWires, setVirtual, virtualizeNew } from '../../shared/virtual'
 import { moveEnd, removeJoining, spliceEnd, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
 import type { Pt } from '../../shared/route'
@@ -46,13 +47,15 @@ let clipboard: Clip | undefined
 const CLIP_TEXT_MAX = 2_000_000
 const findings = ref<Finding[] | null>(null)
 const history = createHistory<Project>()
-// A deleted part leaves the isolated set; the last one takes the view with it.
-watch(() => project.value.nodes, (nodes) => {
+// Deleted parts leave the isolated set, new ones join it; the last one takes the view with it.
+watch(() => project.value.nodes, (nodes, before) => {
   const cur = isolation.value
   if (!cur) return
-  const left = nodes.filter(n => cur.has(n.id)).map(n => n.id)
-  if (left.length < cur.size) setIsolation(left)
+  const next = followParts(cur, before, nodes)
+  if (!next || next.size !== cur.size || [...next].some(id => !cur.has(id))) setIsolation(next ?? [])
 })
+// What stays bright, shared by the canvas, the zones and the notes.
+const bright = computed(() => (isolation.value ? isolated(project.value, isolation.value) : undefined))
 // Bumped on every history change so canUndo/canRedo stay reactive.
 const rev = ref(0)
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -313,6 +316,7 @@ export function useProject() {
     picked,
     pick,
     isolation,
+    bright,
     exitIsolation: () => { isolation.value = null },
     /** Isolates the selected parts (a selected zone: the parts in it). False when the selection has none. */
     isolateSelection(): boolean {
@@ -320,6 +324,14 @@ export function useProject() {
       const ids = zone ? nodesInZone(project.value, zone) : picked().nodes
       if (ids.length) setIsolation(ids)
       return ids.length > 0
+    },
+    /** The `I` key: isolates the selection, or leaves when there is nothing to isolate or it is isolated already. */
+    toggleIsolation() {
+      const zone = selection.value.zoneId
+      const ids = zone ? nodesInZone(project.value, zone) : picked().nodes
+      const cur = isolation.value
+      if (!ids.length || (cur && cur.size === ids.length && ids.every(id => cur.has(id)))) isolation.value = null
+      else setIsolation(ids)
     },
     /** Shift+click while isolated: the part joins or leaves the set, and the selection shows the set. */
     toggleIsolated(id: string) {

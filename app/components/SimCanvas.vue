@@ -9,8 +9,7 @@ import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '..
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { connected } from '../../shared/connected'
-import { isolated } from '../../shared/isolate'
-import { layoutTags, tagLength, tagText } from '../../shared/virtual'
+import { TAG_MIN_ZOOM, chipSummaries, layoutTags, tagLength, tagText } from '../../shared/virtual'
 import type { Tag, TagEnd } from '../../shared/virtual'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
@@ -37,7 +36,7 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 const CELL = 16
 // Read only (the phone's guide thumbnail): nothing on it can be touched or typed at; it only follows the guide.
 const props = defineProps<{ readonly?: boolean }>()
-const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate, isolation, exitIsolation, isolateSelection, toggleIsolated } = useProject()
+const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate, isolation, bright, exitIsolation, toggleIsolation, toggleIsolated } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing, virtualMode } = useDraw()
 const { unit } = useSettings()
@@ -65,8 +64,7 @@ const highlight = computed(() => {
 // What the one selected part is wired to gets the guide's faint outline; with the guide open the guide wins.
 const linked = computed(() => (!guideOpen.value && selection.value.nodeId ? connected(project.value, selection.value.nodeId) : undefined))
 
-// The isolated view dims everything but these. The guide owns dimming, so opening it ends the view.
-const iso = computed(() => (isolation.value ? isolated(project.value, isolation.value) : undefined))
+// The guide owns dimming, so opening it ends the isolated view.
 watch(guideOpen, open => open && exitIsolation(), { immediate: true })
 
 // Pan/zoom to the current item when it changes, unless the user has just panned or zoomed the view themselves
@@ -105,6 +103,19 @@ if (props.readonly) {
   watch(() => project.value.name, async () => { await nextTick(); await settled(); showCurrent() })
 }
 
+// Opacity of what is not in view: far lower while isolated, so the isolated set stands out. What is selected (just
+// added, or clicked) is never dimmed by isolation.
+const DIM = 0.35, ISO_DIM = 0.18
+function nodeDim(id: string): number | undefined {
+  if (bright.value && !bright.value.nodes.has(id) && selection.value.nodeId !== id && !groupIds.value.has(id)) return ISO_DIM
+  return highlight.value.active && !highlight.value.nodes.has(id) && !highlight.value.curNodes.has(id) ? DIM : undefined
+}
+function wireDim(id: string): number | undefined {
+  if (drawing.value?.moving?.id === id) return DIM
+  if (bright.value && !bright.value.wires.has(id) && selection.value.wireId !== id) return ISO_DIM
+  return highlight.value.active && !highlight.value.wires.has(id) && !highlight.value.curWires.has(id) ? DIM : undefined
+}
+
 // Parts inside a zone being moved ride along until the drop commits the move.
 const zoneDrag = ref<ZoneDrag | null>(null)
 /**
@@ -140,7 +151,8 @@ const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.no
   data: stable(nodeData, n.id, {
     node: n, def: catalog[n.device]!, focused: focused.value === n.id, flagged: flagged.value.nodes.has(n.id), highlighted: highlight.value.nodes.has(n.id) || !!linked.value?.nodes.has(n.id),
     current: highlight.value.curNodes.has(n.id),
-    dimmed: (highlight.value.active && !highlight.value.nodes.has(n.id) && !highlight.value.curNodes.has(n.id)) || (!!iso.value && !iso.value.nodes.has(n.id)),
+    shine: !!isolation.value?.has(n.id),
+    dimmed: nodeDim(n.id),
     ends: highlight.value.current.ends.filter(e => e.ref[0] === n.id).map(e => ({ port: e.ref[1], n: e.n })),
     callout: !props.readonly && guideOpen.value && guideCurrent.value && !highlight.value.current.wireIds.length && highlight.value.current.nodeIds[0] === n.id ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined,
   }),
@@ -182,6 +194,21 @@ const tags = computed(() => {
 })
 type DrawnTag = Tag & { text: string }
 provide('sim-tags', tags)
+// Zoomed out, the tags give way to one chip per part, drawn at screen size.
+const compact = computed(() => viewport.value.zoom < TAG_MIN_ZOOM)
+const summaries = computed(() => chipSummaries(project.value, uiLang.value))
+const chips = computed(() => (compact.value ? summaries.value : []).flatMap((c) => {
+  const n = findNode(c.node), port = project.value.wires.find(w => w.id === c.wires[0])
+  if (!n || !port) return []
+  const { box } = wireEnd(n, port.from[0] === c.node ? port.from[1] : port.to[1])
+  const chosen = c.wires.some(id => id === selection.value.wireId || highlight.value.curWires.has(id) || linked.value?.wires.has(id))
+  return [{
+    ...c, x: box.x + box.w / 2, y: box.y,
+    flagged: c.wires.some(id => flagged.value.wires.has(id)),
+    chosen,
+    dimmed: nodeDim(c.node),
+  }]
+}))
 
 const edges = computed<Edge<WireData>[]>((old) => {
   const pairCount = new Map<string, number>()
@@ -203,11 +230,11 @@ const edges = computed<Edge<WireData>[]>((old) => {
       targetHandle: w.to[1],
       selected: selection.value.wireId === w.id,
       // Above every node (a selected node sits at 1000) so the last pixels of a wire inside a device body stay visible.
-      zIndex: highlight.value.curWires.has(w.id) ? 2100 : iso.value?.wires.has(w.id) ? 2060 : w.virtual ? 2050 : 2000,
+      zIndex: highlight.value.curWires.has(w.id) ? 2100 : bright.value?.wires.has(w.id) ? 2060 : w.virtual ? 2050 : 2000,
       data: stable(wireData, w.id, { wire: w, lane: i - (pairCount.get(k)! - 1) / 2, selected: selection.value.wireId === w.id || chooser.value?.peek === w.id || spliceHover.value === w.id, flagged: flagged.value.wires.has(w.id), highlighted: highlight.value.wires.has(w.id) || !!linked.value?.wires.has(w.id),
         current: highlight.value.curWires.has(w.id), done: highlight.value.doneWires.has(w.id),
-        dimmed: drawing.value?.moving?.id === w.id || (highlight.value.active && !highlight.value.wires.has(w.id) && !highlight.value.curWires.has(w.id)) || (!!iso.value && !iso.value.wires.has(w.id)),
-        isoLine: !!w.virtual && !!iso.value?.wires.has(w.id),
+        dimmed: wireDim(w.id),
+        isoLine: !!w.virtual && !!bright.value?.wires.has(w.id),
         callout: !props.readonly && highlight.value.curWires.has(w.id) && guideCurrent.value ? calloutText(guideCurrent.value, unit.value, uiLang.value) : undefined }),
     })
   }))
@@ -764,6 +791,8 @@ function onKey(e: KeyboardEvent) {
   if (menuOpen.value) return
   const t = e.target as HTMLElement | null
   if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  // Esc in a dialog or menu closes that and nothing here (they do not all mark the event as used).
+  if (e.key === 'Escape' && t?.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]:not([data-overlay])')) return
   // Mid-drag only R and Esc act: any other edit would work on positions not saved yet.
   if (held) {
     e.preventDefault()
@@ -811,7 +840,7 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === 'Escape' && isolation.value && !e.defaultPrevented && !keysOpen.value) exitIsolation()
   else if (e.key === 'Escape') select({})
   // Turkish keyboards give ı / İ on the same keys.
-  else if ('iI\u0131\u0130'.includes(e.key)) { if (!guideOpen.value && !isolateSelection()) exitIsolation() }
+  else if ('iI\u0131\u0130'.includes(e.key)) { if (!guideOpen.value) toggleIsolation() }
   else if (e.key === 'r' || e.key === 'R') { if (selection.value.nodeId) rotateNode(selection.value.nodeId) }
   else if (e.key === 'f' || e.key === 'F') fitAll()
   else if (e.key === 'p' || e.key === 'P') togglePaired()
@@ -1039,7 +1068,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         ref="root"
         :inert="readonly || undefined"
         class="relative size-full"
-        :class="shiftHeld && !drawing && '[&_.vue-flow__pane]:cursor-crosshair!'"
+        :class="[shiftHeld && !drawing && '[&_.vue-flow__pane]:cursor-crosshair!', compact && 'sim-compact']"
         @dragover.prevent
         @drop.prevent="onDrop"
         @pointerdown.capture="onPointerDownCapture"
@@ -1089,6 +1118,14 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             <ZoneLayer @drag="zoneDrag = $event" />
             <NoteLayer :zone-drag="zoneDrag" />
             <div
+              v-for="chip in chips"
+              :key="chip.node"
+              data-export-skip
+              class="sim-vchip pointer-events-none absolute w-max border bg-card px-1 text-[10px] leading-tight whitespace-nowrap text-foreground"
+              :class="chip.flagged ? 'border-destructive' : chip.chosen ? 'border-primary' : 'border-border'"
+              :style="{ left: `${chip.x}px`, top: `${chip.y}px`, transformOrigin: '50% 100%', transform: `translate(-50%, -100%) scale(${1 / viewport.zoom})`, zIndex: 2700, opacity: chip.dimmed }"
+            >{{ chip.text }}</div>
+            <div
               v-if="rubber"
               data-export-skip
               class="pointer-events-none absolute border-2 border-dashed"
@@ -1102,7 +1139,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             />
             <svg v-if="drawing" data-export-skip class="pointer-events-none absolute top-0 left-0 size-px overflow-visible" style="z-index: 3000">
               <path :d="drawPath" fill="none" stroke="var(--elf-background)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8" />
-              <path :d="drawPath" fill="none" stroke="var(--elf-primary)" :stroke-width="drawingVirtual ? 1.5 : 2.5" :stroke-dasharray="drawingVirtual ? '6 4' : '6 3'" stroke-linejoin="round" />
+              <path :d="drawPath" fill="none" stroke="var(--elf-primary)" :stroke-width="drawingVirtual ? 1.5 : 2.5" :stroke-dasharray="drawingVirtual ? '6 4' : '6 3'" :vector-effect="drawingVirtual ? 'non-scaling-stroke' : undefined" stroke-linejoin="round" />
               <rect v-for="(c, i) in drawingVirtual ? [] : drawing.corners" :key="i" :x="c.x - 3" :y="c.y - 3" width="6" height="6" fill="var(--elf-primary)" />
               <rect v-if="drawing.wire && !drawing.target" :x="snapHalf(drawing.wire.at.x) - 6" :y="snapHalf(drawing.wire.at.y) - 6" width="12" height="12" fill="none" :stroke="drawing.wire.ok ? 'var(--elf-primary)' : 'var(--elf-muted-foreground)'" stroke-width="2" />
             <rect v-if="draw?.pending" :x="draw.pending.x - 4" :y="draw.pending.y - 4" width="8" height="8" fill="none" stroke="var(--elf-primary)" stroke-width="1.5" />

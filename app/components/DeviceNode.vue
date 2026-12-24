@@ -13,7 +13,7 @@ import { FLIP, pinLayout, slotBoxes } from '../utils/pinLabels'
 import type { Side } from '../utils/pinLabels'
 import type { PortRef } from '../../shared/project'
 
-export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean; highlighted: boolean; current: boolean; dimmed: boolean; ends: { port: string; n: 1 | 2 }[]; callout?: string }
+export interface DeviceData { node: ProjectNode; def: DeviceDef; focused: boolean; flagged: boolean; highlighted: boolean; current: boolean; shine: boolean; dimmed?: number; ends: { port: string; n: 1 | 2 }[]; callout?: string }
 
 const props = defineProps<NodeProps<DeviceData>>()
 const { connectionStartHandle, updateNodeInternals, findNode, viewport } = useVueFlow()
@@ -135,12 +135,13 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 <template>
   <div
     class="group relative"
-    :class="data.dimmed ? 'opacity-35' : ''"
-    :data-dim="data.dimmed || undefined"
-    :style="{ width: `${boxW}px`, height: `${boxH}px` }"
+    :data-dim="data.dimmed ? true : undefined"
+    :style="{ width: `${boxW}px`, height: `${boxH}px`, opacity: data.dimmed }"
     :aria-label="def.name"
   >
     <!-- Focus, finding, guide and selection frames are editing chrome: they stay out of exports. -->
+    <!-- The isolated parts themselves (not the ones they are wired to) glow. -->
+    <div v-if="data.shine" data-export-skip class="pointer-events-none absolute -inset-2 border-2 border-primary" style="box-shadow: 0 0 18px 4px var(--elf-primary)" />
     <div v-if="data.current" data-export-skip class="sim-glow-box pointer-events-none absolute -inset-2 border-[3px]" style="border-color: var(--elf-primary)" />
     <div
       v-if="data.focused || data.flagged || (data.highlighted && !data.current) || selected"

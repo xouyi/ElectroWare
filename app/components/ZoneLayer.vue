@@ -9,7 +9,7 @@ export interface ZoneDrag { id: string; dx: number; dy: number; nodes: Set<strin
 
 const emit = defineEmits<{ drag: [ZoneDrag | null] }>()
 const CELL = 16
-const { project, selection, moveZone, resizeZone, renameZone, picked, pick, isolation } = useProject()
+const { project, selection, moveZone, resizeZone, renameZone, picked, pick, bright } = useProject()
 const { editing } = useDraw()
 const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
 
@@ -93,8 +93,8 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
       v-for="z in shown"
       :key="z.id"
       class="sim-zone absolute border border-dashed"
-      :class="isolation && 'opacity-35'"
-      :data-dim="isolation ? true : undefined"
+      :class="bright && !bright.zones.has(z.id) && 'opacity-20'"
+      :data-dim="bright && !bright.zones.has(z.id) ? true : undefined"
       :data-id="z.id"
       :style="{
         left: `${z.x * CELL}px`,
@@ -139,8 +139,8 @@ function finishRename(z: Zone, e: Event, keep: boolean) {
       v-for="z in shown"
       :key="z.id"
       class="sim-zone-head absolute"
-      :class="isolation && 'opacity-35'"
-      :data-dim="isolation ? true : undefined"
+      :class="bright && !bright.zones.has(z.id) && 'opacity-20'"
+      :data-dim="bright && !bright.zones.has(z.id) ? true : undefined"
       :data-id="z.id"
       :style="{ left: `${z.x * CELL}px`, top: `${z.y * CELL}px`, '--zone': `var(--color-zone-${z.color ?? 'slate'})` }"
     >

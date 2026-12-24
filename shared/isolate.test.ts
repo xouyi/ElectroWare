@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { isolated } from './isolate'
+import { followParts, isolated } from './isolate'
 import { emptyProject } from './project'
 import type { PortRef, Project } from './project'
 
@@ -20,6 +20,31 @@ describe('the isolated view', () => {
     expect(of(['m', 'b'])).toEqual({ nodes: ['a', 'b', 'm', 'pdh'], wires: ['w3', 'w4'] })
   })
   test('a part without wires is shown alone', () => {
-    expect(isolated(project({ a: 'spark_max', b: 'spark_max' }), ['a'])).toEqual({ nodes: new Set(['a']), wires: new Set() })
+    expect(isolated(project({ a: 'spark_max', b: 'spark_max' }), ['a'])).toEqual({ nodes: new Set(['a']), wires: new Set(), zones: new Set(), notes: new Set() })
+  })
+})
+
+describe('zones and notes while isolated', () => {
+  test('the zone holding an isolated part and its notes stay bright, the others do not', () => {
+    const z = { ...project({ a: 'spark_max', b: 'spark_max' }),
+      zones: [{ id: 'z1', name: 'A', x: -2, y: -2, w: 20, h: 12 }, { id: 'z2', name: 'B', x: 40, y: 40, w: 20, h: 12 }],
+      notes: [{ id: 'n1', text: 'in', x: 1, y: 1, w: 4, h: 3 }, { id: 'n2', text: 'out', x: 42, y: 42, w: 4, h: 3 }] }
+    z.nodes[1]!.x = 100
+    const c = isolated(z, ['a'])
+    expect([...c.zones]).toEqual(['z1'])
+    expect([...c.notes]).toEqual(['n1'])
+  })
+})
+
+describe('the isolated set after an edit', () => {
+  const before = project({ a: 'spark_max', b: 'spark_max' }).nodes
+  const set = new Set(['a'])
+  test('a new part joins, a new splice connector does not', () => {
+    const after = [...before, ...project({ c: 'neo', w: 'wago' }).nodes]
+    expect(followParts(set, before, after)).toEqual(new Set(['a', 'c']))
+  })
+  test('nothing left (deleted, or another project): the view ends', () => {
+    expect(followParts(set, before, before.slice(1))).toBeUndefined()
+    expect(followParts(set, before, project({ x: 'neo' }).nodes)).toBeUndefined()
   })
 })

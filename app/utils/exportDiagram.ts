@@ -27,6 +27,14 @@ async function shrinkImage(url: string): Promise<Blob | undefined> {
 /** Renders the whole circuit (not just the visible part) to a data URL, without touching the user's viewport.
  *  `light` draws it with the light theme's tokens whatever theme the app shows (print, "açık zemin"). */
 export async function diagramImage(format: 'png' | 'svg', light = false): Promise<string> {
+  // A zoomed-out view hides the virtual-wire tags; the export (drawn at scale 1) has them, and its bounds count them.
+  const compact = document.querySelector('.sim-compact')
+  compact?.classList.remove('sim-compact')
+  try { return await render(format, light) }
+  finally { compact?.classList.add('sim-compact') }
+}
+
+async function render(format: 'png' | 'svg', light: boolean): Promise<string> {
   // The pane carries the pan/zoom transform; the minimap and controls live outside it.
   const el = document.querySelector<HTMLElement>('.vue-flow__transformationpane')
   const parts = [...document.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-zone-head > div, .sim-note')]
@@ -65,6 +73,8 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
   layers.forEach(l => l.style.setProperty('--k', '1'))
   el.style.setProperty('--nk', '1')
   const dimmed = [...el.querySelectorAll<SVGElement | HTMLElement>('[data-dim]')]
+  // Parts carry their dim level inline, so it is put back rather than removed.
+  const opacity = dimmed.map(d => d.style.opacity)
   dimmed.forEach(d => d.style.opacity = '1')
   try {
     if (format === 'png') return await toPng(el, { ...opts, pixelRatio: 2 })
@@ -77,7 +87,7 @@ export async function diagramImage(format: 'png' | 'svg', light = false): Promis
   finally {
     layers.forEach((l, i) => l.style.setProperty('--k', kept[i]!))
     el.style.removeProperty('--nk')
-    dimmed.forEach(d => d.style.removeProperty('opacity'))
+    dimmed.forEach((d, i) => d.style.opacity = opacity[i]!)
     if (light) theme === null ? el.removeAttribute('data-theme') : el.setAttribute('data-theme', theme)
   }
 }

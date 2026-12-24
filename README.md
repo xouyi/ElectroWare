@@ -18,10 +18,11 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   selection and make every wire leaving it virtual: each end shows a short stub and a tag naming the other end
   (hover for a dashed line, double-click to jump there). Electrically nothing changes; the parts list counts the
   right-angle distance between the pins. Or press `V` (or the chip above the zoom bar) before or while drawing: the
-  wires drawn from then on are virtual, with no corners to click.
-- **Isolate**: select parts or a zone and press `I` (or right-click): they, their wires and the parts at the other
-  ends (through splices) stay bright, the rest is dimmed. Shift+click adds or removes parts, `Esc` leaves. A view
-  only: not saved, shared or exported.
+  wires drawn from then on are virtual, with no corners to click. Zoomed out, the tags give way to one readable
+  chip per part.
+- **Isolate**: select parts or a zone and press `I` (or right-click): they, their wires, the parts at the other
+  ends (through splices) and their zone stay bright, the rest is dimmed. Shift+click adds or removes parts, new parts
+  join in, `Esc` or `I` again leaves. A view only: not saved, shared or exported.
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
 - **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,

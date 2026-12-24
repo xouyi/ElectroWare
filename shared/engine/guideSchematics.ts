@@ -208,22 +208,22 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
   const ch = (n: number) => `ch${String(n).padStart(2, '0')}`
   // PDH channels: the left edge (10-19) faces the swerve zone, the right edge (0-9) the shooter and intake.
   const slots = Object.fromEntries([...[0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17].map(n => [ch(n), 40]), ...[18, 19, 20, 21, 22, 23].map(n => [ch(n), 10])])
-  b.node('pdh', 'pdh', 62, 30, { termination: true, canId: 1, slots })
-  b.node('rio', 'roborio', 60, 0)
-  b.node('radio', 'radio', 90, 70)
-  b.node('rsl', 'rsl', 112, 70)
-  b.node('bat', 'battery', 36, 88)
-  b.node('brk', 'main_breaker', 68, 84)
+  b.node('pdh', 'pdh', 76, 30, { termination: true, canId: 1, slots })
+  b.node('rio', 'roborio', 74, 0)
+  b.node('radio', 'radio', 104, 70)
+  b.node('rsl', 'rsl', 126, 70)
+  b.node('bat', 'battery', 50, 88)
+  b.node('brk', 'main_breaker', 82, 84)
   modules.forEach(([k, name], i) => {
-    const y = 4 + 19 * i
+    const y = 4 + 20 * i
     b.node(`${k}_drive`, 'kraken_x60', 0, y, { canId: 11 + 10 * i, label: L(`${name} sürüş`, `${name} drive`) })
-    b.node(`${k}_steer`, 'kraken_x60', 14, y, { canId: 12 + 10 * i, label: L(`${name} dönüş`, `${name} steer`) })
-    b.node(`${k}_cc`, 'cancoder', 28, y + 3, { canId: 13 + 10 * i, label: L(`${name} enkoder`, `${name} encoder`) })
+    b.node(`${k}_steer`, 'kraken_x60', 23, y, { canId: 12 + 10 * i, label: L(`${name} dönüş`, `${name} steer`) })
+    b.node(`${k}_cc`, 'cancoder', 45, y + 3, { canId: 13 + 10 * i, label: L(`${name} enkoder`, `${name} encoder`) })
   })
-  b.node('sh_top', 'kraken_x60', 106, 4, { canId: 51, label: L('Shooter üst', 'Shooter top') })
-  b.node('sh_bot', 'kraken_x60', 122, 4, { canId: 52, label: L('Shooter alt', 'Shooter bottom') })
-  b.node('in_sm', 'spark_max', 106, 34, { canId: 53, label: L('Intake sürücü', 'Intake controller') })
-  b.node('in_neo', 'neo', 124, 32, { label: L('Intake motoru', 'Intake motor') })
+  b.node('sh_top', 'kraken_x60', 122, 4, { canId: 51, label: L('Shooter üst', 'Shooter top') })
+  b.node('sh_bot', 'kraken_x60', 144, 4, { canId: 52, label: L('Shooter alt', 'Shooter bottom') })
+  b.node('in_sm', 'spark_max', 122, 34, { canId: 53, label: L('Intake sürücü', 'Intake controller') })
+  b.node('in_neo', 'neo', 142, 32, { label: L('Intake motoru', 'Intake motor') })
 
   b.main('bat', 'brk', 'pdh')
   b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
@@ -253,10 +253,10 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
   b.can(last, '_2', 'pdh', '_1')
 
   let p = b.p
-  p = addZone(p, { name: 'Swerve', description: L('Dört modül: sürüş, dönüş, CANcoder', 'Four modules: drive, steer, CANcoder'), x: -8, y: -1, w: 48, h: 81, color: 'blue' })
-  p = addZone(p, { name: 'Shooter', description: L('İki Kraken X60', 'Two Kraken X60'), x: 98, y: -1, w: 40, h: 20, color: 'red' })
-  p = addZone(p, { name: 'Intake', description: 'SPARK MAX + NEO', x: 98, y: 27, w: 44, h: 22, color: 'green' })
-  p = addNote(p, { text: L('Alan dışına çıkan kablolar sanal: etikete çift tıkla, karşı uca git.', 'Wires leaving a zone are virtual: double-click a tag to jump to the other end.'), x: 98, y: 54, w: 24, h: 11 })
+  p = addZone(p, { name: 'Swerve', description: L('Dört modül: sürüş, dönüş, CANcoder', 'Four modules: drive, steer, CANcoder'), x: -8, y: -1, w: 65, h: 84, color: 'blue' })
+  p = addZone(p, { name: 'Shooter', description: L('İki Kraken X60', 'Two Kraken X60'), x: 112, y: -1, w: 50, h: 20, color: 'red' })
+  p = addZone(p, { name: 'Intake', description: 'SPARK MAX + NEO', x: 112, y: 27, w: 48, h: 22, color: 'green' })
+  p = addNote(p, { text: L('Alan dışına çıkan kablolar sanal: etikete çift tıkla, karşı uca git.', 'Wires leaving a zone are virtual: double-click a tag to jump to the other end.'), x: 112, y: 54, w: 28, h: 14 })
   for (const z of p.zones!) p = setVirtual(p, outgoingWires(p, nodesInZone(p, z.id)).map(w => w.id), true)
   return p
 }
