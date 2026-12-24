@@ -790,7 +790,7 @@ function onDrop(e: DragEvent) {
 function onKey(e: KeyboardEvent) {
   if (menuOpen.value) return
   const t = e.target as HTMLElement | null
-  if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+  if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return
   // Esc in a dialog or menu closes that and nothing here (they do not all mark the event as used).
   if (e.key === 'Escape' && t?.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]:not([data-overlay])')) return
   // Mid-drag only R and Esc act: any other edit would work on positions not saved yet.
