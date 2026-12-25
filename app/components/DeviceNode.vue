@@ -37,6 +37,8 @@ const PIN_COLOR: Record<PortKind, string> = {
 }
 
 const def = computed(() => props.data.def)
+const { litLeds } = useProject()
+const lit = computed(() => litLeds.value.has(props.id))
 const rotation = computed(() => props.data.node.rotation)
 const turned = computed(() => rotation.value === 90 || rotation.value === 270)
 const boxW = computed(() => (turned.value ? def.value.height : def.value.width) * CELL)
@@ -171,6 +173,25 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       }"
       @error="imgFailed = true"
     >
+    <!-- A strip that is powered and driven shows it: five LEDs over the ones in the picture, cycling through the rainbow. -->
+    <div
+      v-if="lit"
+      class="pointer-events-none absolute"
+      :style="{
+        width: `${def.width * CELL}px`,
+        height: `${def.height * CELL}px`,
+        left: `${(boxW - def.width * CELL) / 2}px`,
+        top: `${(boxH - def.height * CELL) / 2}px`,
+        transform: `rotate(${rotation}deg)`,
+      }"
+    >
+      <span
+        v-for="i in 5"
+        :key="i"
+        class="led absolute top-1/2 size-3 -translate-1/2"
+        :style="{ left: `${15.4 + (i - 1) * 18.4}%`, '--led': `hsl(${(i - 1) * 72} 100% 55%)`, animationDelay: `${-(i - 1) * 0.4}s` }"
+      />
+    </div>
     <!-- A body with fuse slots keeps its middle for the channel captions, so its name sits low, clear of the bottom-edge pins. -->
     <div
       v-else
@@ -289,5 +310,17 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
 .sim-pin.is-dim {
   opacity: 0.2;
+}
+
+.led {
+  background: var(--led);
+  box-shadow: 0 0 8px 2px var(--led);
+  animation: led-hue 2s linear infinite;
+}
+@keyframes led-hue {
+  to { filter: hue-rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .led { animation: none; }
 }
 </style>

@@ -9,6 +9,7 @@ import type { DeviceDef } from '../../catalog'
 import { partnerPort } from '../../project'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
+import type { Nets } from '../nets'
 import { wireColorName } from '../../wire'
 import type { Lang, Tr } from '../../i18n'
 import { controllerName, isPreview, previewTag, usbAttached } from './can'
@@ -409,9 +410,11 @@ const voltage: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
 })
 
 /** An LED strip's data lead comes from a controller PWM (Systemcore: Smart I/O) signal pin or a CANdle's DOUT. */
+export const ledDriven = (p: Project, nets: Nets, id: string) =>
+  nets.ports(nets.of([id, 'din'])).some(r => (defOf(p, r[0])?.role === 'controller' && /^(pwm|io)\d+$/.test(r[1])) || (defOf(p, r[0])?.id === 'candle' && r[1] === 'dout'))
+
 const ledData: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => n.device === 'led_strip').flatMap((n) => {
-  const driven = nets.ports(nets.of([n.id, 'din'])).some(r => (defOf(p, r[0])?.role === 'controller' && /^(pwm|io)\d+$/.test(r[1])) || (defOf(p, r[0])?.id === 'candle' && r[1] === 'dout'))
-  return driven
+  return ledDriven(p, nets, n.id)
     ? []
     : [warn('iyi-uygulama', L(`${nameOf(p, n.id)} veri ucu (DIN) sürülmüyor; bir ${controllerName(p)} PWM sinyal pinine ya da CANdle DOUT ucuna bağla.`, `The data lead (DIN) of ${nameOf(p, n.id)} is not driven; connect it to a ${controllerName(p)} PWM signal pin or to CANdle DOUT.`), [n.id])]
 })
