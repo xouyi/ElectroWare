@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://electroware.vercel.app/sitemap.xml
+Sitemap: https://electroware.xouyi.dev/sitemap.xml

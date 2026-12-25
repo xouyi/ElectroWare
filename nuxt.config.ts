@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 
 // Where the site is published: absolute URLs for link previews and search engines.
-const SITE = 'https://electroware.vercel.app'
+const SITE = 'https://electroware.xouyi.dev'
 const TITLE = 'ElectroWare: FRC robot wiring simulator'
 const DESCRIPTION = 'Free browser-based FRC robot wiring simulator: place real parts, wire them, check the 2026 electrical rules and follow a step-by-step build guide. No account.'
 
