@@ -89,6 +89,12 @@ function ringStyle(pin: typeof pins.value[number], line: number, color: string) 
 const slots = computed(() => slotBoxes(def.value, rotation.value, CELL).map(s => ({ ...s, amps: props.data.node.slots?.[s.id] })))
 
 const imgFailed = ref(false)
+// One failed load (server restarting, network blip) must not strip the picture for good: try again a few times.
+let imgTries = 0
+function onImgError() {
+  imgFailed.value = true
+  if (imgTries++ < 5) setTimeout(() => { imgFailed.value = false }, 3000)
+}
 
 /** "5+"/"5-" -> "Kanal 5"; otherwise the labels' shared start without the polarity sign. */
 function autoCaption(labels: string[]) {
@@ -171,7 +177,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
         top: `${(boxH - def.height * CELL) / 2}px`,
         transform: `rotate(${rotation}deg)`,
       }"
-      @error="imgFailed = true"
+      @error="onImgError"
     >
     <!-- A strip that is powered and driven shows it: five LEDs over the ones in the picture, cycling through the rainbow. -->
     <div
