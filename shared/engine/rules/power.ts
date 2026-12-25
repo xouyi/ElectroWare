@@ -6,6 +6,7 @@
 //   10 A, own non-switched channel  2026 R615 for the roboRIO; no 2027 value is published (the unit draws at most 40 W)
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
+import { partnerPort } from '../../project'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
 import { wireColorName } from '../../wire'
@@ -49,6 +50,9 @@ const channel = (g: string, L: Tr) => {
   return L(`${out} çıkışı`, `${out} output`)
 }
 const isEncoder = (p: Project, id: string) => defOf(p, id)?.id === 'through_bore_encoder'
+const isI2c = (d: DeviceDef) => d.ports.some(x => x.id === 'sda')
+/** A sensor read by the controller's DIO or I2C pins, supplied from the same header. */
+const isHeaderSensor = (d: DeviceDef | undefined) => !!d && d.category === 'sensor' && !d.role && d.ports.some(x => x.kind === 'signal')
 const portName = (p: Project, r: PortRef) => `${nameOf(p, r[0])} ${defOf(p, r[0])?.ports.find(x => x.id === r[1])?.label ?? ''}`.trim()
 /** Volts on a controller's sensor supply pin: 5V on a roboRIO DIO header (NI user manual, table 1), 3.3V on Systemcore Smart I/O and I2C. */
 const railVolts = (p: Project, r: PortRef): number | undefined =>
@@ -109,10 +113,10 @@ const supply: Rule = (ctx) => {
       out.push(err('R610', L(`${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, `${name} is on the PD main input or directly on the battery; it must be fed from a fused PD channel.`), [n.id]))
       continue
     }
-    // The encoder's supply is checked by `encoder`; anything on a DIO 5V pin by `railSupply`. The CANivore is USB-powered and V+/V-
+    // A header sensor's supply is checked by `headerSensor`; anything on a DIO 5V pin by `railSupply`. The CANivore is USB-powered and V+/V-
     // are optional redundancy (CTRE CANivore User's Guide; v6 docs "V+/V- or USB power"): USB on the controller = powered.
     const vWired = p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id]))
-    if (isEncoder(p, n.id) || (def.role !== 'controller' && railOn(ctx, n.id, pos.id) !== undefined) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
+    if (isHeaderSensor(def) || (def.role !== 'controller' && railOn(ctx, n.id, pos.id) !== undefined) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
     if (!mine.length) {
       // A load on a VRM / MPM output is unfed because that VRM / MPM is not itself on a PD channel (e.g. VRM on an MPM).
@@ -307,23 +311,46 @@ const capacity: Rule = ({ project: p, L }) => p.nodes.flatMap((n) => {
 })
 
 /**
- * The Through Bore Encoder needs a signal lead and a 3.3-5V supply: +V and GND on the supply and ground pins of a
- * controller sensor header (any channel) or on a VRM 5V output. A +V on another source is the `voltage` rule's finding.
+ * A DIO or I2C sensor needs its signal leads and a supply: every + and GND lead on the supply and ground pins of a
+ * controller header (any channel) or on a regulator output; a two-wire switch needs its ground only. A + on a voltage
+ * the part does not take is the `voltage` rule's finding.
  */
-const encoder: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => isEncoder(p, n.id)).flatMap((n) => {
+const headerSensor: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  if (!isHeaderSensor(def)) return []
   const name = nameOf(p, n.id)
-  const def = catalog[n.device]!
   const at = header(p)
-  const wired = (port: string) => p.wires.some(w => same(w.from, [n.id, port]) || same(w.to, [n.id, port]))
-  if (!def.ports.some(x => x.kind === 'signal' && wired(x.id))) {
-    return [warn('iyi-uygulama', L(`${name} sinyal ucu bağlı değil; ABS ya da ENC A ucunu bir ${at.name} S pinine bağla.`, `The signal lead of ${name} is not connected; connect ABS or ENC A to a ${at.name} S pin.`), [n.id])]
+  const i2c = isI2c(def!)
+  const reached = (port: string) => nets.ports(nets.of([n.id, port])).filter(r => r[0] !== n.id)
+  const grounded = (port: string) => reached(port).some(r => defOf(p, r[0])?.ports.find(x => x.id === r[1])?.kind === 'power_neg')
+  const out: Finding[] = []
+  const fail = (tr: string, en: string) => out.push(err('iyi-uygulama', L(tr, en), [n.id]))
+  if (i2c) {
+    for (const s of ['scl', 'sda']) {
+      const S = s.toUpperCase()
+      if (!reached(s).some(r => defOf(p, r[0])?.role === 'controller' && new RegExp(`^i2c\\d+_${s}$`).test(r[1]))) {
+        fail(`${name} ${S} ucunu ${controllerName(p)} I2C portunun ${S} pinine bağla.`, `Connect ${S} of ${name} to the ${S} pin of the ${controllerName(p)} I2C port.`)
+      }
+    }
+  } else if (!def!.ports.some(x => x.kind === 'signal' && p.wires.some(w => same(w.from, [n.id, x.id]) || same(w.to, [n.id, x.id])))) {
+    const leads = isEncoder(p, n.id) ? ['ABS', 'ENC A'] : def!.ports.filter(x => x.kind === 'signal').map(x => x.label)
+    return [warn('iyi-uygulama', L(`${name} sinyal ucu bağlı değil; ${leads.join(' ya da ')} ucunu bir ${at.name} S pinine bağla.`, `The signal lead of ${name} is not connected; connect ${leads.join(' or ')} to a ${at.name} S pin.`), [n.id])]
   }
-  const pos = nets.ports(nets.of([n.id, 'pos'])).filter(r => r[0] !== n.id)
-  const neg = nets.ports(nets.of([n.id, 'neg'])).filter(r => r[0] !== n.id)
-  const supplied = pos.some(r => sourceVolts(p, r) !== undefined)
-    && neg.some(r => defOf(p, r[0])?.ports.find(x => x.id === r[1])?.kind === 'power_neg')
-  if (supplied || pos.some(r => sourceVolts(p, r) === 12)) return []
-  return [err('iyi-uygulama', L(`${name} sinyali bağlı ama beslemesi yok: +V ucunu ${at.name} başlığındaki ${at.plus} pinine, GND ucunu aynı başlığın ${at.minus} pinine bağla.`, `${name} has its signal wired but no supply: connect +V to the ${at.plus} pin of a ${at.name} header and GND to the ${at.minus} pin of the same header.`), [n.id])]
+  const rail = i2c ? { name: `${controllerName(p)} I2C`, plus: '3.3V', minus: 'GND' } : at
+  const supplies = def!.ports.filter(x => x.kind === 'power_pos')
+  for (const pos of supplies) {
+    const neg = def!.ports.find(x => x.id === partnerPort(def!, pos.id))!
+    const volts = reached(pos.id).map(r => sourceVolts(p, r)).filter(v => v !== undefined)
+    if (volts.includes(12) || (volts.length && grounded(neg.id))) continue
+    fail(`${name} beslemesi yok: ${pos.label} ucunu ${rail.name} başlığındaki ${rail.plus} pinine, ${neg.label} ucunu aynı başlığın ${rail.minus} pinine bağla.`,
+      `${name} has no supply: connect ${pos.label} to the ${rail.plus} pin of a ${rail.name} header and ${neg.label} to the ${rail.minus} pin of the same header.`)
+  }
+  if (!supplies.length) {
+    for (const gnd of def!.ports.filter(x => x.kind === 'power_neg' && !grounded(x.id))) {
+      fail(`${name} ${gnd.label} ucunu ${at.name} başlığındaki ${at.minus} pinine bağla.`, `Connect ${gnd.label} of ${name} to the ${at.minus} pin of a ${at.name} header.`)
+    }
+  }
+  return out
 })
 
 /**
@@ -349,14 +376,15 @@ const railSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
   if (volts === undefined) return []
   const at = header(ctx.project)
   const [min, max] = def.supply ?? [12, 12]
-  return min <= volts && max > 5
-    ? [err('iyi-uygulama', ctx.L(`${nameOf(ctx.project, n.id)} ${at.name} ${at.plus} pininden beslenemez; bu pin yalnız enkoder gibi düşük akımlı sensörler içindir. PD'nin sigortalı bir kanalından besle.`, `${nameOf(ctx.project, n.id)} cannot be powered from a ${at.name} ${at.plus} pin; that pin is only for low-current sensors such as encoders. Feed it from a fused PD channel.`), [n.id])]
+  return min <= volts && (max > 5.5 || def.category !== 'sensor')
+    ? [err('iyi-uygulama', ctx.L(`${nameOf(ctx.project, n.id)} ${at.name} ${at.plus} pininden beslenemez; bu pin yalnız düşük akımlı sensörler içindir. PD'nin sigortalı bir kanalından ya da uygun bir regülatör çıkışından besle.`, `${nameOf(ctx.project, n.id)} cannot be powered from a ${at.name} ${at.plus} pin; that pin is only for low-current sensors. Feed it from a fused PD channel or a suitable regulator output.`), [n.id])]
     : []
 })
 
 /** Voltage a source terminal puts on its net: VRM outputs per group, every other supply terminal the 12V system. */
 const sourceVolts = (p: Project, r: PortRef): number | undefined => {
   const role = defOf(p, r[0])?.role
+  if (defOf(p, r[0])?.id === 'candle') return r[1] === 'out_5v_pos' ? 5 : undefined
   if (role === 'controller') return railVolts(p, r)
   if (role === 'regulator') return /^out_5v_\w+_pos(_2)?$/.test(r[1]) ? 5 : /^out_12v_\w+_pos(_2)?$/.test(r[1]) ? 12 : undefined
   if (role === 'pd' || role === 'sub_pd') return /^(ch\d+|main)_pos$/.test(r[1]) ? 12 : undefined
@@ -366,15 +394,42 @@ const sourceVolts = (p: Project, r: PortRef): number | undefined => {
 /** A device's positive supply pin reaches a voltage it does not accept (default: the 12V system voltage only). */
 const voltage: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
   const def = catalog[n.device]
-  const pos = def?.ports.find(x => x.kind === 'power_pos')
-  if (!def || !pos || NOT_LOADS.has(def.role)) return []
+  if (!def || NOT_LOADS.has(def.role)) return []
+  // A header sensor may have two supply leads (break beam emitter and receiver); elsewhere later + pins are outputs.
+  const inputs = def.ports.filter(x => x.kind === 'power_pos').slice(0, isHeaderSensor(def) ? undefined : 1)
   const [min, max] = def.supply ?? [12, 12]
-  const bad = [...new Set(nets.ports(nets.of([n.id, pos.id])).map(r => sourceVolts(p, r)))]
-    .filter((v): v is number => v !== undefined && (v < min || v > max))
-  if (!bad.length) return []
-  const v = (x: number) => String(x).replace('.', L(',', '.'))
-  const accepts = min === max ? `${v(min)}V` : `${v(min)}–${v(max)}V`
-  return [err('iyi-uygulama', L(`${nameOf(p, n.id)} ${accepts} ile çalışır ama ${pos.label} ucu ${bad.map(v).join('V ve ')}V beslemeye bağlı; uygun gerilimli bir çıkıştan beslenmeli.`, `${nameOf(p, n.id)} runs on ${accepts} but its ${pos.label} pin is on a ${bad.map(v).join(' V and ')} V supply; feed it from an output with a suitable voltage.`), [n.id])]
+  return inputs.flatMap((pos) => {
+    const bad = [...new Set(nets.ports(nets.of([n.id, pos.id])).map(r => sourceVolts(p, r)))]
+      .filter((v): v is number => v !== undefined && (v < min || v > max))
+    if (!bad.length) return []
+    const v = (x: number) => String(x).replace('.', L(',', '.'))
+    const accepts = min === max ? `${v(min)}V` : `${v(min)}–${v(max)}V`
+    return [err('iyi-uygulama', L(`${nameOf(p, n.id)} ${accepts} ile çalışır ama ${pos.label} ucu ${bad.map(v).join('V ve ')}V beslemeye bağlı; uygun gerilimli bir çıkıştan beslenmeli.`, `${nameOf(p, n.id)} runs on ${accepts} but its ${pos.label} pin is on a ${bad.map(v).join(' V and ')} V supply; feed it from an output with a suitable voltage.`), [n.id])]
+  })
+})
+
+/** An LED strip's data lead comes from a controller PWM (Systemcore: Smart I/O) signal pin or a CANdle's DOUT. */
+const ledData: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => n.device === 'led_strip').flatMap((n) => {
+  const driven = nets.ports(nets.of([n.id, 'din'])).some(r => (defOf(p, r[0])?.role === 'controller' && /^(pwm|io)\d+$/.test(r[1])) || (defOf(p, r[0])?.id === 'candle' && r[1] === 'dout'))
+  return driven
+    ? []
+    : [warn('iyi-uygulama', L(`${nameOf(p, n.id)} veri ucu (DIN) sürülmüyor; bir ${controllerName(p)} PWM sinyal pinine ya da CANdle DOUT ucuna bağla.`, `The data lead (DIN) of ${nameOf(p, n.id)} is not driven; connect it to a ${controllerName(p)} PWM signal pin or to CANdle DOUT.`), [n.id])]
+})
+
+/** A motor with a sensor cable (Minion) is commutated by it: the cable goes to the controller that drives the phases. */
+const motorSensor: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
+  const def = catalog[n.device]
+  if (def?.role !== 'motor' || !def.ports.some(x => x.id === 'jst')) return []
+  const driver = def.ports.filter(x => x.kind === 'motor_phase').flatMap(x => nets.ports(nets.of([n.id, x.id])))
+    .find(r => defOf(p, r[0])?.role === 'motor_controller')?.[0]
+  if (!driver) return []
+  const name = nameOf(p, n.id)
+  if (!defOf(p, driver)!.ports.some(x => x.id === 'jst')) {
+    return [err('iyi-uygulama', L(`${name} Talon FXS ile sürülür; ${nameOf(p, driver)} üzerinde sensör kablosu için JST portu yok.`, `${name} is driven by a Talon FXS; ${nameOf(p, driver)} has no JST port for its sensor cable.`), [n.id, driver])]
+  }
+  return nets.of([n.id, 'jst']) === nets.of([driver, 'jst'])
+    ? []
+    : [err('iyi-uygulama', L(`${name} sensör kablosunu (JST) fazların bağlı olduğu ${nameOf(p, driver)} sürücüsüne tak.`, `Plug the sensor cable (JST) of ${name} into ${nameOf(p, driver)}, the controller its phases are on.`), [n.id, driver])]
 })
 
 /** REV MPM: 40A for the whole device, whatever the per-channel fuses add up to. */
@@ -432,5 +487,5 @@ const junctionRating: Rule = ({ project: p, feeds, L }) => feeds.flatMap(f => f.
 
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, encoder, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
+  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
 ]

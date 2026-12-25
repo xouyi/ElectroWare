@@ -10,6 +10,8 @@
 //   CTRE Pigeon 2.0 / CANCoder / CANivore  v6.docs.ctr-electronics.com hardware pages and the archived CTRE user guides (see GUIDE_SOURCES)
 //   REV SPARK MAX / SPARK Flex / NEO / NEO 550 / NEO Vortex / Through Bore Encoder / CAN terminator  docs.revrobotics.com pages (see GUIDE_SOURCES)
 //   Brainboxes SW-005        https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf (3-way 5.08 mm screw terminal, #26-#16 AWG, no strip length)
+//   CTRE CANrange / Talon FXS user guides (ctre.download): Weidmuller push-in, strip at most 3/8 in; ring terminals
+//   REV sensor cables (docs.revrobotics.com), Grapple LaserCAN pads, roboRIO I2C/PWM headers (NI user manual)
 //   Anderson SB50 datasheet  https://www.andersonpower.com/en-in/resource-center/sb50-datasheet/ (wire contacts 16-6 AWG, no strip length)
 //   Limelight 4              https://docs.limelightvision.io/docs/docs-limelight/getting-started/limelight-4 (Weidmuller input, 18-20 AWG, no strip length)
 //   Vivid-Hosting VH-109     https://frc-radio.vivid-hosting.net/overview/wiring-your-radio (12V Weidmuller input; gauge and strip length not published)
@@ -54,6 +56,11 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'wpilib-dio', title: 'WPILib: roboRIO DIO (her port S, V, GND olmak üzere 3 pin)', en: 'WPILib: roboRIO DIO (each port has 3 pins: S, V, GND)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html' },
   { id: 'limelight-cables', title: 'Limelight Systemcore kablo belgesi (güç: Micro-Fit+, 20 AWG; CAN, RSL ve Smart I/O: Molex SL, 22 AWG)', en: 'Limelight Systemcore cable specifications (power: Micro-Fit+, 20 AWG; CAN, RSL and Smart I/O: Molex SL, 22 AWG)', url: 'https://downloads.limelightvision.io/documents/systemcore_motioncore_cable_specifications.pdf' },
   { id: 'wcp-kraken', title: 'WCP Kraken X60 kablolama (vida ölçüleri, 10 AWG güç kabloları)', en: 'WCP Kraken X60 wiring (screw sizes, 10 AWG power leads)', url: 'https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity' },
+  { id: 'ctre-canrange', title: 'CTRE CANrange kullanım kılavuzu (Weidmüller, 14-24 AWG, en çok 3/8 in soyma)', en: 'CTRE CANrange user guide (Weidmuller, 14-24 AWG, strip at most 3/8 in)', url: 'https://ctre.download/files/user-manual/CANrange%20User\'s%20Guide.pdf' },
+  { id: 'ctre-talon-fxs', title: 'CTRE Talon FXS kullanım kılavuzu (halka terminaller, 6 pinli JST)', en: 'CTRE Talon FXS user guide (ring terminals, 6-pin JST)', url: 'https://ctre.download/files/user-manual/Talon%20FXS%20User\'s%20Guide.pdf' },
+  { id: 'grapple-lasercan', title: 'Grapple LaserCAN: başlangıç (güç ve CAN pedleri)', en: 'Grapple LaserCAN: getting started (power and CAN pads)', url: 'https://raw.githubusercontent.com/GrappleRobotics/LaserCAN/master/docs/getting-started.md' },
+  { id: 'rev-jst-ph', title: 'REV sensör kablosu: 4 pinli JST PH', en: 'REV sensor cable: 4-pin JST PH', url: 'https://docs.revrobotics.com/duo-control/sensors/digital' },
+  { id: 'ni-pinouts', title: 'NI roboRIO 2.0: port pinleri (I2C, PWM)', en: 'NI roboRIO 2.0: port pinouts (I2C, PWM)', url: 'https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/pinouts.html' },
   { id: 'wpilib-practices', title: 'WPILib: kablolama en iyi uygulamalar (bağlantıları çekerek kontrol)', en: 'WPILib: wiring best practices (tug-test every connection)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-best-practices.html' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
 ]
@@ -78,8 +85,8 @@ export interface GuideWire {
   color: string
   colorName: string
   awg: number
-  /** Ready-made Ethernet or USB cable: colour and gauge do not apply. */
-  cable?: 'ethernet' | 'usb'
+  /** Ready-made Ethernet, USB or motor sensor cable: colour and gauge do not apply. */
+  cable?: 'ethernet' | 'usb' | 'sensor'
   from: GuideEnd
   to: GuideEnd
 }
@@ -130,6 +137,8 @@ const FACTS: Row[] = [
   { dev: /^roborio$/, port: /^(pos|neg)$/, stripMm: 8, stripIn: 0.31, act: ['V = +, C = −; vidayı sık', 'V = +, C = −; tighten the screw'], src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^can_/, stripMm: 8, stripIn: 0.31, act: PUSH, src: 'wpilib-wiring' },
   { dev: /^roborio$/, port: /^dio/, act: ['3 pinli fişi tak', 'plug in the 3-pin connector'], src: 'wpilib-dio' },
+  { dev: /^roborio$/, port: /^pwm/, act: ['3 pinli PWM fişini tak', 'plug in the 3-pin PWM connector'], src: 'ni-pinouts' },
+  { dev: /^roborio$/, port: /^i2c/, act: ['4 pinli I2C fişini tak', 'plug in the 4-pin I2C connector'], src: 'ni-pinouts' },
   { dev: /^systemcore$/, port: /^(pos|neg)$/, act: ['Micro-Fit+ güç kablosunu tak', 'plug in the Micro-Fit+ power cable'], src: 'limelight-cables' },
   { dev: /^systemcore$/, port: /^(can_|rsl_|io|i2c)/, act: ['Molex SL fişi tak', 'plug in the Molex SL connector'], src: 'limelight-cables' },
   { dev: /^network_switch$/, port: /^(pos|neg)$/, act: ['vidayı sık', 'tighten the screw'], src: 'brainboxes-sw005' },
@@ -143,6 +152,12 @@ const FACTS: Row[] = [
   { dev: /^neo_vortex$/, act: ['SPARK Flex\'e yuvala', 'dock into the SPARK Flex'], src: 'rev-neo-vortex' },
   { dev: /^through_bore_encoder$/, act: ['JST-PH fişi tak', 'plug in the JST-PH connector'], src: 'rev-tbe' },
   { dev: /^pigeon2$/, port: /^can_/, act: PLUG, src: 'ctre-pigeon2' },
+  { dev: /^canrange$/, stripMm: 9.5, stripIn: 0.375, act: ['Weidmüller terminale it-tak', 'push into the Weidmuller terminal'], src: 'ctre-canrange' },
+  { dev: /^lasercan$/, act: ['pede lehimle', 'solder to the pad'], src: 'grapple-lasercan' },
+  { dev: /^talon_fxs$/, port: /^jst$/, act: ['6 pinli JST fişi tak', 'plug in the 6-pin JST connector'], src: 'ctre-talon-fxs' },
+  { dev: /^talon_fxs$/, act: RING, src: 'ctre-talon-fxs' },
+  { dev: /^minion$/, port: /^jst$/, act: ['6 pinli JST fişi tak', 'plug in the 6-pin JST connector'], src: 'ctre-talon-fxs' },
+  { dev: /^(rev_magnetic_limit|rev_color_v3)$/, act: ['JST PH fişi tak', 'plug in the JST PH connector'], src: 'rev-jst-ph' },
 ]
 
 /** Strip length and action for one pin; empty when no source gives anything to do there. */
@@ -238,7 +253,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   }
 
   const cableOf = (w: Wire): GuideWire['cable'] =>
-    [w.from, w.to].some(r => r[1] === 'usb') ? 'usb' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
+    [w.from, w.to].some(r => r[1] === 'usb') ? 'usb' : [w.from, w.to].some(r => r[1] === 'jst') ? 'sensor' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
   const wireItem = (stepId: string, w: Wire): GuideItem => {
     const colorName = wireColorName(w.color, lang)
     const [a, b] = flipped.has(w.id) ? [w.to, w.from] : [w.from, w.to]
@@ -258,6 +273,8 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   const isMain = (w: Wire) => [w.from, w.to].some(r => roleOf(r) === 'battery' || roleOf(r) === 'main_breaker' || (roleOf(r) === 'pd' && /^main_/.test(r[1])))
   const stepOfWire = (w: Wire): string => {
     if (isMain(w)) return 'main'
+    if ([w.from, w.to].some(r => node(r[0])?.device === 'led_strip')) return 'leds'
+    if (cableOf(w) === 'sensor') return 'motors'
     const kinds = netKinds(w)
     if (kinds.has('motor_phase')) return 'motors'
     if (kinds.has('can_h') || kinds.has('can_l')) return 'can'
@@ -403,6 +420,9 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     wireItems('regulators', wiresOf('regulators', byPower)),
     L(`${vrms.map(n => nameOf(n.id)).join(', ')} çıkışlarına yalnız aşağıdaki cihazları bağla.`, `Connect only the devices below to the outputs of ${vrms.map(n => nameOf(n.id)).join(', ')}.`), vrms.map(n => n.id))
 
+  add('leds', L('LED şeridi kabloları', 'LED strip wires'), wireItems('leds', wiresOf('leds', byPower)),
+    L("Şeride 5V'u regülatörden ya da CANdle'dan ver, roboRIO'dan değil; veri ve GND'yi süren cihazla ortakla.", 'Feed the strip 5V from a regulator or a CANdle, not the roboRIO; data and ground come from the device that drives it.'))
+
   add('rio', L(`${ctl}, radyo ve RSL gücü`, `${ctl}, radio and RSL power`), wireItems('rio', wiresOf('rio', byPower)),
     L(`${ctl} ve radyoyu 10 A kanallardan besle; RSL'de La ile Lb arasına kısa bir köprü tak.`, `Feed the ${ctl} and radio from 10 A channels; put a short jumper between La and Lb on the RSL.`))
 
@@ -442,8 +462,11 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   }
   buses.forEach((b, i) => canBusStep(b, i === 0))
 
+  const i2c = wiresOf('io').some(w => [w.from, w.to].some(r => /^i2c/.test(r[1])))
   add('io', L('Sensör kabloları', 'Sensor wires'), wireItems('io', wiresOf('io')),
-    ctl === 'roboRIO'
+    i2c && ctl === 'roboRIO'
+      ? L('DIO sensörlerini aynı numaralı S, 5V ve GND pinlerine, I2C sensörlerini I2C portuna tak.', 'DIO sensors go on the S, 5V and GND pins of one number; I2C sensors on the I2C port.')
+      : ctl === 'roboRIO'
       ? L('Sensör kablolarını roboRIO DIO\'da aynı numaralı S, 5V ve GND pinlerine tak.', 'Plug each sensor into the roboRIO DIO header’s S, 5V and GND pins of the same number.')
       : L(`Sensör kablolarını ${ctl} Smart I/O'da aynı numaralı S, + (3,3V) ve - pinlerine tak.`, `Plug each sensor into the S, + (3.3V) and - pins of the same ${ctl} Smart I/O port.`))
 
@@ -498,6 +521,7 @@ export function stepLines(step: GuideStep, unit: LengthUnit = 'metric', lang: La
 /** "Kırmızı · 12 AWG"; ready-made Ethernet and USB cables have no colour or gauge. */
 export function wireLine(w: GuideWire, lang: Lang = 'tr'): string {
   const L = translator(lang)
+  if (w.cable === 'sensor') return L('Motorun sensör kablosu', 'Motor sensor cable')
   if (w.cable) return w.cable === 'usb' ? L('Hazır USB kablosu', 'Ready-made USB cable') : L('Hazır Ethernet kablosu', 'Ready-made Ethernet cable')
   return `${w.colorName} · ${w.awg} AWG`
 }

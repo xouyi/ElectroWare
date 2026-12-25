@@ -304,6 +304,8 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean,
     if (!pa || !pb || same(a, b) || linked(q, a, b) || portFull(q, a) || portFull(q, b)) return
     while (wires.some(w => w.id === `w${next}`)) next++
     const d = defaults(pa, pb)
+    // A power lead on a controller's sensor header is a thin signal cable, not branch wire.
+    if ([a, b].some(r => /^(dio|pwm|i2c|io)\d/.test(r[1]))) d.awg = 22
     // A given style (a branch drawn from a splice) applies to the first wire only, still clamped to the terminals' gauge range.
     if (style && wires.length === p.wires.length) Object.assign(d, style)
     // Clamped into the gauge range both terminals accept (a 12 AWG default does not fit a low-current PDH channel).

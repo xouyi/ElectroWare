@@ -29,6 +29,11 @@ const NO_END_FACT: Record<string, string> = {
   neo_550: 'leads fixed to the motor',
   cancoder: 'pigtail leads fixed to the sensor',
   canivore: 'nothing published for its terminals',
+  mz80: 'leads fixed to the sensor',
+  limit_switch: 'generic switch, no published terminal data',
+  ir_break_beam: 'leads fixed to the sensor',
+  candle: 'pigtail leads fixed to the controller',
+  led_strip: 'generic strip, no published terminal data',
   limelight_4: 'no strip length published',
   radio: 'no strip length published',
   rsl: 'no strip length published',
@@ -131,7 +136,7 @@ describe.each(devices.map(d => [d.id, d] as const))('%s', (id, d) => {
   })
 
   // A motor passes when any controller drives it cleanly.
-  const robots = () => (d.role === 'motor' ? ['spark_max', 'spark_flex'] : ['spark_max']).map(c => deviceRobot(id, c))
+  const robots = () => (d.role === 'motor' ? ['spark_max', 'spark_flex', 'talon_fxs'] : ['spark_max']).map(c => deviceRobot(id, c))
   const errorsOf = (p: Project) => validate(p).filter(f => f.severity === 'error').map(f => `${f.rule}: ${f.message}`)
   const robot = () => robots().reduce((best, p) => (errorsOf(p).length < errorsOf(best).length ? p : best))
 

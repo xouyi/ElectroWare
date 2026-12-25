@@ -184,3 +184,14 @@ of these manufacturers or by *FIRST*.
 | Brainboxes SW-005 Ethernet Switch (`network_switch.png`) | Brainboxes front product photo | Vendor photo |
 | WAGO 221 connectors (`wago*.png`) | WAGO product-page gallery renders | Vendor render |
 | 120 Ω CAN Terminator (`can_terminator.png`) | REV Robotics CAN terminator top-view photo | Vendor photo, cropped |
+| MZ80 (`mz80.png`) | E18-D80NK instruction guide | Own illustration |
+| REV Magnetic Limit Switch (`rev_magnetic_limit.png`) | REV drawing | Own illustration |
+| Mechanical limit switch (`limit_switch.png`) | Generic micro switch | Own illustration |
+| IR break beam pair (`ir_break_beam.png`) | Adafruit product pages | Own illustration |
+| CTRE CANrange (`canrange.png`) | CTR Electronics CANrange User's Guide | Own illustration |
+| LaserCAN (`lasercan.png`) | Grapple Robotics dimensions drawing | Own illustration |
+| LED strip (`led_strip.png`) | Generic WS2812B strip | Own illustration |
+| CTRE CANdle (`candle.png`) | CTR Electronics CANdle User's Guide | Own illustration |
+| REV Color Sensor V3 (`rev_color_v3.png`) | REV datasheet | Own illustration |
+| CTRE Talon FXS (`talon_fxs.png`) | CTR Electronics Talon FXS User's Guide | Own illustration |
+| CTRE Minion (`minion.png`) | Published body size | Own illustration |

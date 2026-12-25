@@ -77,6 +77,13 @@ function onCan(p: Project, d: DeviceDef, id: string): Project {
     p = wire(p, [id, h2!.id], ['pdh', 'can_h_1'])
     return wire(p, [id, l2!.id], ['pdh', 'can_l_1'])
   }
+  // One terminal per line that takes two wires: chained through it.
+  if (h1!.maxWires === 2) {
+    p = wire(p, ['rio', 'can_h'], [id, h1!.id])
+    p = wire(p, ['rio', 'can_l'], [id, l1!.id])
+    p = wire(p, [id, h1!.id], ['pdh', 'can_h_1'])
+    return wire(p, [id, l1!.id], ['pdh', 'can_l_1'])
+  }
   // End of the chain: roboRIO -> PDH (termination off) -> device.
   for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
   p = wire(p, ['pdh', 'can_h_2'], [id, h1!.id])
@@ -87,10 +94,25 @@ function onCan(p: Project, d: DeviceDef, id: string): Project {
 /** Powers node `id` from PDH channel 0, or from the roboRIO's DIO 5 V when the device does not take 12 V. */
 function powered(p: Project, d: DeviceDef, id: string): Project {
   const pos = powerInput(d)
-  if (!pos) return p
+  // A two-wire switch takes its ground only.
+  if (!pos) return d.ports.some(x => x.id === 'com') ? wire(p, ['rio', 'dio0_gnd'], [id, 'com']) : p
   if (d.supply && d.supply[1] < 12) {
-    p = wire(p, ['rio', 'dio0_5v'], [id, pos.id])
-    return wire(p, ['rio', 'dio0_gnd'], [id, partnerPort(d, pos.id)!])
+    if (d.ports.some(x => x.id === 'sda')) {
+      p = wire(p, ['rio', 'i2c0_3v3'], [id, pos.id])
+      return wire(p, ['rio', 'i2c0_gnd'], [id, partnerPort(d, pos.id)!])
+    }
+    // A load that is not a sensor takes 5 V from a VRM output.
+    if (d.category !== 'sensor') {
+      p = { ...p, nodes: [...p.nodes, node('reg', 'vrm', 100, 30)] }
+      p = wire(p, ['pdh', 'ch22_pos'], ['reg', 'pos'], true)
+      p = wire(p, ['reg', 'out_5v_2a_pos'], [id, pos.id])
+      return wire(p, ['reg', 'out_5v_2a_neg'], [id, partnerPort(d, pos.id)!])
+    }
+    portsOf(d, 'power_pos').forEach((x, i) => {
+      p = wire(p, ['rio', `dio${i}_5v`], [id, x.id])
+      p = wire(p, ['rio', `dio${i}_gnd`], [id, partnerPort(d, x.id)!])
+    })
+    return p
   }
   // Thin leads (thinner than 18 AWG) may not sit behind a PDH fuse (R622): they are fed by a VRM output.
   if (pos.awg && pos.awg[0] > 18) {
@@ -121,17 +143,20 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
     p = powered(p, c, 'ctl')
     p = onCan(p, c, 'ctl')
     for (const ph of portsOf(d, 'motor_phase')) p = wire(p, ['ctl', ph.id], [DUT, ph.id])
+    if (d.ports.some(x => x.id === 'jst') && c.ports.some(x => x.id === 'jst')) p = wire(p, ['ctl', 'jst'], [DUT, 'jst'])
     return suggestFuses(p)
   }
   p = powered(p, d, DUT)
   if (hasCan) p = onCan(p, d, DUT)
   if (d.integratedMotor !== true && d.role === 'motor_controller') {
-    const motor = controller === 'spark_flex' || d.id === 'spark_flex' ? 'neo_vortex' : 'neo'
+    const motor = d.id === 'talon_fxs' ? 'minion' : controller === 'spark_flex' || d.id === 'spark_flex' ? 'neo_vortex' : 'neo'
     p = { ...p, nodes: [...p.nodes, node('mot', motor, 100, 10)] }
     for (const ph of portsOf(d, 'motor_phase')) p = wire(p, [DUT, ph.id], ['mot', ph.id])
+    if (motor === 'minion') p = wire(p, [DUT, 'jst'], ['mot', 'jst'])
   }
-  const signal = d.ports.find(x => x.kind === 'signal' && x.id !== 'usb')
-  if (signal) p = wire(p, ['rio', 'dio0'], [DUT, signal.id])
+  const signal = d.role ? undefined : d.ports.find(x => x.kind === 'signal')
+  if (d.ports.some(x => x.id === 'sda')) for (const s of ['scl', 'sda']) p = wire(p, ['rio', `i2c0_${s}`], [DUT, s])
+  else if (signal) p = wire(p, ['rio', d.id === 'led_strip' ? 'pwm0' : 'dio0'], [DUT, signal.id])
   const eth = d.ports.find(x => x.kind === 'ethernet')
   if (eth) p = wire(p, ['radio', 'aux1'], [DUT, eth.id])
   return suggestFuses(p)

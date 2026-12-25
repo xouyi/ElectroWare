@@ -25,6 +25,17 @@ const VENDORS: Record<string, string> = {
   through_bore_encoder: 'REV Robotics',
   pigeon2: 'CTR Electronics',
   can_terminator: 'REV Robotics',
+  mz80: 'Generic (E18-D80NK)',
+  rev_magnetic_limit: 'REV Robotics',
+  limit_switch: 'Generic',
+  ir_break_beam: 'Adafruit',
+  canrange: 'CTR Electronics',
+  lasercan: 'Grapple Robotics',
+  led_strip: 'Generic',
+  candle: 'CTR Electronics',
+  rev_color_v3: 'REV Robotics',
+  talon_fxs: 'CTR Electronics',
+  minion: 'CTR Electronics',
 }
 
 export const vendorOf = (deviceId: string): string => VENDORS[deviceId] ?? (deviceId.startsWith('wago') ? 'WAGO' : '')

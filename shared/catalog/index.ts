@@ -3,11 +3,19 @@ import { battery } from './devices/battery'
 import { canTerminator } from './devices/can_terminator'
 import { cancoder } from './devices/cancoder'
 import { canivore } from './devices/canivore'
+import { candle } from './devices/candle'
+import { canrange } from './devices/canrange'
+import { irBreakBeam } from './devices/ir_break_beam'
 import { krakenX44 } from './devices/kraken_x44'
 import { krakenX60 } from './devices/kraken_x60'
+import { lasercan } from './devices/lasercan'
+import { ledStrip } from './devices/led_strip'
+import { limitSwitch } from './devices/limit_switch'
 import { limelight4 } from './devices/limelight_4'
 import { mainBreaker } from './devices/main_breaker'
+import { minion } from './devices/minion'
 import { mpm } from './devices/mpm'
+import { mz80 } from './devices/mz80'
 import { networkSwitch } from './devices/network_switch'
 import { neo } from './devices/neo'
 import { neo550 } from './devices/neo_550'
@@ -15,11 +23,14 @@ import { neoVortex } from './devices/neo_vortex'
 import { pdh } from './devices/pdh'
 import { pigeon2 } from './devices/pigeon2'
 import { radio } from './devices/radio'
+import { revColorV3 } from './devices/rev_color_v3'
+import { revMagneticLimit } from './devices/rev_magnetic_limit'
 import { roborio } from './devices/roborio'
 import { rsl } from './devices/rsl'
 import { sparkFlex } from './devices/spark_flex'
 import { sparkMax } from './devices/spark_max'
 import { systemcore } from './devices/systemcore'
+import { talonFxs } from './devices/talon_fxs'
 import { throughBoreEncoder } from './devices/through_bore_encoder'
 import { vrm } from './devices/vrm'
 import { wago, wagoFamily } from './devices/wago'
@@ -37,6 +48,7 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
   [battery, mainBreaker, pdh, vrm, mpm, roborio, systemcore, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
-    sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator]
+    sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
+    mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion]
     .map(d => [d.id, d]),
 )

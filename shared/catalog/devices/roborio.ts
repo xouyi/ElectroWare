@@ -9,9 +9,19 @@
 //   figure 1 DIO 0 at the top to 9 at the bottom; figure 8 / table 7: each DIO header has S, 5V and GND pins, S furthest
 //   from the board edge, GND on it; table 1: the +5 V rail powers DIO and AI sensors)
 // https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html (each port: signal, power, ground)
-// Power, CAN, RSL, Ethernet, one USB host port and the three pins of every DIO header are modelled; PWM/AI/relay/MXP are
-// left out. The DIO 5V pins share one rail and the DIO GND pins one ground, so each set is joined inside the device.
-import type { DeviceDef } from '../types'
+// https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/pinouts.html (the manual's I2C figure: GND, 3.3V, SCL,
+//   SDA from the board edge; PWM figure and dimension figure: PWM 0 at the top, S inward, 6V, GND on the edge)
+// Power, CAN, RSL, Ethernet, one USB host port, the I2C port, the three pins of every DIO header and the S and GND pins
+// of every PWM header are modelled; 6V, AI, relay and MXP are left out. The DIO 5V pins share one rail and the DIO and
+// PWM GND pins one ground, so each set is joined inside the device.
+import type { DeviceDef, PortDef } from '../types'
+
+// PWM headers on the right edge, 0 at the top; rows measured from the image.
+const PWM_Y = [7.02, 7.88, 8.74, 9.58, 10.44, 11.28, 12.13, 12.99, 13.85, 14.7]
+const pwm: PortDef[] = PWM_Y.flatMap((y, i): PortDef[] => [
+  { id: `pwm${i}`, label: `PWM${i} S`, kind: 'signal', x: 15.85, y },
+  { id: `pwm${i}_gnd`, label: `PWM${i} GND`, quietLabel: true, kind: 'power_neg', x: 16.4, y },
+])
 
 export const roborio: DeviceDef = {
   id: 'roborio',
@@ -70,10 +80,15 @@ export const roborio: DeviceDef = {
     { id: 'dio9', label: 'DIO9 S', kind: 'signal', x: 1.96, y: 14.86 },
     { id: 'dio9_5v', label: 'DIO9 5V', quietLabel: true, kind: 'power_pos', x: 1.7, y: 14.86 },
     { id: 'dio9_gnd', label: 'DIO9 GND', quietLabel: true, kind: 'power_neg', x: 1.43, y: 14.86 },
+    { id: 'i2c0_gnd', label: 'I2C GND', quietLabel: true, kind: 'power_neg', x: 1.46, y: 4.64 },
+    { id: 'i2c0_3v3', label: 'I2C 3.3V', quietLabel: true, kind: 'power_pos', x: 1.72, y: 4.64 },
+    { id: 'i2c0_scl', label: 'I2C SCL', quietLabel: true, kind: 'signal', x: 2.0, y: 4.64 },
+    { id: 'i2c0_sda', label: 'I2C SDA', quietLabel: true, kind: 'signal', x: 2.29, y: 4.64 },
+    ...pwm,
   ],
   internal: [
     Array.from({ length: 10 }, (_, i) => `dio${i}_5v`),
-    Array.from({ length: 10 }, (_, i) => `dio${i}_gnd`),
+    [...Array.from({ length: 10 }, (_, i) => `dio${i}_gnd`), ...PWM_Y.map((_, i) => `pwm${i}_gnd`)],
   ],
   labels: [
     { text: 'CAN', x: 1.76, y: 2.4 },

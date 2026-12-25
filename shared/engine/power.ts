@@ -50,6 +50,8 @@ export function traceFeeds(p: Project, nets: Nets): Feed[] {
   for (const node of p.nodes) {
     const def = catalog[node.device]
     if (!def || pdFeeds.filter(f => f.loadNodeIds.includes(node.id)).length !== 1) continue
+    // The CANdle's 5VOUT feeds a strip: 6 A at most (CTRE CANdle User's Guide, section 1.4).
+    if (def.id === 'candle') channels(node.id, [{ id: 'out_5v', group: 'out_5v', type: 'atm', maxAmps: 6, switched: false }], s => s.maxAmps)
     if (def.role === 'sub_pd') channels(node.id, def.slots ?? [], s => node.slots?.[s.id])
     if (def.role === 'regulator') {
       const slots = Object.entries(VRM_LIMITS).map(([group, maxAmps]): Seatless => ({ id: group, group, type: 'atm', maxAmps, switched: false }))
