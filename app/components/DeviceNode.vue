@@ -179,6 +179,15 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
       }"
       @error="onImgError"
     >
+    <!-- A body with fuse slots keeps its middle for the channel captions, so its name sits low, clear of the bottom-edge pins. -->
+    <div
+      v-else
+      class="absolute inset-0 flex justify-center overflow-hidden border-2 border-input bg-muted p-1 text-center font-semibold leading-tight break-words text-foreground"
+      :class="def.slots?.length ? 'items-end pb-4' : 'items-center'"
+      :style="{ fontSize: `max(7px, min(calc(14px * var(--nk, ${nameK})), ${nameFit}px))` }"
+    >
+      {{ def.shortName ?? def.name }}
+    </div>
     <!-- A strip that is powered and driven shows it: five LEDs over the ones in the picture, cycling through the rainbow. -->
     <div
       v-if="lit"
@@ -197,15 +206,6 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
         class="led absolute top-1/2 size-3 -translate-1/2"
         :style="{ left: `${15.4 + (i - 1) * 18.4}%`, '--led': `hsl(${(i - 1) * 72} 100% 55%)`, animationDelay: `${-(i - 1) * 0.4}s` }"
       />
-    </div>
-    <!-- A body with fuse slots keeps its middle for the channel captions, so its name sits low, clear of the bottom-edge pins. -->
-    <div
-      v-else
-      class="absolute inset-0 flex justify-center overflow-hidden border-2 border-input bg-muted p-1 text-center font-semibold leading-tight break-words text-foreground"
-      :class="def.slots?.length ? 'items-end pb-4' : 'items-center'"
-      :style="{ fontSize: `max(7px, min(calc(14px * var(--nk, ${nameK})), ${nameFit}px))` }"
-    >
-      {{ def.shortName ?? def.name }}
     </div>
 
     <!-- Printed captions turn with a quarter-turned body (read bottom to top) so they keep their place on the image. -->
