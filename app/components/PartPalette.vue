@@ -66,21 +66,25 @@ function addAtCenter(d: DeviceDef) {
       </section>
       <section v-for="g in groups" :key="g.id" class="flex flex-col gap-1">
         <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{{ g.title }}</h3>
-        <button
-          v-for="d in g.items"
-          :key="d.id"
-          type="button"
-          draggable="true"
-          class="flex cursor-grab items-center gap-2 border border-border bg-card px-2 py-1.5 text-left text-sm hover:border-outline hover:bg-accent active:cursor-grabbing"
-          :title="L(`${d.name} — tıkla ya da tuvale sürükle`, `${d.name} — click or drag to the canvas`)"
-          @dragstart="onDragStart($event, d.id)"
-          @click="addAtCenter(d)"
-        >
-          <span class="min-w-0 flex-1 truncate">{{ d.name }}</span>
-          <span v-if="d.abbr" class="border border-border bg-muted px-1 font-mono text-[10px] text-foreground">{{ d.abbr }}</span>
-          <span v-if="d.role === 'junction'" class="shrink-0 border border-border bg-muted px-1 font-mono text-[10px] text-foreground">{{ L(`${d.ports.length} giriş`, `${d.ports.length}-port`) }}</span>
-          <span class="font-mono text-[10px] text-muted-foreground">{{ d.width }}×{{ d.height }}</span>
-        </button>
+        <div class="grid grid-cols-2 gap-1">
+          <button
+            v-for="d in g.items"
+            :key="d.id"
+            type="button"
+            draggable="true"
+            class="relative flex cursor-grab flex-col gap-1 border border-border bg-card p-1.5 text-left hover:border-outline hover:bg-accent active:cursor-grabbing"
+            :title="L(`${d.name} — tıkla ya da tuvale sürükle`, `${d.name} — click or drag to the canvas`)"
+            @dragstart="onDragStart($event, d.id)"
+            @click="addAtCenter(d)"
+          >
+            <span class="flex h-14 items-center justify-center">
+              <img v-if="d.image" :src="d.image" alt="" loading="lazy" draggable="false" class="max-h-full max-w-full object-contain">
+              <span v-else class="font-mono text-xs text-muted-foreground">{{ d.abbr ?? d.width + '×' + d.height }}</span>
+            </span>
+            <span class="line-clamp-2 min-h-8 text-xs leading-4">{{ d.shortName ?? d.name }}</span>
+            <span v-if="d.abbr || d.role === 'junction'" class="absolute right-1 top-1 border border-border bg-muted px-1 font-mono text-[10px] text-foreground">{{ d.role === 'junction' ? L(`${d.ports.length} giriş`, `${d.ports.length}-port`) : d.abbr }}</span>
+          </button>
+        </div>
       </section>
       <p v-if="!groups.length" class="text-sm text-muted-foreground">{{ L('Eşleşen parça yok.', 'No matching part.') }}</p>
     </div>
