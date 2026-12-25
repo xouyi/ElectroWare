@@ -25,19 +25,20 @@ async function shrinkImage(url: string): Promise<Blob | undefined> {
 }
 
 /** Renders the whole circuit (not just the visible part) to a data URL, without touching the user's viewport.
- *  `light` draws it with the light theme's tokens whatever theme the app shows (print, "açık zemin"). */
-export async function diagramImage(format: 'png' | 'svg', light = false): Promise<string> {
+ *  `light` draws it with the light theme's tokens whatever theme the app shows (print, "açık zemin").
+ *  `root` picks the canvas: the user's by default, a subsystem sheet's offscreen one otherwise. */
+export async function diagramImage(format: 'png' | 'svg', light = false, root: ParentNode = document): Promise<string> {
   // A zoomed-out view hides the virtual-wire tags; the export (drawn at scale 1) has them, and its bounds count them.
   const compact = document.querySelector('.sim-compact')
   compact?.classList.remove('sim-compact')
-  try { return await render(format, light) }
+  try { return await render(format, light, root) }
   finally { compact?.classList.add('sim-compact') }
 }
 
-async function render(format: 'png' | 'svg', light: boolean): Promise<string> {
+async function render(format: 'png' | 'svg', light: boolean, root: ParentNode): Promise<string> {
   // The pane carries the pan/zoom transform; the minimap and controls live outside it.
-  const el = document.querySelector<HTMLElement>('.vue-flow__transformationpane')
-  const parts = [...document.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-zone-head > div, .sim-note')]
+  const el = root.querySelector<HTMLElement>('.vue-flow__transformationpane')
+  const parts = [...root.querySelectorAll('.vue-flow__node, .vue-flow__edge-path, .vue-flow__edge, .sim-zone, .sim-zone-head > div, .sim-note, .sim-stub')]
   if (!el || !parts.length) throw new Error(L('Dışa aktarılacak devre yok.', 'There is no circuit to export.'))
   // Bounds come from the rendered DOM (nodes and wire paths, rotation included), converted from screen to flow pixels.
   const pane = el.getBoundingClientRect()
@@ -68,7 +69,7 @@ async function render(format: 'png' | 'svg', light: boolean): Promise<string> {
     style: { width: `${width}px`, height: `${height}px`, transform: `translate(${PAD - left}px, ${PAD - top}px) scale(1)` },
   }
   // Zone titles counter-scale with the zoom of the view; the export is drawn at scale 1, so they must not.
-  const layers = [...document.querySelectorAll<HTMLElement>('.sim-k')]
+  const layers = [...root.querySelectorAll<HTMLElement>('.sim-k')]
   const kept = layers.map(l => l.style.getPropertyValue('--k'))
   layers.forEach(l => l.style.setProperty('--k', '1'))
   el.style.setProperty('--nk', '1')
