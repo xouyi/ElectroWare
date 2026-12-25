@@ -14,3 +14,11 @@ export function litStrips(p: Project): Set<string> {
     && nets.ports(nets.of([n.id, 'neg'])).length > 1
     && ledDriven(p, nets, n.id)).map(n => n.id))
 }
+
+/** Systemcores whose power input is on a live PD channel: their screen comes on. */
+export function poweredScreens(p: Project): Set<string> {
+  const cores = p.nodes.filter(n => n.device === 'systemcore')
+  if (!cores.length) return new Set()
+  const feeds = traceFeeds(p, buildNets(p))
+  return new Set(cores.filter(n => feeds.some(f => f.loadNodeIds.includes(n.id))).map(n => n.id))
+}

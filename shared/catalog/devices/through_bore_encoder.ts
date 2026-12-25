@@ -14,6 +14,7 @@ import type { DeviceDef } from '../types'
 export const throughBoreEncoder: DeviceDef = {
   id: 'through_bore_encoder',
   name: 'REV Through Bore Encoder',
+  shortName: 'Through Bore',
   description: 'REV Through Bore Encoder: içinden mil geçen, dönüşü ve mutlak açıyı ölçen enkoder.',
   hint: "Üç kablo: ABS (ya da ENC A) ucunu roboRIO DIO başlığının S pinine, +V'yi aynı başlığın 5V pinine, GND'yi GND pinine bağla.",
   descriptionEn: 'REV Through Bore Encoder: a shaft goes through it; measures rotation and absolute angle.',

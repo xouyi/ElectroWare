@@ -1,4 +1,4 @@
-import { litStrips } from '../../shared/engine/lit'
+import { litStrips, poweredScreens } from '../../shared/engine/lit'
 import { toast } from '@xouyi/elfui'
 import { catalog } from '../../shared/catalog'
 import { validate } from '../../shared/engine/validate'
@@ -64,6 +64,7 @@ let clipboard: Clip | undefined
 const CLIP_TEXT_MAX = 2_000_000
 const findings = ref<Finding[] | null>(null)
 const litLeds = computed(() => litStrips(project.value))
+const screensOn = computed(() => poweredScreens(project.value))
 const history = createHistory<Project>()
 // Deleted parts leave the isolated set, new ones join it; the last one takes the view with it.
 watch(() => project.value.nodes, (nodes, before) => {
@@ -204,7 +205,7 @@ function insertClip(c: Clip, at: { x: number; y: number }) {
 
 export function useProject() {
   return {
-    project, selection, paired, findings, litLeds,
+    project, selection, paired, findings, litLeds, screensOn,
     canUndo: computed(() => (rev.value, history.canUndo())),
     canRedo: computed(() => (rev.value, history.canRedo())),
     addNode(device: string, x: number, y: number) {

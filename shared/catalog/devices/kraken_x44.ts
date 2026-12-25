@@ -14,6 +14,7 @@ import type { DeviceDef } from '../types'
 export const krakenX44: DeviceDef = {
   id: 'kraken_x44',
   name: 'Kraken X44 (Talon FX)',
+  shortName: 'Kraken X44',
   description: 'Kraken X44: içinde Talon FX sürücüsü olan kısa fırçasız motor; ayrı bir motor sürücüsü gerekmez.',
   hint: "V+ ve V− uçlarını PDH'de kendi sigortalı kanalına bağla. CAN zinciri 1. CANH/CANL çiftinden girer, 2. çiftten sonraki cihaza çıkar.",
   descriptionEn: 'Kraken X44: short brushless motor with a built-in Talon FX; no separate motor controller needed.',

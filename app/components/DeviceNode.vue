@@ -37,8 +37,9 @@ const PIN_COLOR: Record<PortKind, string> = {
 }
 
 const def = computed(() => props.data.def)
-const { litLeds } = useProject()
+const { litLeds, screensOn } = useProject()
 const lit = computed(() => litLeds.value.has(props.id))
+const screenOn = computed(() => screensOn.value.has(props.id))
 const rotation = computed(() => props.data.node.rotation)
 const turned = computed(() => rotation.value === 90 || rotation.value === 270)
 const boxW = computed(() => (turned.value ? def.value.height : def.value.width) * CELL)
@@ -207,6 +208,29 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
         :style="{ left: `${15.4 + (i - 1) * 18.4}%`, '--led': `hsl(${(i - 1) * 72} 100% 55%)`, animationDelay: `${-(i - 1) * 0.4}s` }"
       />
     </div>
+    <!-- A powered Systemcore shows a battery voltage and a little activity on its screen (for fun; nothing is simulated). -->
+    <div
+      v-if="screenOn"
+      class="pointer-events-none absolute"
+      :style="{
+        width: `${def.width * CELL}px`,
+        height: `${def.height * CELL}px`,
+        left: `${(boxW - def.width * CELL) / 2}px`,
+        top: `${(boxH - def.height * CELL) / 2}px`,
+        transform: `rotate(${rotation}deg)`,
+      }"
+    >
+      <div class="screen absolute flex flex-col items-center justify-center gap-0.5 font-mono font-bold leading-none" style="left: 33%; top: 32.7%; width: 17.1%; height: 17.7%">
+        <span class="screen-volts text-[9px]" />
+        <span class="flex h-1.5 items-end gap-px"><i v-for="i in 6" :key="i" class="screen-bar w-1" :style="{ animationDelay: `${-i * 0.23}s` }" /></span>
+      </div>
+    </div>
+    <!-- Photos carry no maker's marks, so every pictured part says what it is, just under the body. -->
+    <span
+      v-if="def.image && !imgFailed"
+      class="pointer-events-none absolute top-[calc(100%+3px)] left-1/2 flex -translate-x-1/2 flex-col items-center bg-background/80 px-0.5 text-center font-mono leading-tight whitespace-nowrap text-foreground"
+      :style="{ fontSize: `calc(8px * var(--nk, ${Math.min(2, nameK)}))` }"
+    >{{ shortOf(def) }}<span v-if="data.node.label" class="text-muted-foreground">{{ data.node.label }}</span></span>
 
     <!-- Printed captions turn with a quarter-turned body (read bottom to top) so they keep their place on the image. -->
     <span
@@ -326,7 +350,29 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 @keyframes led-hue {
   to { filter: hue-rotate(360deg); }
 }
+.screen {
+  color: #4ade80;
+  text-shadow: 0 0 4px #4ade80;
+}
+.screen-volts::after {
+  content: '12.6V';
+  animation: screen-volts 3s steps(1) infinite;
+}
+.screen-bar {
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: screen-bar 0.9s ease-in-out infinite alternate;
+}
+@keyframes screen-volts {
+  33% { content: '12.4V'; }
+  66% { content: '12.7V'; }
+}
+@keyframes screen-bar {
+  from { transform: scaleY(0.2); }
+  to { transform: scaleY(1); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .led { animation: none; }
+  .led, .screen-volts::after, .screen-bar { animation: none; }
 }
 </style>

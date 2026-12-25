@@ -82,7 +82,7 @@ test('abbreviations are the ones the community uses and win in tight places', ()
   expect(Object.fromEntries(abbr)).toEqual({ pdh: 'PDH', mpm: 'MPM', vrm: 'VRM', rsl: 'RSL', roborio: 'RIO' })
   expect(shortOf(catalog.rsl)).toBe('RSL')
   expect(shortOf(catalog.battery)).toBe('12V battery')
-  expect(shortOf(catalog.neo)).toBe('NEO Brushless Motor V1.1')
+  expect(shortOf(catalog.neo)).toBe('NEO')
 })
 
 test('roborio exposes ten DIO signal ports, 0 at the top', () => {

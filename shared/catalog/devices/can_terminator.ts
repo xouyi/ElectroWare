@@ -10,6 +10,7 @@ import type { DeviceDef } from '../types'
 export const canTerminator: DeviceDef = {
   id: 'can_terminator',
   name: '120 Ω CAN Terminator',
+  shortName: 'CAN term.',
   description: '120 Ω CAN sonlandırıcı: CAN zincirinin ucuna takılan direnç.',
   hint: "Zincirin son cihazından gelen CAN H'yi H'ye, CAN L'yi L'ye bağla. Zincirin iki ucunda da sonlandırma olmalı; roboRIO kendi ucunu sonlandırır.",
   descriptionEn: '120 Ω CAN terminator: the resistor at the end of the CAN chain.',
