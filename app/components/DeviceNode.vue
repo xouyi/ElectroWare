@@ -228,9 +228,9 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
     <!-- Photos carry no maker's marks, so every pictured part says what it is, just under the body. -->
     <span
       v-if="def.image && !imgFailed"
-      class="pointer-events-none absolute top-[calc(100%+3px)] left-1/2 flex -translate-x-1/2 flex-col items-center bg-background/80 px-0.5 text-center font-mono leading-tight whitespace-nowrap text-foreground"
+      class="part-caption pointer-events-none absolute top-[calc(100%+3px)] left-1/2 flex -translate-x-1/2 flex-col items-center bg-background/80 px-0.5 text-center font-mono leading-tight whitespace-nowrap text-foreground"
       :style="{ fontSize: `calc(8px * var(--nk, ${Math.min(2, nameK)}))` }"
-    >{{ shortOf(def) }}<span v-if="data.node.label" class="text-muted-foreground">{{ data.node.label }}</span></span>
+    >{{ shortOf(def) }}<span v-if="data.node.label && data.node.label.toLowerCase() !== shortOf(def)?.toLowerCase()" class="text-muted-foreground">{{ data.node.label }}</span></span>
 
     <!-- Printed captions turn with a quarter-turned body (read bottom to top) so they keep their place on the image. -->
     <span

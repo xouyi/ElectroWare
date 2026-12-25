@@ -58,7 +58,7 @@ const stubs = (() => {
 // Part names are hover chrome on the canvas; on paper the builder needs them under every part.
 const captions = page.nodes.map((n) => {
   const b = nodeBox(n)
-  return { id: n.id, text: n.label ?? shortOf(catalog[n.device]), x: (b.x + b.w / 2) * CELL, y: (b.y + b.h) * CELL + 2 }
+  return { id: n.id, text: [n.label, shortOf(catalog[n.device])].filter((t, i, a) => t && (i === 0 || t.toLowerCase() !== a[0]?.toLowerCase())).join(' · '), x: (b.x + b.w / 2) * CELL, y: (b.y + b.h) * CELL + 2 }
 })
 
 const root = ref<HTMLElement>()
@@ -81,7 +81,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div ref="root" inert aria-hidden="true" class="pointer-events-none fixed top-0 print:hidden" style="left: -200vw; width: 1600px; height: 1000px">
+  <div ref="root" inert aria-hidden="true" class="pointer-events-none fixed top-0 print:hidden [&_.part-caption]:hidden" style="left: -200vw; width: 1600px; height: 1000px">
     <VueFlow
       id="sim-sheet"
       :nodes="nodes"
