@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { referenceRobot, subsystemRobot, swerveRobot } from './fixtures'
-import { kitbotRobot, mechanismRobot, swervePairRobot } from './guideSchematics'
+import { competitionRobot, kitbotRobot, mechanismRobot, swervePairRobot } from './guideSchematics'
 import { suggestFuses } from './fuses'
 import { validate } from './validate'
 import type { Project } from '../project'
@@ -8,7 +8,7 @@ import type { Project } from '../project'
 const bare = (p: Project): Project => ({ ...p, nodes: p.nodes.map(({ slots: _s, ...n }) => n) })
 const FUSE_RULES = new Set(['R615', 'R617', 'R619', 'R620', 'R621', 'R622'])
 
-test.each([['reference', referenceRobot], ['swerve', swerveRobot], ['subsystem', subsystemRobot], ['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot]])(
+test.each([['reference', referenceRobot], ['swerve', swerveRobot], ['subsystem', subsystemRobot], ['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot], ['competition', competitionRobot]])(
   '%s: every wired channel gets a fuse the rules accept',
   (_, make) => {
     const p = suggestFuses(bare(make()))

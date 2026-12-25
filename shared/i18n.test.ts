@@ -4,7 +4,7 @@ import { bomCsv } from './bom'
 import { catalog } from './catalog'
 import { deviceRobot, linesOf } from './catalog/testProject'
 import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
-import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import { competitionRobot, kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { validate } from './engine/validate'
 import { buildGuide, guideMarkdown, stepLines } from './guide'
 import { calloutText } from './guideFocus'
@@ -23,7 +23,7 @@ const anonymous = (p: Project): Project => ({
 
 const robots = [
   emptyProject('en'), referenceRobot('en'), subsystemRobot('en'), swerveRobot('en'),
-  ...[kitbotRobot(), mechanismRobot(), swervePairRobot()].map(anonymous),
+  ...[kitbotRobot(), mechanismRobot(), swervePairRobot(), competitionRobot()].map(anonymous),
   ...Object.keys(catalog).filter(id => catalog[id]!.role !== 'motor').map(id => anonymous(deviceRobot(id))),
 ]
 

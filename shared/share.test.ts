@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
-import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import { competitionRobot, kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { emptyProject } from './project'
 import { decodeShare, encodeShare, shareData } from './share'
 
-const fixtures = [emptyProject, referenceRobot, swerveRobot, subsystemRobot, kitbotRobot, mechanismRobot, swervePairRobot]
+const fixtures = [emptyProject, referenceRobot, swerveRobot, subsystemRobot, kitbotRobot, mechanismRobot, swervePairRobot, competitionRobot]
 const turkish = { ...emptyProject(), name: 'Şüpürge İğdesi Çöğ ıı' }
 const b64 = (s: string) => btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 

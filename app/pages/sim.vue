@@ -3,8 +3,8 @@ useHead({ title: () => L('Devre Tasarımı', 'Circuit design') })
 
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
-import { subsystemRobot, swerveRobot } from '../../shared/engine/fixtures'
-import { virtualRobot } from '../../shared/engine/guideSchematics'
+import { swerveRobot } from '../../shared/engine/fixtures'
+import { competitionRobot, virtualRobot } from '../../shared/engine/guideSchematics'
 import { systemcoreRobot } from '../../shared/engine/systemcoreFixtures'
 import { bomCsv } from '../../shared/bom'
 import { emptyProject } from '../../shared/project'
@@ -74,7 +74,7 @@ async function onFile(e: Event) {
 
 const blank = () => emptyProject(uiLang.value)
 const swerve = () => swerveRobot(uiLang.value)
-const subsystems = () => subsystemRobot(uiLang.value)
+const competition = () => competitionRobot(uiLang.value)
 const systemcore = () => systemcoreRobot(uiLang.value)
 const virtual = () => virtualRobot(uiLang.value)
 // Puts another project on the canvas and shows it whole. It asks only when the open one could not be kept.
@@ -133,7 +133,7 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
             <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(subsystems)">{{ L('Örnek: Shooter ve intake', 'Example: Shooter and intake') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(competition)">{{ L('Örnek: Systemcore yarışma robotu', 'Example: Systemcore competition robot') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(systemcore)">{{ L('Örnek: Systemcore robotu (2027)', 'Example: Systemcore robot (2027)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="askNew(virtual)">{{ L('Örnek: Sanal kablolu robot', 'Example: Virtual-wire robot') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuSeparator />

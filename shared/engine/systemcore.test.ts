@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { catalog } from '../catalog'
 import { buildGuide, guideMarkdown } from '../guide'
+import { routeAll } from '../routeAll'
 import { addWire, parseProject } from '../project'
 import type { PortRef, Project, ProjectNode } from '../project'
 import { dropWire, referenceRobot, setSlot } from './fixtures'
 import { suggestFuses } from './fuses'
+import { competitionRobot } from './guideSchematics'
+import { litStrips } from './lit'
 import { systemcoreRobot } from './systemcoreFixtures'
 import { validate } from './validate'
 
@@ -31,6 +34,14 @@ test('the Systemcore robot has only the season notice, and it does not block', (
   expect(f[0]!.message).toContain('2026')
   expect(validate(systemcoreRobot('en'), 'en')[0]!.message).toContain('not legal in official 2026 matches')
   expect(p.wires.every(w => !w.waypoints.length)).toBe(true)
+  expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
+})
+
+test.each(['tr', 'en'] as const)('the competition robot (%s) has only the season notice, lights its strip and lays out', (lang) => {
+  const p = competitionRobot(lang)
+  expect(validate(p, lang).map(x => [x.severity, x.rule, x.nodeIds])).toEqual([['warning', 'R701', ['sc']]])
+  expect([...litStrips(p)]).toEqual(['strip'])
+  expect(routeAll(p).size).toBe(p.wires.filter(w => !w.virtual).length)
   expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
 })
 

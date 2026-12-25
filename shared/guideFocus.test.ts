@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { referenceRobot, subsystemRobot, swerveRobot } from './engine/fixtures'
-import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import { competitionRobot, kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
 import { buildGuide } from './guide'
 import { calloutText, currentItem, hasFocus, itemFocus, itemOrdinal, moveItem, nextAfterTick } from './guideFocus'
 
@@ -46,7 +46,7 @@ test('callout text names the action, colour, gauge and strip length', () => {
 })
 
 describe('every item points at something on the canvas, or says it has nothing to show', () => {
-  const all = [['reference', referenceRobot], ['swerve', swerveRobot], ['subsystem', subsystemRobot], ['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot]] as const
+  const all = [['reference', referenceRobot], ['swerve', swerveRobot], ['subsystem', subsystemRobot], ['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot], ['competition', competitionRobot]] as const
   test.each(all)('%s', (_, make) => {
     const p = make()
     for (const it of buildGuide(p).flatMap(s => s.items)) {

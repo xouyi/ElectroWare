@@ -260,3 +260,106 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
   for (const z of p.zones!) p = setVirtual(p, outgoingWires(p, nodesInZone(p, z.id)).map(w => w.id), true)
   return p
 }
+
+/**
+ * Systemcore competition robot: four Kraken X60 drive, two Kraken X44 shooter with a CANrange, Talon FXS + Minion arm with
+ * an encoder and two limit switches, SPARK MAX + NEO intake with a break beam and an MZ80, a CANdle with an LED strip,
+ * Limelight 4 and Pigeon 2. One CAN chain on S0; every wire that leaves a zone is virtual.
+ */
+export function competitionRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  const b = builder(lang, L('Systemcore yarışma robotu', 'Systemcore competition robot'))
+  const slots = { ...Object.fromEntries(['00', '01', '02', '03', '10', '11', '12', '13'].map(n => [`ch${n}`, 40])),
+    ...Object.fromEntries(['09', '20', '21', '22', '23'].map(n => [`ch${n}`, 10])) }
+  // Middle: power and control.
+  b.node('pdh', 'pdh', 56, 34, { termination: true, canId: 1, slots })
+  b.node('sc', 'systemcore', 50, 6)
+  b.node('radio', 'radio', 78, 4)
+  b.node('rsl', 'rsl', 32, 6)
+  b.node('ll', 'limelight_4', 80, 22, { label: 'Limelight 4' })
+  b.node('pg', 'pigeon2', 38, 22, { canId: 50, label: L('Jiroskop', 'Gyro') })
+  b.node('vrm', 'vrm', 80, 40)
+  b.node('bat', 'battery', 30, 78)
+  b.node('brk', 'main_breaker', 62, 70)
+  // Drivetrain.
+  const drive = [['lf', L('Sol ön', 'Front left'), 0, 30], ['lb', L('Sol arka', 'Back left'), 0, 48],
+    ['rb', L('Sağ arka', 'Back right'), 14, 48], ['rf', L('Sağ ön', 'Front right'), 14, 30]] as const
+  drive.forEach(([k, name, x, y], i) => b.node(k, 'kraken_x60', x, y, { canId: 11 + i, label: L(`${name} sürüş`, `${name} drive`) }))
+  // Shooter.
+  b.node('sh_top', 'kraken_x44', 108, 4, { canId: 21, label: L('Shooter üst', 'Shooter top') })
+  b.node('sh_bot', 'kraken_x44', 122, 4, { canId: 22, label: L('Shooter alt', 'Shooter bottom') })
+  b.node('range', 'canrange', 115, 15, { canId: 23, label: 'CANrange' })
+  // Arm.
+  b.node('fxs', 'talon_fxs', 108, 38, { canId: 41, label: L('Kol sürücüsü', 'Arm controller') })
+  b.node('minion', 'minion', 126, 38, { label: L('Kol motoru', 'Arm motor') })
+  b.node('enc', 'through_bore_encoder', 108, 52, { label: L('Kol enkoderi', 'Arm encoder') })
+  b.node('mag', 'rev_magnetic_limit', 126, 51, { label: L('Alt limit (manyetik)', 'Bottom limit (magnetic)') })
+  b.node('lim', 'limit_switch', 127, 60, { label: L('Üst limit', 'Top limit') })
+  // Intake.
+  b.node('in_sm', 'spark_max', 108, 76, { canId: 31, label: L('Intake sürücü', 'Intake controller') })
+  b.node('in_neo', 'neo', 126, 74, { label: L('Intake motoru', 'Intake motor') })
+  b.node('beam', 'ir_break_beam', 108, 87, { label: 'Break beam' })
+  b.node('mz', 'mz80', 126, 88, { label: 'MZ80' })
+  // Lights.
+  b.node('candle', 'candle', 80, 76, { canId: 51, label: 'CANdle' })
+  b.node('strip', 'led_strip', 80, 92, { label: L('LED şerit', 'LED strip') })
+
+  b.main('bat', 'brk', 'pdh')
+  b.wire(['pdh', 'ch20_pos'], ['sc', 'pos'], { paired: true, awg: 20 })
+  b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch22_pos'], ['vrm', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch23_pos'], ['candle', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch09_pos'], ['ll', 'pos'], { paired: true, awg: 18 })
+  const motors = [['ch10', 'lf'], ['ch11', 'lb'], ['ch12', 'rb'], ['ch13', 'rf'], ['ch00', 'sh_top'], ['ch01', 'sh_bot'], ['ch02', 'fxs'], ['ch03', 'in_sm']] as const
+  for (const [ch, id] of motors) b.wire(['pdh', `${ch}_pos`], [id, 'pos'], { paired: true })
+  for (const ph of ['a', 'b', 'c']) {
+    b.wire(['fxs', ph], ['minion', ph])
+    b.wire(['in_sm', ph], ['in_neo', ph])
+  }
+  b.wire(['fxs', 'jst'], ['minion', 'jst'])
+  b.wire(['sc', 'ethernet'], ['radio', 'rio'])
+  b.wire(['ll', 'ethernet'], ['radio', 'aux1'])
+  b.rsl('sc', 'rsl')
+  // VRM: Pigeon and CANrange on 12 V, MZ80 and the break beam emitter on 5 V.
+  const vrm = (out: string, to: string, pos = 'pos', neg = 'neg', pair = '') => {
+    b.wire(['vrm', `${out}_pos${pair}`], [to, pos], { awg: 22 })
+    b.wire(['vrm', `${out}_neg${pair}`], [to, neg], { awg: 22 })
+  }
+  vrm('out_12v_2a', 'pg')
+  vrm('out_12v_2a', 'range', 'pos', 'neg', '_2')
+  vrm('out_5v_2a', 'mz')
+  vrm('out_5v_2a', 'beam', 'tx_pos', 'tx_neg', '_2')
+  // Smart I/O: signal, then 3.3 V and ground on the same header.
+  const io = (n: number, id: string, signal: string, neg = 'neg', pos?: string) => {
+    b.wire(['sc', `io${n}`], [id, signal])
+    b.wire(['sc', `io${n}_gnd`], [id, neg])
+    if (pos) b.wire(['sc', `io${n}_3v3`], [id, pos])
+  }
+  io(0, 'enc', 'abs', 'neg', 'pos')
+  io(1, 'mag', 'out', 'neg', 'pos')
+  io(2, 'lim', 'no', 'com')
+  io(3, 'beam', 'out', 'neg', 'pos')
+  b.wire(['sc', 'io4'], ['mz', 'out'])
+  // LED strip: 5 V, data and ground all from the CANdle.
+  b.wire(['candle', 'out_5v_pos'], ['strip', 'pos'])
+  b.wire(['candle', 'dout'], ['strip', 'din'])
+  b.wire(['candle', 'out_5v_neg'], ['strip', 'neg'])
+  // CAN S0: Systemcore (120 ohm inside) -> gyro -> drive -> CANdle -> shooter -> CANrange -> arm -> intake -> PDH (terminated).
+  let last: [string, string] = ['sc', '_s0']
+  for (const [id, into, out] of [['pg', '_1', '_2'], ...drive.map(([k]) => [k, '_1', '_2'] as const), ['candle', '_1', '_2'],
+    ['sh_top', '_1', '_2'], ['sh_bot', '_1', '_2'], ['range', '', ''], ['fxs', '', ''], ['in_sm', '_1', '_2'], ['pdh', '_1', '_2']] as const) {
+    b.can(last[0], last[1], id, into)
+    last = [id, out]
+  }
+
+  let p = b.p
+  p = addZone(p, { name: L('Sürüş', 'Drivetrain'), description: L('Dört Kraken X60', 'Four Kraken X60'), x: -6, y: 26, w: 34, h: 36, color: 'blue' })
+  p = addZone(p, { name: 'Shooter', description: L('İki Kraken X44, mesafeyi CANrange ölçer', 'Two Kraken X44, a CANrange measures distance'), x: 102, y: -2, w: 34, h: 28, color: 'red' })
+  p = addZone(p, { name: L('Kol', 'Arm'), description: L('Talon FXS + Minion, enkoder ve iki limit anahtarı', 'Talon FXS + Minion, encoder and two limit switches'), x: 102, y: 32, w: 38, h: 34, color: 'violet' })
+  p = addZone(p, { name: 'Intake', description: L('SPARK MAX + NEO, break beam ve MZ80 oyun parçasını görür', 'SPARK MAX + NEO, break beam and MZ80 see the game piece'), x: 102, y: 70, w: 40, h: 26, color: 'green' })
+  p = addZone(p, { name: L('Işıklar', 'Lights'), description: L('CANdle ve adreslenebilir şerit', 'CANdle and addressable strip'), x: 76, y: 71, w: 20, h: 27, color: 'amber' })
+  p = addNote(p, { text: L('Alan dışına çıkan kablolar sanal: etikete çift tıkla, karşı uca git. CAN tek zincir: Systemcore S0 ile başlar, PDH\'de biter.', 'Wires leaving a zone are virtual: double-click a tag to jump to the other end. CAN is one chain: it starts at Systemcore S0 and ends at the PDH.'), x: -6, y: 4, w: 24, h: 12 })
+  p = addNote(p, { text: L('Smart I/O 3,3V verir: MZ80 ve break beam vericisi 5V\'u VRM\'den alır. LED şeridi CANdle besler ve sürer.', 'Smart I/O supplies 3.3 V: the MZ80 and the break beam emitter get 5 V from the VRM. The CANdle feeds and drives the LED strip.'), x: -6, y: 66, w: 24, h: 10, color: 'cyan' })
+  for (const z of p.zones!) p = setVirtual(p, outgoingWires(p, nodesInZone(p, z.id)).map(w => w.id), true)
+  return p
+}
