@@ -16,9 +16,9 @@ export const krakenX44: DeviceDef = {
   name: 'Kraken X44 (Talon FX)',
   shortName: 'Kraken X44',
   description: 'Kraken X44: içinde Talon FX sürücüsü olan kısa fırçasız motor; ayrı bir motor sürücüsü gerekmez.',
-  hint: "V+ ve V− uçlarını PDH'de kendi sigortalı kanalına bağla. CAN zinciri 1. CANH/CANL çiftinden girer, 2. çiftten sonraki cihaza çıkar.",
+  hint: "V+ ve V− uçlarını PD'de kendi sigortalı kanalına bağla. CAN zinciri 1. CANH/CANL çiftinden girer, 2. çiftten sonraki cihaza çıkar.",
   descriptionEn: 'Kraken X44: short brushless motor with a built-in Talon FX; no separate motor controller needed.',
-  hintEn: 'Give V+ and V− their own fused PDH channel. The CAN chain comes in on the first CANH/CANL pair and leaves from the second.',
+  hintEn: 'Give V+ and V− their own fused PD channel. The CAN chain comes in on the first CANH/CANL pair and leaves from the second.',
   category: 'motor',
   width: 6, // 44 mm diameter, seen from the rear
   height: 7, // about 49 mm including the terminal area below the round cap

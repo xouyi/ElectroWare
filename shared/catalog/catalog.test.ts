@@ -108,3 +108,11 @@ test('every slot centre lies inside its body with a margin', () => {
     expect({ d: d.id, s: s.id, in: s.x >= 1 && s.x <= d.width - 1 && s.y >= 1 && s.y <= d.height - 1 }).toEqual({ d: d.id, s: s.id, in: true })
   }
 })
+
+test('pdp2: 24 unswitched 40A breaker channels and no CAN', () => {
+  const pdp2 = catalog.pdp2!
+  expect(pdp2.slots!.map(s => s.id)).toEqual(catalog.pdh!.slots!.map(s => s.id))
+  expect(pdp2.slots!.every(s => s.type === 'ato' && s.maxAmps === 40 && !s.switched)).toBe(true)
+  expect(pdp2.canTermination).toBeUndefined()
+  expect(pdp2.ports.some(p => p.kind === 'can_h' || p.kind === 'can_l')).toBe(false)
+})

@@ -23,9 +23,9 @@ export const systemcore: DeviceDef = {
   id: 'systemcore',
   name: 'Systemcore',
   description: "Limelight Systemcore: roboRIO'nun yerini alan ana bilgisayar. 5 CAN hattı, 6 Smart I/O, 4 USB, Ethernet ve dahili IMU. 2027 FRC sezonunda tek yasal kontrolcü; 2026 resmi maçlarında kullanılamaz.",
-  hint: "PWR + ve - uçlarını regülatörsüz, PDH'de kendi kanalına bağla. Ethernet radyonun RIO portuna, CAN zinciri S0'dan PDH'ye, RSL + ve - lambaya. Smart I/O 3,3V verir, 5V değil.",
+  hint: "PWR + ve - uçlarını regülatörsüz, PD'de kendi kanalına bağla. Ethernet radyonun RIO portuna, CAN zinciri S0'dan başlar, RSL + ve - lambaya. Smart I/O 3,3V verir, 5V değil.",
   descriptionEn: 'Limelight Systemcore: the main computer that replaces the roboRIO. 5 CAN buses, 6 Smart I/O, 4 USB, Ethernet and a built-in IMU. The only legal FRC controller in 2027; not legal in official 2026 matches.',
-  hintEn: 'Feed PWR + and - from its own PDH channel, no regulator. Ethernet to the radio RIO port, the CAN chain from S0 to the PDH, RSL + and - to the lamp. Smart I/O supplies 3.3 V, not 5 V.',
+  hintEn: 'Feed PWR + and - from its own PD channel, no regulator. Ethernet to the radio RIO port, the CAN chain starts at S0, RSL + and - to the lamp. Smart I/O supplies 3.3 V, not 5 V.',
   category: 'control',
   width: 17, // 135.5 mm
   height: 9, // 71.5 mm

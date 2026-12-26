@@ -14,9 +14,9 @@ export const networkSwitch: DeviceDef = {
   id: 'network_switch',
   name: 'Brainboxes SW-005 Ethernet Switch',
   description: 'Brainboxes SW-005: radyonun portları yetmediğinde Ethernet cihazlarını çoğaltan 5 portlu switch.',
-  hint: "Gücü PDH'de küçük sigortalı bir kanaldan al (5–30V). Bir portu radyonun AUX portuna, diğerlerini kamera gibi cihazlara tak.",
+  hint: "Gücü PD'de küçük sigortalı bir kanaldan al (5–30V). Bir portu radyonun AUX portuna, diğerlerini kamera gibi cihazlara tak.",
   descriptionEn: 'Brainboxes SW-005: a 5-port switch for when the radio has too few Ethernet ports.',
-  hintEn: 'Power it from a small fused PDH channel (5–30V). One port goes to a radio AUX port, the others to devices such as cameras.',
+  hintEn: 'Power it from a small fused PD channel (5–30V). One port goes to a radio AUX port, the others to devices such as cameras.',
   shortName: 'ETH switch',
   category: 'control',
   width: 13, // 100.8 mm

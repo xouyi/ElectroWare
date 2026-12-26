@@ -22,14 +22,15 @@ function wire(p: Project, a: PortRef, b: PortRef, paired = false): Project {
   return next
 }
 
-/** Battery, breaker, PDH, controller, radio and RSL, with CAN from the controller to the terminated PDH. Validates clean. */
-export function baseRobot(skipCan = false, controller = 'roborio'): Project {
+/** Battery, breaker, PD (a PDH unless `pd` says otherwise), controller, radio and RSL, with CAN from the controller to the terminated PDH. Validates clean. */
+export function baseRobot(skipCan = false, controller = 'roborio', pd = 'pdh'): Project {
+  const pdCan = catalog[pd]!.ports.some(x => x.kind === 'can_h')
   let p: Project = {
     ...emptyProject(),
     name: 'Deneme robotu',
     nodes: [
       node('bat', 'battery', 0, 60), node('brk', 'main_breaker', 30, 58),
-      node('pdh', 'pdh', 50, 20, { termination: true, canId: 1, slots: { ch20: 10, ch21: 10 } }),
+      node('pdh', pd, 50, 20, { ...(pdCan ? { termination: true, canId: 1 } : {}), slots: { ch20: 10, ch21: 10 } }),
       node('rio', controller, 10, 0), node('radio', 'radio', 10, 24), node('rsl', 'rsl', 30, 26),
     ],
   }
@@ -42,7 +43,7 @@ export function baseRobot(skipCan = false, controller = 'roborio'): Project {
   p = wire(p, ['rio', 'rsl_s'], ['rsl', 'lb'])
   p = wire(p, ['rio', 'rsl_gnd'], ['rsl', 'n'])
   p = wire(p, ['rsl', 'la'], ['rsl', 'lb'])
-  if (!skipCan) for (const s of ['h', 'l']) p = wire(p, ['rio', catalog[controller]!.ports.find(x => x.kind === `can_${s}`)!.id], ['pdh', `can_${s}_1`])
+  if (!skipCan && pdCan) for (const s of ['h', 'l']) p = wire(p, ['rio', catalog[controller]!.ports.find(x => x.kind === `can_${s}`)!.id], ['pdh', `can_${s}_1`])
   return p
 }
 
@@ -131,6 +132,7 @@ function powered(p: Project, d: DeviceDef, id: string): Project {
 export function deviceRobot(deviceId: string, controller = 'spark_max'): Project {
   const d = catalog[deviceId]!
   if (deviceId in IN_BASE) return baseRobot()
+  if (d.role === 'pd') return baseRobot(false, 'roborio', deviceId)
   if (d.role === 'controller') return baseRobot(false, deviceId)
   if (d.role === 'junction') return throughJunction(d)
   const hasCan = portsOf(d, 'can_h').length > 0

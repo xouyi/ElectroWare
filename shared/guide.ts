@@ -40,6 +40,7 @@ import type { Lang, Tr } from './i18n'
 export interface GuideSource { id: string; title: string; en: string; url: string }
 export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'rev-pdh-wiring', title: 'REV PDH: kablolama (WAGO kol/düğme soyma uzunlukları)', en: 'REV PDH: wiring (WAGO lever/button strip lengths)', url: 'https://docs.revrobotics.com/ion-control/pdh/gs/wiring' },
+  { id: 'ctre-pdp2', title: 'CTRE PDP 2.0 kullanım kılavuzu (kollu WAGO, 3/8 in soyma; M6 giriş cıvatası en çok 2,5 Nm)', en: 'CTRE PDP 2.0 user guide (lever WAGO, strip 3/8 in; M6 input bolt 2.5 Nm at most)', url: 'https://ctre.download/files/user-manual/PDP%202.0%20User\'s%20Guide.pdf' },
   { id: 'rev-mpm-specs', title: 'REV MPM: teknik özellikler', en: 'REV MPM: specifications', url: 'https://docs.revrobotics.com/ion-control/mpm/specs' },
   { id: 'wago-221-4', title: 'WAGO 221-412 ürün sayfası (soyma 11 mm)', en: 'WAGO 221-412 product page (strip 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-412' },
   { id: 'wago-221-2411', title: 'WAGO 221-2411 ürün sayfası (soyma 11 mm)', en: 'WAGO 221-2411 product page (strip 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-2411' },
@@ -128,6 +129,8 @@ const FACTS: Row[] = [
   { dev: /^pdh$/, port: /^ch(0\d|1\d)_/, stripMm: 12, stripIn: 0.5, act: LEVER, src: 'rev-pdh-wiring' },
   { dev: /^pdh$/, port: /^(ch2\d_|can_)/, stripMm: 8, stripIn: 0.35, act: PUSH, src: 'rev-pdh-wiring' },
   { dev: /^pdh$/, port: /^main_/, stripMm: 20, stripIn: 0.75, act: LEVER, src: 'rev-pdh-wiring' },
+  { dev: /^pdp2$/, port: /^ch/, stripMm: 9.5, stripIn: 0.375, act: LEVER, src: 'ctre-pdp2' },
+  { dev: /^pdp2$/, port: /^main_/, act: ['halka terminal, M6 cıvatayı sık (en çok 2,5 Nm)', 'ring terminal, tighten the M6 bolt (2.5 Nm at most)'], src: 'ctre-pdp2' },
   { dev: /^mpm$/, port: /^(pos|neg)$/, stripMm: 12, stripIn: 0.5, src: 'rev-mpm-specs' },
   { dev: /^mpm$/, stripMm: 8, stripIn: 0.33, act: LEVER, src: 'rev-mpm-specs' },
   { dev: /^wago_221_6/, stripMm: 12, act: LEVER, src: 'wago-221-6' },
@@ -394,8 +397,9 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     ...(rest.length ? [textItem('mount', 'rest', listed(zoneGroups.length ? L('Diğer parçaları şasiye sabitle: ', 'Bolt the other parts to the frame: ') : L('Parçaları şasiye sabitle: ', 'Bolt the parts to the frame: '), rest), ...rest)] : []),
   ], L('Kabloya başlamadan önce bütün parçaları yerine vidala; CAN sonlandırıcı zincirin son cihazına takılır.', 'Bolt every part in place before wiring; the CAN terminator goes on the last device of the chain.'), p.nodes.map(n => n.id))
 
+  const pd = names.get(ofRole('pd')[0] ?? '') ?? 'PD'
   add('main', L('Akü, ana şalter ve dağıtım kartı girişi', 'Battery, main breaker and distribution input'), wireItems('main', wiresOf('main')),
-    L('Akü + → şalter BATT, şalter AUX → PDH +, akü − → PDH −; hepsi en az 6 AWG.', 'Battery + → breaker BATT, breaker AUX → PDH +, battery − → PDH −; all at least 6 AWG.'))
+    L(`Akü + → şalter BATT, şalter AUX → ${pd} +, akü − → ${pd} −; hepsi en az 6 AWG.`, `Battery + → breaker BATT, breaker AUX → ${pd} +, battery − → ${pd} −; all at least 6 AWG.`))
 
   const pdNodes = nodesWhere(d => d.role === 'pd' || d.role === 'sub_pd').sort((a, b) => Number(roleOf(b.id) === 'pd') - Number(roleOf(a.id) === 'pd'))
   add('fuses', L('Sigorta ve şalterleri tak', 'Install fuses and breakers'), pdNodes.flatMap((n) => {

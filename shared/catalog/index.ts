@@ -21,6 +21,7 @@ import { neo } from './devices/neo'
 import { neo550 } from './devices/neo_550'
 import { neoVortex } from './devices/neo_vortex'
 import { pdh } from './devices/pdh'
+import { pdp2 } from './devices/pdp2'
 import { pigeon2 } from './devices/pigeon2'
 import { radio } from './devices/radio'
 import { revColorV3 } from './devices/rev_color_v3'
@@ -47,7 +48,7 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
   d.role === 'junction' || d.role === 'terminator' ? 'connection' : d.category
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
-  [battery, mainBreaker, pdh, vrm, mpm, roborio, systemcore, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
+  [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
     mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion]
     .map(d => [d.id, d]),

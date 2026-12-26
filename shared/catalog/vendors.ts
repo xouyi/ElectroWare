@@ -7,6 +7,7 @@ const VENDORS: Record<string, string> = {
   limelight_4: 'Limelight Vision',
   network_switch: 'Brainboxes',
   pdh: 'REV Robotics',
+  pdp2: 'CTR Electronics',
   vrm: 'CTR Electronics',
   mpm: 'REV Robotics',
   roborio: 'National Instruments',

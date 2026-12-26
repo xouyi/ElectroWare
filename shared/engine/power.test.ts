@@ -3,6 +3,8 @@ import { addWire, emptyProject, removeNode } from '../project'
 import type { PortRef, Project } from '../project'
 import { dropWire, referenceRobot, setSlot, setWire, swerveRobot } from './fixtures'
 import { validate } from './validate'
+import { baseRobot } from '../catalog/testProject'
+import { buildGuide } from '../guide'
 
 const rules = (p: Project) => validate(p).map(f => f.rule)
 const withWago = (p: Project, id: string): Project =>
@@ -161,4 +163,11 @@ test('a WAGO on a circuit with a breaker above its rating gets a warning', () =>
   const msgs = (device: string) => validate(spliced(device)).filter(f => f.message.includes('WAGO'))
   expect(msgs('wago').length).toBe(1) // 40 A breaker through a 32 A 221-413
   expect(msgs('wago_221_613').length).toBe(0) // 41 A part
+})
+
+test('a robot on a PDP 2.0 validates like one on a PDH', () => {
+  const found = (pd: string) => validate(baseRobot(false, 'roborio', pd)).map(f => `${f.severity} ${f.rule}`)
+  expect(found('pdp2')).toEqual(found('pdh'))
+  const step = buildGuide(baseRobot(false, 'roborio', 'pdp2'), 'en').find(s => s.id === 'main')!
+  expect(step.intro).toContain('PDP 2.0 +')
 })
