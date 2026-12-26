@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // The symbol beside the wordmark. The yellow mark is unreadable on a light ground, so the light theme takes the tile version.
+// Above 32 px the logo rules ask for the full cut, not the small one (thicker strokes).
+const props = defineProps<{ large?: boolean }>()
 const { theme } = useElfTheme<string>()
+const file = computed(() => `/brand/electroware-${theme.value === 'seaelf' ? 'icon' : 'symbol'}${props.large ? '' : '-small'}${theme.value === 'seaelf' ? '' : '-color'}.svg`)
 </script>
 
 <template>
-  <img :src="theme === 'seaelf' ? '/brand/electroware-icon-small.svg' : '/brand/electroware-symbol-small-color.svg'" alt="" width="24" height="24" class="size-6 shrink-0">
+  <img :src="file" alt="" :width="large ? 40 : 24" :height="large ? 40 : 24" class="shrink-0" :class="large ? 'size-10' : 'size-6'">
 </template>

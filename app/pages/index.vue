@@ -64,10 +64,10 @@ useSeoMeta({
   <div class="overflow-x-clip">
     <header class="border-b border-border">
       <div class="wrap flex items-center gap-1 py-2 sm:gap-2">
-        <div class="mr-auto flex items-center gap-2">
-          <BrandMark />
+        <div class="mr-auto flex items-center gap-2.5">
+          <BrandMark large />
           <p class="flex flex-col leading-tight">
-            <span class="font-semibold text-primary">ElectroWare</span>
+            <span class="text-lg font-semibold text-primary">ElectroWare</span>
             <span class="text-[11px] text-muted-foreground">{{ t.credit }}</span>
           </p>
         </div>
