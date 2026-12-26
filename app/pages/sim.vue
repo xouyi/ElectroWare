@@ -137,7 +137,7 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
   <MobileGuide v-if="!wide" class="print:hidden" />
 
   <div v-else class="flex h-dvh flex-col print:hidden">
-    <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border px-4">
+    <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
       <span class="flex items-center gap-2">
         <BrandMark />
         <span class="flex flex-col leading-none">
@@ -173,12 +173,10 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
           <ElfDropdownMenuContent align="end" class="max-h-[80dvh] w-64">
             <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Örnek: Swerve şasi', 'Example: Swerve chassis') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(competition)">{{ L('Örnek: Systemcore yarışma robotu', 'Example: Systemcore competition robot') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(systemcore)">{{ L('Örnek: Systemcore robotu (2027)', 'Example: Systemcore robot (2027)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(virtual)">{{ L('Örnek: Sanal kablolu robot', 'Example: Virtual-wire robot') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
+            <ElfDropdownMenuItem @select="saveProject">{{ L('Kaydet: Proje (JSON)', 'Save: Project (JSON)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
             <template v-if="recents.length">
+              <ElfDropdownMenuSeparator />
               <ElfDropdownMenuLabel>{{ L('Son projeler', 'Recent projects') }}</ElfDropdownMenuLabel>
               <div v-for="r in recents" :key="r.id" class="flex items-stretch">
                 <ElfDropdownMenuItem class="min-w-0 flex-1 flex-col items-start gap-0" :title="r.name" @select="ask(() => openRecent(r.id))">
@@ -189,20 +187,37 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
                   <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
                 </ElfDropdownMenuItem>
               </div>
-              <ElfDropdownMenuSeparator />
             </template>
-            <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuLabel>{{ L('Dışa aktar', 'Export') }}</ElfDropdownMenuLabel>
+          </ElfDropdownMenuContent>
+        </ElfDropdownMenu>
+        <ElfDropdownMenu>
+          <ElfDropdownMenuTrigger as-child>
+            <ElfButton variant="outline" size="sm">{{ L('Örnekler', 'Examples') }}</ElfButton>
+          </ElfDropdownMenuTrigger>
+          <ElfDropdownMenuContent align="end" class="w-64">
+            <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Swerve şasi', 'Swerve chassis') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(competition)">{{ L('Systemcore yarışma robotu', 'Systemcore competition robot') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(systemcore)">{{ L('Systemcore robotu (2027)', 'Systemcore robot (2027)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="askNew(virtual)">{{ L('Sanal kablolu robot', 'Virtual-wire robot') }}</ElfDropdownMenuItem>
+          </ElfDropdownMenuContent>
+        </ElfDropdownMenu>
+        <ElfDropdownMenu>
+          <ElfDropdownMenuTrigger as-child>
+            <ElfButton variant="outline" size="sm">{{ L('Dışa aktar', 'Export') }}</ElfButton>
+          </ElfDropdownMenuTrigger>
+          <ElfDropdownMenuContent align="end" class="w-64">
+            <ElfDropdownMenuLabel>{{ L('Resim', 'Picture') }}</ElfDropdownMenuLabel>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">{{ L('PNG (açık zemin)', 'PNG (light background)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">{{ L('SVG (açık zemin)', 'SVG (light background)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="print">{{ L('Yazdır / PDF', 'Print / PDF') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="printSheets">{{ L('Alt sistem sayfaları (PDF)', 'Subsystem sheets (PDF)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem :disabled="!project.wires.length" @select="printLabels">{{ L('Kablo etiketleri (PDF)', 'Wire labels (PDF)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuSeparator />
+            <ElfDropdownMenuLabel>{{ L('Yazdır / PDF', 'Print / PDF') }}</ElfDropdownMenuLabel>
+            <ElfDropdownMenuItem @select="print">{{ L('Şema ve rehber', 'Diagram and guide') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem @select="printSheets">{{ L('Alt sistem sayfaları', 'Subsystem sheets') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem :disabled="!project.wires.length" @select="printLabels">{{ L('Kablo etiketleri', 'Wire labels') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuSeparator />
             <ElfDropdownMenuItem @select="saveBom">{{ L('Malzeme listesi (CSV)', 'Parts list (CSV)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="saveProject">{{ L('Proje (JSON)', 'Project (JSON)') }}</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
         </ElfDropdownMenu>
         <SettingsDialog />

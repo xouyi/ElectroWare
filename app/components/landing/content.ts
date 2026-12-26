@@ -99,7 +99,7 @@ export const content: Record<Lang, Content> = {
     theme: { title: 'Ekranda koyu, kâğıtta açık', text: 'Temayı tek düğmeyle değiştir. Şemayı açık zeminle de dışa aktarabilirsin.', alt: 'Aynı swerve şasi devresi, koyu ve açık temada.', dark: 'Koyu', light: 'Açık', compare: 'Koyu ve açık temayı karşılaştırmak için sürükle' },
     export: {
       title: 'Tarayıcıdan dışarı al',
-      text: 'Hepsi Dosya menüsünde.',
+      text: 'Hepsi Dışa aktar menüsünde.',
       formats: [
         ['PNG, SVG', 'Şemanın kendisi, koyu ya da açık zeminde.'],
         ['PDF', 'Yazdırma sayfası: şema, parça listesi, toplam kablo ve güç kanalları.'],
@@ -198,7 +198,7 @@ export const content: Record<Lang, Content> = {
     theme: { title: 'Dark on screen, light on paper', text: 'One button switches the theme. The diagram can be exported on a light background too.', alt: 'The same swerve chassis circuit in the dark and the light theme.', dark: 'Dark', light: 'Light', compare: 'Drag to compare the dark and light theme' },
     export: {
       title: 'Take it out of the browser',
-      text: 'All of it is in the File menu.',
+      text: 'All of it is in the Export menu.',
       formats: [
         ['PNG, SVG', 'The diagram itself, on a dark or a light background.'],
         ['PDF', 'The print sheet: diagram, parts list, total wire and power channels.'],

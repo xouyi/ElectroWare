@@ -31,14 +31,14 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
   Markdown download.
-- **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), project (JSON). All under **File**.
+- **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), all under **Export**; the project (JSON) under **File**.
 - **Subsystem sheets (PDF)**: a printout to hold while wiring one mechanism, A4 landscape. An overview with contents,
   one page per zone (its parts, the power distribution board and controller, every wire drawn, with a wire table), a
   core power and control page, and an electrical checklist to tick by pen. The page footer needs Chrome or Edge 131+.
 - **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
   channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
-- **Examples**: a swerve chassis, a shooter with intake and a virtual-wire robot under **File**; more projects in `examples/en/` and `examples/tr/`
+- **Examples**: a swerve chassis, a shooter with intake and a virtual-wire robot under **Examples**; more projects in `examples/en/` and `examples/tr/`
   (open with **File → Open…**; regenerate with `bun scripts/build-examples.ts`).
 
 It is a study and planning tool: the inspectors and the current game manual have the last word.
@@ -141,7 +141,7 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
   dosyasını indir.
-- **Dosya**: yeni proje, örnekler, aç, paylaş, PNG/SVG/yazdır, malzeme listesi (CSV), proje (JSON).
+- **Dosya**: yeni proje, aç, proje (JSON), paylaş, son projeler. **Örnekler**: hazır robotlar. **Dışa aktar**: PNG/SVG, yazdır, malzeme listesi (CSV).
 - **Paylaşım**: "Dosya → Paylaş" tüm projeyi bağlantının içine koyar. Bağlantıyı telefonda açınca (1024 pikselden dar
   ekran) kurulum rehberi salt okunur görünür.
 
