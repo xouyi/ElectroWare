@@ -69,6 +69,8 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'redux-zinc-v', title: 'Redux Zinc-V: başlangıç (Weidmüller giriş, 5V ve GND pedleri)', en: 'Redux Zinc-V: getting started (Weidmuller input, 5V and GND pads)', url: 'https://reduxroboticsdocs.pages.dev/zinc-v/getting-started' },
   { id: 'photonvision-wiring', title: 'PhotonVision: kablolama (koprosesör güç pinleri, 18-20 AWG)', en: 'PhotonVision: wiring (coprocessor power pins, 18-20 AWG)', url: 'https://docs.photonvision.org/en/latest/docs/quick-start/wiring.html' },
   { id: 'nvidia-orin-nano', title: 'NVIDIA Jetson Orin Nano taşıyıcı kart belgesi (5,5×2,5 mm barrel, orta uç +)', en: 'NVIDIA Jetson Orin Nano carrier board specification (5.5×2.5 mm barrel, centre positive)', url: 'https://developer.nvidia.com/downloads/assets/embedded/secure/jetson/orin_nano/docs/jetson_orin_nano_devkit_carrier_board_specification_sp.pdf' },
+  { id: 'frc-manual-radio', title: 'FRC 2026 oyun kılavuzu, R616/R617/R703 (radyo gücü ve pasif PoE enjektörü)', en: 'FRC 2026 Game Manual, R616/R617/R703 (radio power and passive PoE injector)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
+  { id: 'vivid-radio', title: 'Vivid-Hosting VH-109: radyonun kablolanması (RIO portunda pasif PoE)', en: 'Vivid-Hosting VH-109: wiring your radio (passive PoE on the RIO port)', url: 'https://frc-radio.vivid-hosting.net/overview/wiring-your-radio' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
 ]
 
@@ -150,6 +152,10 @@ const FACTS: Row[] = [
   { dev: /^roborio$/, port: /^i2c/, act: ['4 pinli I2C fişini tak', 'plug in the 4-pin I2C connector'], src: 'ni-pinouts' },
   { dev: /^systemcore$/, port: /^(pos|neg)$/, act: ['Micro-Fit+ güç kablosunu tak', 'plug in the Micro-Fit+ power cable'], src: 'limelight-cables' },
   { dev: /^systemcore$/, port: /^(can_|rsl_|io|i2c)/, act: ['Molex SL fişi tak', 'plug in the Molex SL connector'], src: 'limelight-cables' },
+  { dev: /^poe_injector$/, port: /^(pos|neg)$/, act: ['PD kanalının terminaline tak', 'insert into the PD channel terminal'], src: 'frc-manual-radio' },
+  { dev: /^poe_injector$/, port: /^data$/, act: ['kontrolcünün Ethernet kablosunu sokete tak', 'plug the controller’s Ethernet cable into the socket'], src: 'frc-manual-radio' },
+  { dev: /^poe_injector$/, port: /^poe$/, act: ['fişi yalnız radyonun RIO portuna tak', 'plug only into the radio RIO port'], src: 'vivid-radio' },
+  { dev: /^orange_pi_5$/, port: /^(pos|neg)$/, act: ['güç pinine lehimle ya da konnektörle tak', 'solder to the power pin or use a connector'], src: 'photonvision-wiring' },
   { dev: /^network_switch$/, port: /^(pos|neg)$/, act: ['vidayı sık', 'tighten the screw'], src: 'brainboxes-sw005' },
   { dev: /^kraken_/, act: RING, src: 'wcp-kraken' },
   { dev: /^spark_max$/, port: /^can_/, act: PLUG, src: 'wpilib-wiring' },
@@ -189,7 +195,7 @@ const channelNo = (g: string, L: Tr) => {
 const VRM_ORDER = ['out_12v_2a', 'out_12v_500ma', 'out_5v_2a', 'out_5v_500ma']
 // Which end of a wire comes first when no power source or bus order says so (battery -> breaker -> PD -> ... -> loads).
 const ROLE_RANK: Partial<Record<NonNullable<DeviceDef['role']>, number>> = {
-  battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, converter: 3, controller: 4, radio: 5, motor_controller: 6, motor: 7,
+  battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, converter: 3, controller: 4, poe_injector: 4.5, radio: 5, motor_controller: 6, motor: 7,
 }
 
 export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
@@ -296,7 +302,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     if (f) {
       const src = def(f.sourceNodeId)?.role
       if (src === 'regulator' || src === 'sub_pd' || src === 'converter') return 'regulators'
-      return f.loadNodeIds.some(id => ['controller', 'radio'].includes(def(id)?.role ?? '')) ? 'rio' : 'branches'
+      return f.loadNodeIds.some(id => ['controller', 'radio', 'poe_injector'].includes(def(id)?.role ?? '')) ? 'rio' : 'branches'
     }
     if ([w.from, w.to].some(r => roleOf(r) === 'rsl')) return 'rio'
     if ([w.from, w.to].some(r => ['pd', 'sub_pd', 'regulator', 'converter'].includes(roleOf(r) ?? ''))) return 'branches'

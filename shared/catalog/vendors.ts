@@ -13,6 +13,7 @@ const VENDORS: Record<string, string> = {
   roborio: 'National Instruments',
   systemcore: 'Limelight Vision',
   radio: 'Vivid-Hosting',
+  poe_injector: 'WestCoast Products',
   rsl: 'Allen-Bradley',
   canivore: 'CTR Electronics',
   kraken_x60: 'WestCoast Products / CTR Electronics',
@@ -39,6 +40,7 @@ const VENDORS: Record<string, string> = {
   minion: 'CTR Electronics',
   zinc_v: 'Redux Robotics',
   raspberry_pi_5: 'Raspberry Pi',
+  orange_pi_5: 'Orange Pi',
   jetson_orin_nano: 'NVIDIA',
   arducam_ov9281: 'Arducam',
 }

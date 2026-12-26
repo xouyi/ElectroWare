@@ -25,9 +25,10 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   join in, `Esc` or `I` again leaves. A view only: not saved, shared or exported.
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
-- **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
-  Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5 or Jetson Orin
-  Nano, USB camera), plus good-practice advice. One click fits suggested fuses.
+- **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), roboRIO, radio (12 V input and/or a passive
+  PoE injector) and RSL power,
+  Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5, Orange Pi 5 or
+  Jetson Orin Nano, USB camera), plus good-practice advice. One click fits suggested fuses.
   Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
   yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
@@ -137,8 +138,8 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
   git). Elektriksel olarak aynı kablodur.
 - **İzole et**: parça ya da alan seçip `I`'ya bas (ya da sağ tıkla): onlar, kabloları ve karşı uçlar parlak kalır,
   gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
-- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5 ya da
-  Jetson Orin Nano ve USB kamera. **Systemcore**'lu robotlar için 2027
+- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5, Orange Pi 5 ya da
+  Jetson Orin Nano ve USB kamera. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir. **Systemcore**'lu robotlar için 2027
   önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
@@ -176,6 +177,7 @@ of these manufacturers or by *FIRST*.
 | roboRIO 2.0 (`roborio.webp`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
 | Limelight Systemcore (`systemcore.webp`) | Limelight Vision STEP model (`SYSTEMCORE_SIMPLIFIED_STEP`) | Render from vendor CAD, logos removed |
 | Vivid-Hosting VH-109 Radio (`radio.webp`) | Vivid-Hosting STEP model | Render from vendor CAD |
+| WCP PoE Injector Cable (`poe_injector.webp`) | None (no drawing published) | Own illustration |
 | Robot Signal Light (`rsl.webp`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
 | CTRE CANivore (`canivore.webp`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
 | Kraken X60 (`kraken_x60.webp`) | WestCoast Products rear-end render | Vendor render, markings removed |
@@ -202,6 +204,7 @@ of these manufacturers or by *FIRST*.
 | CTRE CANdle (`candle.webp`) | CTR Electronics CANdle User's Guide | Own illustration |
 | Redux Zinc-V (`zinc_v.webp`) | Redux Zinc-V documentation | Own illustration |
 | Raspberry Pi 5 (`raspberry_pi_5.webp`) | Raspberry Pi documentation | Own illustration |
+| Orange Pi 5 (`orange_pi_5.webp`) | Orange Pi wiki | Own illustration |
 | Jetson Orin Nano (`jetson_orin_nano.webp`) | NVIDIA Jetson Orin Nano Developer Kit User Guide | Own illustration |
 | Arducam OV9281 (`arducam_ov9281.webp`) | Arducam B0332 reseller listing | Own illustration |
 | REV Color Sensor V3 (`rev_color_v3.webp`) | REV datasheet | Own illustration |

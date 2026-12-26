@@ -22,9 +22,11 @@ import { networkSwitch } from './devices/network_switch'
 import { neo } from './devices/neo'
 import { neo550 } from './devices/neo_550'
 import { neoVortex } from './devices/neo_vortex'
+import { orangePi5 } from './devices/orange_pi_5'
 import { pdh } from './devices/pdh'
 import { pdp2 } from './devices/pdp2'
 import { pigeon2 } from './devices/pigeon2'
+import { poeInjector } from './devices/poe_injector'
 import { radio } from './devices/radio'
 import { raspberryPi5 } from './devices/raspberry_pi_5'
 import { revColorV3 } from './devices/rev_color_v3'
@@ -52,9 +54,9 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
   d.role === 'junction' || d.role === 'terminator' ? 'connection' : d.category
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
-  [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
+  [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, poeInjector, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
     mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion,
-    zincV, raspberryPi5, jetsonOrinNano, arducamOv9281]
+    zincV, raspberryPi5, orangePi5, jetsonOrinNano, arducamOv9281]
     .map(d => [d.id, d]),
 )

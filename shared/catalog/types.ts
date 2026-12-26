@@ -58,7 +58,7 @@ export interface DeviceDef {
   slots?: SlotDef[]
   role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
     | 'can_device' | 'junction' | 'terminator' | 'regulator' | 'sub_pd' | 'can_bridge'
-    | 'converter' | 'coprocessor' | 'usb_camera'
+    | 'converter' | 'coprocessor' | 'usb_camera' | 'poe_injector'
   /** Output port groups of a part that is itself fed from the PD: their voltage and current limit in amps. */
   outputs?: { group: string; volts: number; maxAmps: number }[]
   /** First FRC season (year) a robot controller is legal in, when that is after the project's ruleset. */

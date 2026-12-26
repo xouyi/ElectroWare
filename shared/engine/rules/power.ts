@@ -20,7 +20,7 @@ const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
 /** The protection the rules ask for by load: robot controller and radio 10A (R615, R617; for a Systemcore a preview value), a VRM at most 20A (R621). */
-export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, regulator: 20 }
+export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, poe_injector: 10, regulator: 20 }
 /** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
 export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
 // R624: positive red/yellow/white/brown (or black-with-stripe), negative black/blue.
@@ -93,7 +93,10 @@ const mainPath: Rule = ({ project: p, L }) => {
   return out
 }
 
-/** R610 for general loads, R615 for the roboRIO, R616/R617 for the radio. */
+/** A passive PoE injector feeds a radio when its PoE end is cabled to that radio's RIO port. */
+const injects = (p: Project, injector: string, radio: string) => !!wireBetween(p, [injector, 'poe'], [radio, 'rio'])
+
+/** R610 for general loads, R615 for the roboRIO, R616/R617 for the radio and its PoE injector. */
 const supply: Rule = (ctx) => {
   const { L } = ctx
   const { project: p, nets, feeds } = ctx
@@ -108,7 +111,7 @@ const supply: Rule = (ctx) => {
     if (!def || !pos || NOT_LOADS.has(def.role)) continue
     const neg = def.ports.find(x => x.kind === 'power_neg')
     const preview = def.legalFrom !== undefined
-    const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' ? 'R617' : 'R610'
+    const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' || def.role === 'poe_injector' ? 'R617' : 'R610'
     const name = nameOf(p, n.id)
     if (mainNets.has(nets.of([n.id, pos.id]))) {
       out.push(err('R610', L(`${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, `${name} is on the PD main input or directly on the battery; it must be fed from a fused PD channel.`), [n.id]))
@@ -119,11 +122,15 @@ const supply: Rule = (ctx) => {
     const vWired = p.wires.some(w => same(w.from, [n.id, pos.id]) || same(w.to, [n.id, pos.id]))
     if (isHeaderSensor(def) || (def.role !== 'controller' && railOn(ctx, n.id, pos.id) !== undefined) || (def.role === 'can_bridge' && !vWired && usbAttached(p, nets, n.id))) continue
     const mine = feeds.filter(f => f.loadNodeIds.includes(n.id))
+    // R703 allows an injector as a plain data adapter: with its 12 V lead unwired it needs no supply.
+    if (def.role === 'poe_injector' && !vWired) continue
+    // R616: the radio may take its power from the injector alone; the injector's own feed is checked as R617.
+    if (def.role === 'radio' && !vWired && byRole(p, 'poe_injector').some(i => injects(p, i.id, n.id) && feeds.some(f => f.loadNodeIds.includes(i.id)))) continue
     if (!mine.length) {
       // A load on a VRM / MPM output is unfed because that VRM / MPM is not itself on a PD channel (e.g. VRM on an MPM).
       const sub = nets.ports(nets.of([n.id, pos.id])).find(r => r[1] !== 'pos' && ['regulator', 'sub_pd'].includes(defOf(p, r[0])?.role ?? ''))?.[0]
       const hint = sub ? L(` ${nameOf(p, sub)} doğrudan PD'nin bir kanalından beslenmeli; VRM ya da MPM başka bir VRM/MPM çıkışından beslenemez.`, ` ${nameOf(p, sub)} must be fed directly from a PD channel; a VRM or MPM cannot be fed from another VRM/MPM output.`) : ''
-      out.push(err(def.role === 'radio' ? 'R616' : rule, L(`${name} PD'nin sigortalı bir kanalından beslenmiyor.${hint}`, `${name} is not fed from a fused PD channel.${hint}`), [n.id, ...(sub ? [sub] : [])]))
+      out.push(err(def.role === 'radio' || def.role === 'poe_injector' ? 'R616' : rule, L(`${name} PD'nin sigortalı bir kanalından beslenmiyor.${hint}`, `${name} is not fed from a fused PD channel.${hint}`), [n.id, ...(sub ? [sub] : [])]))
       continue
     }
     if (mine.length > 1) {
@@ -149,7 +156,8 @@ const supply: Rule = (ctx) => {
       !fromPd && L(`${nameOf(p, f.sourceNodeId)} üzerinden`, `through ${nameOf(p, f.sourceNodeId)}`),
       f.slot.switched && L('anahtarlı kanalda', 'on the switched channel'),
       f.amps !== LOAD_AMPS[def.role!] && (f.amps === undefined ? L('sigorta yok', 'no fuse') : L(`şu an ${f.amps}A`, `now ${f.amps} A`)),
-      f.loadNodeIds.length > 1 && L('kanalda başka yük var', 'another load on the channel'),
+      // A radio and the injector feeding it are one radio circuit, not two loads.
+      f.loadNodeIds.some(id => id !== n.id && !injects(p, id, n.id) && !injects(p, n.id, id)) && L('kanalda başka yük var', 'another load on the channel'),
     ].filter(Boolean)
     if (problems.length && preview) {
       out.push(warn(rule, L(`${name} için PD'de ayrı, anahtarsız, 10A sigortalı bir kanal kullan (${problems.join(', ')}). 2027 değeri yayınlanmadı; bu, roboRIO'nun 2026 kuralıdır (R615).`, `Give ${name} its own non-switched PD channel with a 10 A fuse (${problems.join(', ')}). The 2027 value is not published; this is the 2026 roboRIO rule (R615).`), [...new Set([...ids, ...f.loadNodeIds])]))
@@ -479,29 +487,39 @@ const controlSystem: Rule = ({ project: p, L }) => [
  */
 const ethernet: Rule = ({ project: p, nets, L }) => {
   const radios = byRole(p, 'radio')
-  if (!radios.length) return []
-  return p.nodes.flatMap((n) => {
+  const injectors = byRole(p, 'poe_injector')
+  // Passive PoE damages whatever is not made for it (REV injector cable docs, Vivid-Hosting wiring guide).
+  const misplugged = injectors.flatMap((i) => {
+    const bad = p.wires.filter(w => [[w.from, w.to], [w.to, w.from]].some(([a, b]) =>
+      same(a!, [i.id, 'poe']) && !(b![1] === 'rio' && defOf(p, b![0])?.role === 'radio')))
+    return bad.map(w => err('iyi-uygulama', L(`${nameOf(p, i.id)} PoE OUT fişi yalnız radyonun RIO portuna takılır; başka bir port ya da cihaz 12V'tan zarar görebilir.`, `The PoE OUT plug of ${nameOf(p, i.id)} goes only into the radio RIO port; the 12 V on it can damage any other port or device.`), [w.from[0], w.to[0]], [w.id]))
+  })
+  if (!radios.length) return misplugged
+  return [...misplugged, ...p.nodes.flatMap((n) => {
     const def = catalog[n.device]
     const eth = def?.ports.filter(x => x.kind === 'ethernet') ?? []
-    if (!def || !eth.length || def.role === 'radio') return []
+    if (!def || !eth.length || def.role === 'radio' || def.role === 'poe_injector') return []
     const name = nameOf(p, n.id)
+    // The radio port the part's own cable reaches, directly or (RIO only) through a PoE injector (R703).
+    const radioPort = () => ['rio', 'aux1', 'aux2'].find(x => radios.some(r => eth.some(q => wireBetween(p, [n.id, q.id], [r.id, x])
+      || (x === 'rio' && injectors.some(i => wireBetween(p, [n.id, q.id], [i.id, 'data']) && injects(p, i.id, r.id))))))
     if (def.legalFrom !== undefined) {
-      const to = ['rio', 'aux1', 'aux2'].find(x => radios.some(r => eth.some(q => wireBetween(p, [n.id, q.id], [r.id, x]))))
+      const to = radioPort()
       if (to === 'rio') return []
       return to
         ? [warn(previewTag(L), L(`${name} Ethernet ucu radyonun AUX portunda; RIO portunu kullan. 2026'da AUX yalnız v1.0 radyoda serbestti (R703), 2027 kuralı yayınlanmadı.`, `The Ethernet port of ${name} is on a radio AUX port; use the RIO port. In 2026 AUX was allowed only on a v1.0 radio (R703); the 2027 rule is not published.`), [n.id, ...radios.map(r => r.id)])]
-        : [err(previewTag(L), L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla bağlı olmalı.`, `The Ethernet port of ${name} must be connected directly to the radio RIO port with one Ethernet cable.`), [n.id, ...radios.map(r => r.id)])]
+        : [err(previewTag(L), L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio RIO port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
     }
     if (def.role === 'controller') {
-      return radios.some(r => eth.some(x => wireBetween(p, [n.id, x.id], [r.id, 'rio'])))
+      return radioPort() === 'rio'
         ? []
-        : [err('R703', L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla bağlı olmalı.`, `The Ethernet port of ${name} must be connected directly to the radio RIO port with one Ethernet cable.`), [n.id, ...radios.map(r => r.id)])]
+        : [err('R703', L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio RIO port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
     }
     const reaches = eth.some(x => nets.ports(nets.of([n.id, x.id])).some(r => defOf(p, r[0])?.role === 'radio'))
     return reaches
       ? []
       : [err('iyi-uygulama', L(`${name} radyoya Ethernet ile bağlı değil: Ethernet kablosunu radyonun AUX1 ya da AUX2 portuna (ya da radyoya bağlı bir switch'e) tak.`, `${name} is not connected to the radio by Ethernet: plug its cable into AUX1 or AUX2 on the radio (or into a switch connected to the radio).`), [n.id])]
-  })
+  })]
 }
 
 /** A junction (WAGO) rated below the breaker of the channel it sits on. */
