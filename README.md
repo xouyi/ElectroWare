@@ -37,6 +37,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Subsystem sheets (PDF)**: a printout to hold while wiring one mechanism, A4 landscape. An overview with contents,
   one page per zone (its parts, the power distribution board and controller, every wire drawn, with a wire table), a
   core power and control page, and an electrical checklist to tick by pen. The page footer needs Chrome or Edge 131+.
+- **Connections**: a table of every part with its CAN ID, the channel and fuse that feed it, and where each of its
+  wires goes; search it, click a part to find it on the canvas. A legend on the canvas names the wire colours.
 - **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
   channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.

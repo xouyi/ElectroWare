@@ -33,6 +33,7 @@ const sheets = shallowRef<{ source: Project; pages: Sheet[]; images: string[] }>
 // The wire labels while they are printed.
 const labels = shallowRef<WireLabel[]>()
 const preparing = ref(false)
+const registryOpen = ref(false)
 const drawing = shallowRef<{ sheet: Sheet; key: number; done: (image: string) => void; fail: (e: unknown) => void }>()
 const { open: guideOpen } = useGuide()
 const { unit } = useSettings()
@@ -164,6 +165,7 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
       <div class="flex items-center gap-2">
         <ElfButton size="sm" @click="runValidation">{{ L('Doğrula', 'Check') }}</ElfButton>
         <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" :aria-pressed="guideOpen" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
+        <ElfButton :variant="registryOpen ? 'default' : 'outline'" size="sm" :aria-pressed="registryOpen" @click="registryOpen = !registryOpen">{{ L('Bağlantılar', 'Connections') }}</ElfButton>
       </div>
       <div class="ml-auto flex items-center gap-2">
         <ElfDropdownMenu>
@@ -229,8 +231,10 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
       <aside class="flex min-h-0 flex-col border-r border-border p-3">
         <PartPalette class="min-h-0 flex-1" />
       </aside>
-      <main class="min-h-0" :aria-label="L('Tuval', 'Canvas')">
+      <main class="relative min-h-0" :aria-label="L('Tuval', 'Canvas')">
         <SimCanvas ref="canvas" />
+        <!-- Laid over the canvas, which stays mounted beneath it. -->
+        <RegistryPanel v-if="registryOpen" class="absolute inset-0 z-20" @focus="registryOpen = false; canvas?.focusNode($event)" />
       </main>
       <aside v-if="guideOpen" class="flex min-h-0 flex-col border-l border-border">
         <GuidePanel class="min-h-0 flex-1" @print="print" />

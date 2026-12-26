@@ -1013,6 +1013,13 @@ function zoomToSelection() {
   if (ids.length) fitView({ nodes: ids, padding: 0.3, maxZoom: 2, duration: 300 })
 }
 const keysOpen = ref(false)
+// The colours a new wire gets by the kind of pin it starts on (shared/project.ts `defaults`); Ethernet has its own jacket.
+const LEGEND = computed(() => [
+  { colors: ['red', 'black'], text: L('12V (+ kırmızı / − siyah)', '12V (+ red / − black)') },
+  { colors: ['yellow', 'green'], text: L('CAN (H sarı / L yeşil)', 'CAN (H yellow / L green)') },
+  { colors: ['ethernet'], text: L('Ethernet (turkuaz)', 'Ethernet (teal)') },
+  { colors: ['white'], text: L('Sinyal, PWM, USB (beyaz)', 'Signal, PWM, USB (white)') },
+])
 const KEYS = computed<[string, string][]>(() => [
   [L('Uca tıkla', 'Click a pin'), L('Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir', 'Start a wire; click empty canvas: corner; click the target pin: finish')],
   [L('Esc / sağ tık', 'Esc / right-click'), L('Çizimi ya da seçimi bırak; sürüklerken: vazgeç, her şey eski yerine döner', 'Drop the drawing or the selection; while dragging: cancel, everything goes back')],
@@ -1202,6 +1209,13 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             <span class="ml-auto shrink-0 font-mono text-muted-foreground">{{ w.awg }} AWG</span>
           </button>
         </div>
+        <!-- What the default wire colours mean. -->
+        <ul v-if="!readonly" data-export-skip data-overlay class="pointer-events-none absolute top-2 left-2 z-10 flex flex-wrap gap-x-4 gap-y-1 border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground">
+          <li v-for="g in LEGEND" :key="g.text" class="flex items-center gap-1.5">
+            <span class="flex flex-col gap-px"><i v-for="c in g.colors" :key="c" class="block h-[3px] w-6 outline outline-1 outline-border" :style="{ background: `var(--color-wire-${c})` }" /></span>
+            {{ g.text }}
+          </li>
+        </ul>
         <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
         <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
           <button type="button" class="px-2 py-1 hover:bg-accent" :title="L('Uzaklaş (−)', 'Zoom out (−)')" :aria-label="L('Uzaklaş', 'Zoom out')" @click="zoomOut({ duration: 150 })">−</button>
