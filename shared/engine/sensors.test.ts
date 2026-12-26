@@ -5,6 +5,8 @@ import { buildGuide } from '../guide'
 import { addWire } from '../project'
 import type { PortRef, Project, ProjectNode } from '../project'
 import { dropWire, referenceRobot, setSlot } from './fixtures'
+import { buildNets } from './nets'
+import { traceFeeds } from './power'
 import { validate } from './validate'
 
 const node = (id: string, device: string, extra: Partial<ProjectNode> = {}): ProjectNode =>
@@ -119,5 +121,52 @@ describe('Talon FXS and Minion', () => {
   })
   test('phase wires carry the Minion colours', () => {
     expect(catalog.minion!.ports.filter(p => p.kind === 'motor_phase').map(p => p.label)).toEqual(['A (red)', 'B (black)', 'C (white)'])
+  })
+})
+
+describe('PhotonVision setup', () => {
+  const PARTS = ['zinc_v', 'raspberry_pi_5', 'jetson_orin_nano', 'arducam_ov9281']
+  test.each(PARTS)('%s wired the normal way has no findings at all', (id) => {
+    expect(validate(deviceRobot(id))).toEqual([])
+  })
+
+  const pi = () => deviceRobot('raspberry_pi_5')
+  const without = (p: Project, ...ports: string[]) => ({ ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => r[0] === 'zzdut' && ports.includes(r[1]))) })
+
+  test('the converter output feeds the Pi at its 4 A rating, without the VRM breaker rule', () => {
+    const p = setSlot(pi(), 'pdh', 'ch22', 40)
+    expect(validate(p).map(f => f.rule)).not.toContain('R621')
+    const feed = traceFeeds(p, buildNets(p)).find(f => f.sourceNodeId === 'reg')!
+    expect([feed.amps, feed.loadNodeIds]).toEqual([4, ['zzdut']])
+  })
+  test('a Pi on 12V or on a roboRIO 5V pin is an error', () => {
+    const bare = without(pi(), 'pos', 'neg')
+    const twelve = setSlot(wire(bare, [['pdh', 'ch02_pos'], ['zzdut', 'pos']], [['pdh', 'ch02_neg'], ['zzdut', 'neg']]), 'pdh', 'ch02', 10)
+    expect(about(twelve, 'zzdut').some(f => f.severity === 'error' && f.message.includes('12V'))).toBe(true)
+    const rail = wire(bare, [['rio', 'dio3_5v'], ['zzdut', 'pos']], [['rio', 'dio3_gnd'], ['zzdut', 'neg']])
+    expect(about(rail, 'zzdut').some(f => f.severity === 'error' && f.message.includes('DIO'))).toBe(true)
+  })
+  test('a coprocessor reaches the radio directly or through the switch', () => {
+    const off = without(pi(), 'ethernet')
+    expect(about(off, 'zzdut').some(f => f.severity === 'error' && f.message.includes('Ethernet'))).toBe(true)
+    let p: Project = { ...off, nodes: [...off.nodes, node('sw', 'network_switch')] }
+    p = wire(p, [['sw', 'eth1'], ['radio', 'aux1']], [['sw', 'eth2'], ['zzdut', 'ethernet']])
+    expect(about(p, 'zzdut')).toEqual([])
+  })
+  test('a camera off USB is a warning; on a coprocessor USB port it is clean', () => {
+    const p = bench(node('cam', 'arducam_ov9281'), node('pc', 'raspberry_pi_5'))
+    expect(about(p, 'cam').map(f => f.severity)).toEqual(['warning'])
+    expect(about(wire(p, [['cam', 'usb'], ['pc', 'usb0']]), 'cam')).toEqual([])
+  })
+  test('an LED strip on the converter is limited by its 4 A', () => {
+    let p = bench(node('reg', 'zinc_v'), node('s', 'led_strip', { leds: 100 }))
+    p = wire(p, [['pdh', 'ch02_pos'], ['reg', 'pos']], [['pdh', 'ch02_neg'], ['reg', 'neg']],
+      [['reg', 'out_5v_pos'], ['s', 'pos']], [['reg', 'out_5v_neg'], ['s', 'neg']])
+    p = setSlot(p, 'pdh', 'ch02', 10)
+    expect(about(p, 's').some(f => f.severity === 'warning' && f.message.includes('4A'))).toBe(true)
+    expect(about(p, 's').some(f => f.message.includes('12V'))).toBe(false)
+  })
+  test('the guide lists the converter outputs as regulator outputs', () => {
+    expect(buildGuide(pi()).find(s => s.id === 'regulators')?.title).toBe('Regülatör çıkışları')
   })
 })

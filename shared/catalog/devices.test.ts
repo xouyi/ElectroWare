@@ -37,6 +37,7 @@ const NO_END_FACT: Record<string, string> = {
   limelight_4: 'no strip length published',
   radio: 'no strip length published',
   rsl: 'no strip length published',
+  arducam_ov9281: 'ready-made USB cable fixed to the camera',
 }
 
 /** Devices whose happy path cannot validate clean, and why. */

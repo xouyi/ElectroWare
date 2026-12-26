@@ -1,4 +1,5 @@
 import type { DeviceDef } from './types'
+import { arducamOv9281 } from './devices/arducam_ov9281'
 import { battery } from './devices/battery'
 import { canTerminator } from './devices/can_terminator'
 import { cancoder } from './devices/cancoder'
@@ -6,6 +7,7 @@ import { canivore } from './devices/canivore'
 import { candle } from './devices/candle'
 import { canrange } from './devices/canrange'
 import { irBreakBeam } from './devices/ir_break_beam'
+import { jetsonOrinNano } from './devices/jetson_orin_nano'
 import { krakenX44 } from './devices/kraken_x44'
 import { krakenX60 } from './devices/kraken_x60'
 import { lasercan } from './devices/lasercan'
@@ -24,6 +26,7 @@ import { pdh } from './devices/pdh'
 import { pdp2 } from './devices/pdp2'
 import { pigeon2 } from './devices/pigeon2'
 import { radio } from './devices/radio'
+import { raspberryPi5 } from './devices/raspberry_pi_5'
 import { revColorV3 } from './devices/rev_color_v3'
 import { revMagneticLimit } from './devices/rev_magnetic_limit'
 import { roborio } from './devices/roborio'
@@ -35,6 +38,7 @@ import { talonFxs } from './devices/talon_fxs'
 import { throughBoreEncoder } from './devices/through_bore_encoder'
 import { vrm } from './devices/vrm'
 import { wago, wagoFamily } from './devices/wago'
+import { zincV } from './devices/zinc_v'
 
 export type * from './types'
 
@@ -50,6 +54,7 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
   [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
-    mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion]
+    mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion,
+    zincV, raspberryPi5, jetsonOrinNano, arducamOv9281]
     .map(d => [d.id, d]),
 )

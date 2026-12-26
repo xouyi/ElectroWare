@@ -382,12 +382,15 @@ const railSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
     : []
 })
 
-/** Voltage a source terminal puts on its net: VRM outputs per group, every other supply terminal the 12V system. */
+/** Voltage a source terminal puts on its net: a part's `outputs` per group, every other supply terminal the 12V system. */
 const sourceVolts = (p: Project, r: PortRef): number | undefined => {
-  const role = defOf(p, r[0])?.role
-  if (defOf(p, r[0])?.id === 'candle') return r[1] === 'out_5v_pos' ? 5 : undefined
+  const def = defOf(p, r[0])
+  const role = def?.role
+  if (def?.outputs) {
+    const port = def.ports.find(x => x.id === r[1])
+    return port?.kind === 'power_pos' ? def.outputs.find(o => o.group === port.group)?.volts : undefined
+  }
   if (role === 'controller') return railVolts(p, r)
-  if (role === 'regulator') return /^out_5v_\w+_pos(_2)?$/.test(r[1]) ? 5 : /^out_12v_\w+_pos(_2)?$/.test(r[1]) ? 12 : undefined
   if (role === 'pd' || role === 'sub_pd') return /^(ch\d+|main)_pos$/.test(r[1]) ? 12 : undefined
   return role === 'battery' && r[1] === 'pos' ? 12 : role === 'main_breaker' ? 12 : undefined
 }
@@ -408,6 +411,11 @@ const voltage: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
     return [err('iyi-uygulama', L(`${nameOf(p, n.id)} ${accepts} ile çalışır ama ${pos.label} ucu ${bad.map(v).join('V ve ')}V beslemeye bağlı; uygun gerilimli bir çıkıştan beslenmeli.`, `${nameOf(p, n.id)} runs on ${accepts} but its ${pos.label} pin is on a ${bad.map(v).join(' V and ')} V supply; feed it from an output with a suitable voltage.`), [n.id])]
   })
 })
+
+/** A USB camera is powered and read over its USB lead, so it needs a coprocessor or controller USB port. */
+const usbCamera: Rule = ({ project: p, nets, L }) => p.nodes
+  .filter(n => defOf(p, n.id)?.role === 'usb_camera' && !usbAttached(p, nets, n.id, ['controller', 'coprocessor']))
+  .map(n => warn('iyi-uygulama', L(`${nameOf(p, n.id)} USB ucu bağlı değil; kamerayı bir koprosesörün ya da ${controllerName(p)} USB portuna tak.`, `The USB lead of ${nameOf(p, n.id)} is not connected; plug the camera into a USB port of a coprocessor or the ${controllerName(p)}.`), [n.id]))
 
 /** An LED strip's data lead comes from a controller PWM (Systemcore: Smart I/O) signal pin or a CANdle's DOUT. */
 export const ledDriven = (p: Project, nets: Nets, id: string) =>
@@ -504,5 +512,5 @@ const junctionRating: Rule = ({ project: p, feeds, L }) => feeds.flatMap(f => f.
 
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, ledCurrent, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
+  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, ledCurrent, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, usbCamera, junctionRating,
 ]

@@ -37,6 +37,11 @@ export const vrm: DeviceDef = {
   height: 6, // 51.6 mm
   image: '/devices/vrm.webp',
   role: 'regulator',
+  // Current limits per output group: User's Guide, section 1.
+  outputs: [
+    { group: 'out_12v_2a', volts: 12, maxAmps: 2 }, { group: 'out_12v_500ma', volts: 12, maxAmps: 0.5 },
+    { group: 'out_5v_2a', volts: 5, maxAmps: 2 }, { group: 'out_5v_500ma', volts: 5, maxAmps: 0.5 },
+  ],
   // Port x/y measured from public/devices/vrm.webp: pins sit on each group's two terminal pairs.
   ports: [
     { id: 'pos', label: '12Vin +', shortLabel: '+', kind: 'power_pos', x: 3.32, y: 0.71, group: 'in', awg: AWG },

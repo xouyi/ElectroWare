@@ -18,6 +18,8 @@ export const candle: DeviceDef = {
   image: '/devices/candle.webp',
   role: 'can_device',
   supply: [6, 28],
+  // 6 A at most (User's Guide, section 1.4).
+  outputs: [{ group: 'out_5v', volts: 5, maxAmps: 6 }],
   ports: [
     { id: 'pos', label: 'VIN+', kind: 'power_pos', x: 0.4, y: 1.2, awg: [18, 18] },
     { id: 'neg', label: 'VIN-', kind: 'power_neg', x: 0.4, y: 2.1, awg: [18, 18] },

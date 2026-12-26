@@ -33,7 +33,7 @@ const STACK_GAP = 4
 
 const roleOf = (n: ProjectNode) => catalog[n.device]?.role
 const isHub = (n: ProjectNode) => roleOf(n) === 'controller' || roleOf(n) === 'pd'
-const isFeeder = (n: ProjectNode) => roleOf(n) === 'sub_pd' || roleOf(n) === 'regulator'
+const isFeeder = (n: ProjectNode) => ['sub_pd', 'regulator', 'converter'].includes(roleOf(n) ?? '')
 
 /** The page's copy of the project: `parts` placed, wires with both ends there drawn, the others virtual. */
 function pageProject(p: Project, nodes: ProjectNode[], wires: Wire[], zone: Zone | undefined, lang: Lang): Pick<Sheet, 'project' | 'wires' | 'stubs'> {

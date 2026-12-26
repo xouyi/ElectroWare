@@ -37,6 +37,10 @@ const VENDORS: Record<string, string> = {
   rev_color_v3: 'REV Robotics',
   talon_fxs: 'CTR Electronics',
   minion: 'CTR Electronics',
+  zinc_v: 'Redux Robotics',
+  raspberry_pi_5: 'Raspberry Pi',
+  jetson_orin_nano: 'NVIDIA',
+  arducam_ov9281: 'Arducam',
 }
 
 export const vendorOf = (deviceId: string): string => VENDORS[deviceId] ?? (deviceId.startsWith('wago') ? 'WAGO' : '')

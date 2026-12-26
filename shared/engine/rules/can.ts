@@ -28,9 +28,9 @@ export const previewTag = (L: Tr) => L('2027 önizlemesi', '2027 preview')
 /** The robot runs on a controller that the 2026 manual does not cover, so 2026 rule numbers do not fit its wiring. */
 export const isPreview = (p: Project) => p.nodes.some(n => catalog[n.device]?.legalFrom !== undefined)
 
-/** A CANivore's USB-C lead reaches a controller's USB host port (not just any signal pin). */
-export const usbAttached = (p: Project, nets: Nets, id: string) =>
-  nets.ports(nets.of([id, 'usb'])).some(r => defOf(p, r[0])?.role === 'controller' && /^usb\d*$/.test(r[1]))
+/** The `usb` lead of a part reaches a USB port (not just any signal pin) of a host: by default the controller only (CANivore, R717). */
+export const usbAttached = (p: Project, nets: Nets, id: string, hosts: DeviceDef['role'][] = ['controller']) =>
+  nets.ports(nets.of([id, 'usb'])).some(r => hosts.includes(defOf(p, r[0])?.role) && /^usb\d*$/.test(r[1]))
 
 interface Bus { root: string; name: string; wired: boolean; hNet: number; onNet: (id: string) => boolean }
 

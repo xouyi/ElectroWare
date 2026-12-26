@@ -19,6 +19,9 @@
 //                            (roboRIO power 5/16" 8 mm, roboRIO CAN 5/16" 8 mm, SPARK MAX power 1/2" 12 mm, breaker studs 7/16" wrench)
 //   WCP Kraken X60 wiring    https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-+-talonfx/overview-and-features/wiring-and-modularity
 //   Limelight Systemcore    https://downloads.limelightvision.io/documents/systemcore_motioncore_cable_specifications.pdf (Micro-Fit+ and Molex SL ready-made leads)
+//   Redux Zinc-V             https://reduxroboticsdocs.pages.dev/zinc-v/getting-started (Weidmuller input, 5V/GND solder pads, no strip length)
+//   PhotonVision wiring      https://docs.photonvision.org/en/latest/docs/quick-start/wiring.html (coprocessor power pins, 18-20 AWG)
+//   NVIDIA Orin Nano carrier https://developer.nvidia.com/downloads/assets/embedded/secure/jetson/orin_nano/docs/jetson_orin_nano_devkit_carrier_board_specification_sp.pdf
 //   FRC 2026 manual R622     https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
 // Where no source gives a strip length the row has no `stripMm` and the guide says nothing about it; never add a number
 // without a page behind it.
@@ -63,6 +66,9 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'rev-jst-ph', title: 'REV sensör kablosu: 4 pinli JST PH', en: 'REV sensor cable: 4-pin JST PH', url: 'https://docs.revrobotics.com/duo-control/sensors/digital' },
   { id: 'ni-pinouts', title: 'NI roboRIO 2.0: port pinleri (I2C, PWM)', en: 'NI roboRIO 2.0: port pinouts (I2C, PWM)', url: 'https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/pinouts.html' },
   { id: 'wpilib-practices', title: 'WPILib: kablolama en iyi uygulamalar (bağlantıları çekerek kontrol)', en: 'WPILib: wiring best practices (tug-test every connection)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-best-practices.html' },
+  { id: 'redux-zinc-v', title: 'Redux Zinc-V: başlangıç (Weidmüller giriş, 5V ve GND pedleri)', en: 'Redux Zinc-V: getting started (Weidmuller input, 5V and GND pads)', url: 'https://reduxroboticsdocs.pages.dev/zinc-v/getting-started' },
+  { id: 'photonvision-wiring', title: 'PhotonVision: kablolama (koprosesör güç pinleri, 18-20 AWG)', en: 'PhotonVision: wiring (coprocessor power pins, 18-20 AWG)', url: 'https://docs.photonvision.org/en/latest/docs/quick-start/wiring.html' },
+  { id: 'nvidia-orin-nano', title: 'NVIDIA Jetson Orin Nano taşıyıcı kart belgesi (5,5×2,5 mm barrel, orta uç +)', en: 'NVIDIA Jetson Orin Nano carrier board specification (5.5×2.5 mm barrel, centre positive)', url: 'https://developer.nvidia.com/downloads/assets/embedded/secure/jetson/orin_nano/docs/jetson_orin_nano_devkit_carrier_board_specification_sp.pdf' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
 ]
 
@@ -160,6 +166,10 @@ const FACTS: Row[] = [
   { dev: /^talon_fxs$/, port: /^jst$/, act: ['6 pinli JST fişi tak', 'plug in the 6-pin JST connector'], src: 'ctre-talon-fxs' },
   { dev: /^talon_fxs$/, act: RING, src: 'ctre-talon-fxs' },
   { dev: /^minion$/, port: /^jst$/, act: ['6 pinli JST fişi tak', 'plug in the 6-pin JST connector'], src: 'ctre-talon-fxs' },
+  { dev: /^zinc_v$/, port: /^(pos|neg)$/, act: ['Weidmüller terminale tak', 'insert into the Weidmuller terminal'], src: 'redux-zinc-v' },
+  { dev: /^zinc_v$/, act: ['pede lehimle', 'solder to the pad'], src: 'redux-zinc-v' },
+  { dev: /^raspberry_pi_5$/, port: /^(pos|neg)$/, act: ['güç pinine lehimle ya da konnektörle tak', 'solder to the power pin or use a connector'], src: 'photonvision-wiring' },
+  { dev: /^jetson_orin_nano$/, port: /^(pos|neg)$/, act: ['barrel fişi tak (orta uç +)', 'plug in the barrel plug (centre +)'], src: 'nvidia-orin-nano' },
   { dev: /^(rev_magnetic_limit|rev_color_v3)$/, act: ['JST PH fişi tak', 'plug in the JST PH connector'], src: 'rev-jst-ph' },
 ]
 
@@ -179,7 +189,7 @@ const channelNo = (g: string, L: Tr) => {
 const VRM_ORDER = ['out_12v_2a', 'out_12v_500ma', 'out_5v_2a', 'out_5v_500ma']
 // Which end of a wire comes first when no power source or bus order says so (battery -> breaker -> PD -> ... -> loads).
 const ROLE_RANK: Partial<Record<NonNullable<DeviceDef['role']>, number>> = {
-  battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, controller: 4, radio: 5, motor_controller: 6, motor: 7,
+  battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, converter: 3, controller: 4, radio: 5, motor_controller: 6, motor: 7,
 }
 
 export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
@@ -285,11 +295,11 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     const f = feedOf(w)
     if (f) {
       const src = def(f.sourceNodeId)?.role
-      if (src === 'regulator' || src === 'sub_pd') return 'regulators'
+      if (src === 'regulator' || src === 'sub_pd' || src === 'converter') return 'regulators'
       return f.loadNodeIds.some(id => ['controller', 'radio'].includes(def(id)?.role ?? '')) ? 'rio' : 'branches'
     }
     if ([w.from, w.to].some(r => roleOf(r) === 'rsl')) return 'rio'
-    if ([w.from, w.to].some(r => ['pd', 'sub_pd', 'regulator'].includes(roleOf(r) ?? ''))) return 'branches'
+    if ([w.from, w.to].some(r => ['pd', 'sub_pd', 'regulator', 'converter'].includes(roleOf(r) ?? ''))) return 'branches'
     return 'io'
   }
   const byStep = new Map<string, Wire[]>()
@@ -418,9 +428,10 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   add('motors', L('Motor faz kabloları', 'Motor phase wires'), wireItems('motors', wiresOf('motors')),
     L('A, B, C fazlarını sürücüde ve motorda aynı sırayla bağla.', 'Connect phases A, B, C in the same order on the controller and the motor.'))
 
-  const vrms = nodesWhere(d => d.role === 'regulator' || d.role === 'sub_pd')
+  const vrms = nodesWhere(d => d.role === 'regulator' || d.role === 'sub_pd' || d.role === 'converter')
   const hasVrm = vrms.some(n => roleOf(n.id) === 'regulator'), hasMpm = vrms.some(n => roleOf(n.id) === 'sub_pd')
-  add('regulators', hasVrm && hasMpm ? L('VRM ve MPM çıkışları', 'VRM and MPM outputs') : hasMpm ? L('MPM çıkışları', 'MPM outputs') : L('VRM çıkışları', 'VRM outputs'),
+  const hasConverter = vrms.some(n => roleOf(n.id) === 'converter')
+  add('regulators', hasConverter ? L('Regülatör çıkışları', 'Regulator outputs') : hasVrm && hasMpm ? L('VRM ve MPM çıkışları', 'VRM and MPM outputs') : hasMpm ? L('MPM çıkışları', 'MPM outputs') : L('VRM çıkışları', 'VRM outputs'),
     wireItems('regulators', wiresOf('regulators', byPower)),
     L(`${vrms.map(n => nameOf(n.id)).join(', ')} çıkışlarına yalnız aşağıdaki cihazları bağla.`, `Connect only the devices below to the outputs of ${vrms.map(n => nameOf(n.id)).join(', ')}.`), vrms.map(n => n.id))
 

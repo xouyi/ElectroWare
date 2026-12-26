@@ -26,7 +26,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
 - **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
-  Ethernet, CAN chains including a CANivore, plus good-practice advice. One click fits suggested fuses.
+  Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5 or Jetson Orin
+  Nano, USB camera), plus good-practice advice. One click fits suggested fuses.
   Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
   yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
@@ -136,7 +137,8 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
   git). Elektriksel olarak aynı kablodur.
 - **İzole et**: parça ya da alan seçip `I`'ya bas (ya da sağ tıkla): onlar, kabloları ve karşı uçlar parlak kalır,
   gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
-- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. **Systemcore**'lu robotlar için 2027
+- **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5 ya da
+  Jetson Orin Nano ve USB kamera. **Systemcore**'lu robotlar için 2027
   önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
@@ -198,6 +200,10 @@ of these manufacturers or by *FIRST*.
 | LaserCAN (`lasercan.webp`) | Grapple Robotics dimensions drawing | Own illustration |
 | LED strip (`led_strip.webp`) | Generic WS2812B strip | Own illustration |
 | CTRE CANdle (`candle.webp`) | CTR Electronics CANdle User's Guide | Own illustration |
+| Redux Zinc-V (`zinc_v.webp`) | Redux Zinc-V documentation | Own illustration |
+| Raspberry Pi 5 (`raspberry_pi_5.webp`) | Raspberry Pi documentation | Own illustration |
+| Jetson Orin Nano (`jetson_orin_nano.webp`) | NVIDIA Jetson Orin Nano Developer Kit User Guide | Own illustration |
+| Arducam OV9281 (`arducam_ov9281.webp`) | Arducam B0332 reseller listing | Own illustration |
 | REV Color Sensor V3 (`rev_color_v3.webp`) | REV datasheet | Own illustration |
 | CTRE Talon FXS (`talon_fxs.webp`) | CTR Electronics Talon FXS User's Guide | Own illustration |
 | CTRE Minion (`minion.webp`) | Published body size | Own illustration |

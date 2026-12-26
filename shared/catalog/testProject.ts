@@ -104,10 +104,12 @@ function powered(p: Project, d: DeviceDef, id: string): Project {
     }
     // A load that is not a sensor takes 5 V from a VRM output.
     if (d.category !== 'sensor') {
-      p = { ...p, nodes: [...p.nodes, node('reg', 'vrm', 100, 30)] }
+      // A coprocessor draws more than a VRM output gives: it gets the buck converter.
+      const [reg, out] = d.role === 'coprocessor' ? ['zinc_v', 'out_5v'] : ['vrm', 'out_5v_2a']
+      p = { ...p, nodes: [...p.nodes, node('reg', reg, 100, 30)] }
       p = wire(p, ['pdh', 'ch22_pos'], ['reg', 'pos'], true)
-      p = wire(p, ['reg', 'out_5v_2a_pos'], [id, pos.id])
-      return wire(p, ['reg', 'out_5v_2a_neg'], [id, partnerPort(d, pos.id)!])
+      p = wire(p, ['reg', `${out}_pos`], [id, pos.id])
+      return wire(p, ['reg', `${out}_neg`], [id, partnerPort(d, pos.id)!])
     }
     portsOf(d, 'power_pos').forEach((x, i) => {
       p = wire(p, ['rio', `dio${i}_5v`], [id, x.id])
@@ -159,6 +161,7 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
   const signal = d.role ? undefined : d.ports.find(x => x.kind === 'signal')
   if (d.ports.some(x => x.id === 'sda')) for (const s of ['scl', 'sda']) p = wire(p, ['rio', `i2c0_${s}`], [DUT, s])
   else if (signal) p = wire(p, ['rio', d.id === 'led_strip' ? 'pwm0' : 'dio0'], [DUT, signal.id])
+  if (d.role === 'usb_camera') p = wire(p, ['rio', 'usb'], [DUT, 'usb'])
   const eth = d.ports.find(x => x.kind === 'ethernet')
   if (eth) p = wire(p, ['radio', 'aux1'], [DUT, eth.id])
   return suggestFuses(p)
