@@ -35,6 +35,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Subsystem sheets (PDF)**: a printout to hold while wiring one mechanism, A4 landscape. An overview with contents,
   one page per zone (its parts, the power distribution board and controller, every wire drawn, with a wire table), a
   core power and control page, and an electrical checklist to tick by pen. The page footer needs Chrome or Edge 131+.
+- **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
+  channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
 - **Examples**: a swerve chassis, a shooter with intake and a virtual-wire robot under **File**; more projects in `examples/en/` and `examples/tr/`
   (open with **File → Open…**; regenerate with `bun scripts/build-examples.ts`).

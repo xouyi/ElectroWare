@@ -13,6 +13,8 @@ import type { Pt } from '../../shared/route'
 import type { Project } from '../../shared/project'
 import { sheetProjects } from '../../shared/sheets'
 import type { Sheet } from '../../shared/sheets'
+import { wireLabels } from '../../shared/labels'
+import type { WireLabel } from '../../shared/labels'
 
 const { project, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson, recents, openRecent, removeRecent, keepCurrent } = useProject()
 const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; spliceMid: (id: string, pair?: boolean) => void; routes: Map<string, Pt[]> }>()
@@ -24,10 +26,12 @@ const printImage = ref('')
 const printing = ref(false)
 onMounted(() => {
   window.addEventListener('beforeprint', () => { printing.value = true })
-  window.addEventListener('afterprint', () => { printing.value = false; sheets.value = undefined })
+  window.addEventListener('afterprint', () => { printing.value = false; sheets.value = undefined; labels.value = undefined })
 })
 // The subsystem sheets while they are printed (they replace the print sheet), and the page being drawn offscreen.
 const sheets = shallowRef<{ source: Project; pages: Sheet[]; images: string[] }>()
+// The wire labels while they are printed.
+const labels = shallowRef<WireLabel[]>()
 const preparing = ref(false)
 const drawing = shallowRef<{ sheet: Sheet; key: number; done: (image: string) => void; fail: (e: unknown) => void }>()
 const { open: guideOpen } = useGuide()
@@ -65,6 +69,12 @@ const print = () => run(async () => {
   printing.value = true
   await nextTick()
   await document.querySelector<HTMLImageElement>('#print-sheet img')?.decode()
+  window.print()
+})
+
+const printLabels = () => run(async () => {
+  labels.value = wireLabels(project.value, uiLang.value)
+  await nextTick()
   window.print()
 })
 
@@ -190,6 +200,7 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
             <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">{{ L('SVG (açık zemin)', 'SVG (light background)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="print">{{ L('Yazdır / PDF', 'Print / PDF') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="printSheets">{{ L('Alt sistem sayfaları (PDF)', 'Subsystem sheets (PDF)') }}</ElfDropdownMenuItem>
+            <ElfDropdownMenuItem :disabled="!project.wires.length" @select="printLabels">{{ L('Kablo etiketleri (PDF)', 'Wire labels (PDF)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="saveBom">{{ L('Malzeme listesi (CSV)', 'Parts list (CSV)') }}</ElfDropdownMenuItem>
             <ElfDropdownMenuItem @select="saveProject">{{ L('Proje (JSON)', 'Project (JSON)') }}</ElfDropdownMenuItem>
           </ElfDropdownMenuContent>
@@ -224,6 +235,7 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
   </div>
 
   <SheetPages v-if="sheets" v-bind="sheets" :routes="routes()" />
+  <LabelPages v-else-if="labels" :labels="labels" :name="project.name" />
   <PrintSheet v-else-if="printing" :image="printImage" :routes="routes()" />
 
   <SheetCanvas v-if="drawing" :key="drawing.key" :sheet="drawing.sheet" @done="drawing.done" @fail="drawing.fail" />

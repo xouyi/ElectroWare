@@ -205,6 +205,10 @@ export function sheetProjects(p: Project, lang: Lang = 'tr'): Sheet[] {
   ]
 }
 
+/** The channel and fuse protecting a wire; a regulator output's channel id ("OUT_12V_2A") reads as printed on the part. */
+export const protectionOf = (p: Project, wireId: string, lang: Lang = 'tr') =>
+  wireInfo(p, wireId, true, lang)?.fuse?.replace(/^OUT_(\d+V)(?:_(\w+))?/, (_, v, a) => (a ? `${v}/${a}` : `${v} OUT`)) ?? ''
+
 export interface SheetRow { id: string; from: string; to: string; awg: string; color: string; protection: string; mm: number }
 
 /**
@@ -223,8 +227,7 @@ export function sheetRows(p: Project, ids: readonly string[], routes: ReadonlyMa
       to: to.label,
       awg: cable ? '—' : `${w.awg} AWG`,
       color: cable ? wireLine(i.wire, lang) : i.wire.colorName,
-      // A regulator output's channel id ("OUT_12V_2A") reads as printed on the part.
-      protection: wireInfo(p, w.id, true, lang)?.fuse?.replace(/^OUT_(\d+V)(?:_(\w+))?/, (_, v, a) => (a ? `${v}/${a}` : `${v} OUT`)) ?? '',
+      protection: protectionOf(p, w.id, lang),
       mm: wireTotals({ ...p, wires: [w] }, routes, lang).totalMm,
     }]
   })
