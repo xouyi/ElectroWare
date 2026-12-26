@@ -7,6 +7,10 @@ import { WIRE_AWGS, WIRE_COLORS } from './wire'
 export type PortRef = [nodeId: string, portId: string]
 export type Rotation = 0 | 90 | 180 | 270
 
+/** LEDs on a strip nobody has counted yet: half a metre at 60 per metre. */
+export const DEFAULT_LEDS = 30
+export const MAX_LEDS = 2000
+
 export interface ProjectNode {
   id: string
   device: string
@@ -16,6 +20,8 @@ export interface ProjectNode {
   label?: string
   canId?: number
   termination?: boolean
+  /** LEDs on an LED strip; `DEFAULT_LEDS` when absent. */
+  leds?: number
   /** Slot id -> installed fuse amps. */
   slots?: Record<string, number>
 }
@@ -113,7 +119,8 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
     if (!def) throw new Error(L(`Bilinmeyen parça: ${n.device}`, `Unknown part: ${n.device}`))
     if ((n.label !== undefined && typeof n.label !== 'string')
       || (n.canId !== undefined && !(Number.isInteger(n.canId) && (n.canId as number) >= 0 && (n.canId as number) <= 62))
-      || (n.termination !== undefined && typeof n.termination !== 'boolean')) throw new Error(L(`Geçersiz parça alanı: ${n.id}`, `Invalid part field: ${n.id}`))
+      || (n.termination !== undefined && typeof n.termination !== 'boolean')
+      || (n.leds !== undefined && !(Number.isInteger(n.leds) && (n.leds as number) >= 1 && (n.leds as number) <= MAX_LEDS))) throw new Error(L(`Geçersiz parça alanı: ${n.id}`, `Invalid part field: ${n.id}`))
     if (n.slots !== undefined) {
       const ids = new Set((def.slots ?? []).map(s => s.id))
       if (!isObj(n.slots) || Object.entries(n.slots).some(([k, v]) => !ids.has(k) || typeof v !== 'number' || !(v > 0) || !Number.isFinite(v)))

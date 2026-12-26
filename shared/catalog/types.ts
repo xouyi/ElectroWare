@@ -69,6 +69,8 @@ export interface DeviceDef {
   integratedMotor?: boolean
   /** Accepted supply voltage [min, max] in volts, when the device does not run on the 12V system voltage. */
   supply?: [number, number]
+  /** Draws little enough to run from a controller's sensor supply pin (LaserCAN: 40 mA), though it is not a header sensor. */
+  headerPower?: boolean
   /** Current rating in amps of a junction (WAGO); a breaker above it on the circuit gets a warning. */
   maxAmps?: number
 }

@@ -3,11 +3,12 @@ import { catalog, shortOf } from '../../shared/catalog'
 import { connected } from '../../shared/connected'
 import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
-import { ZONE_COLORS, nodesInZone } from '../../shared/project'
+import { DEFAULT_LEDS, MAX_LEDS, ZONE_COLORS, nodesInZone } from '../../shared/project'
 import type { ProjectNode } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 import { FUSE_OPTIONS } from '../../shared/engine/fuses'
+import { LED_AMPS } from '../../shared/engine/rules/power'
 import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/splice'
 
 const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
@@ -94,6 +95,15 @@ const onCanId = (e: Event) => {
   if (Number.isInteger(n) && n >= 0 && n <= 62) patchNode(nd.id, { canId: n })
   else el.value = String(nd.canId ?? '')
 }
+const ledAmps = computed(() => ((node.value?.leds ?? DEFAULT_LEDS) * LED_AMPS).toFixed(1))
+const onLeds = (e: Event) => {
+  const nd = node.value
+  if (!nd) return
+  const el = e.target as HTMLInputElement
+  const n = Number(el.value)
+  if (el.value.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_LEDS) patchNode(nd.id, { leds: n })
+  else el.value = String(nd.leds ?? DEFAULT_LEDS)
+}
 const onSlot = (slotId: string, v: unknown) => {
   if (node.value) setSlot(node.value.id, slotId, v === NONE ? undefined : Number(v))
 }
@@ -123,6 +133,12 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
         <ElfFieldControl>
           <ElfInput type="number" min="0" max="62" step="1" :model-value="node.canId ?? ''" @change="onCanId" />
         </ElfFieldControl>
+      </ElfField>
+      <ElfField v-if="def.id === 'led_strip'" :label="L('LED sayısı', 'Number of LEDs')">
+        <ElfFieldControl>
+          <ElfInput type="number" min="1" :max="MAX_LEDS" step="1" :model-value="node.leds ?? DEFAULT_LEDS" @change="onLeds" />
+        </ElfFieldControl>
+        <p class="text-xs text-muted-foreground">{{ L(`Tam beyazda yaklaşık ${ledAmps} A`, `About ${ledAmps} A at full white`) }}</p>
       </ElfField>
       <label v-if="def.canTermination === 'switch'" class="flex items-center gap-2">
         <ElfSwitch :model-value="node.termination ?? false" @update:model-value="patchNode(node.id, { termination: $event })" />

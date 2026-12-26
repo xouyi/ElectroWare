@@ -6,7 +6,7 @@
 //   10 A, own non-switched channel  2026 R615 for the roboRIO; no 2027 value is published (the unit draws at most 40 W)
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
-import { partnerPort } from '../../project'
+import { DEFAULT_LEDS, partnerPort } from '../../project'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
 import type { Nets } from '../nets'
@@ -374,7 +374,7 @@ const railSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
   const pos = def?.ports.find(x => x.kind === 'power_pos')
   if (!def || !pos || NOT_LOADS.has(def.role) || def.role === 'controller') return []
   const volts = railOn(ctx, n.id, pos.id)
-  if (volts === undefined) return []
+  if (volts === undefined || def.headerPower) return []
   const at = header(ctx.project)
   const [min, max] = def.supply ?? [12, 12]
   return min <= volts && (max > 5.5 || def.category !== 'sensor')
@@ -417,6 +417,20 @@ const ledData: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => n.device 
   return ledDriven(p, nets, n.id)
     ? []
     : [warn('iyi-uygulama', L(`${nameOf(p, n.id)} veri ucu (DIN) sürülmüyor; bir ${controllerName(p)} PWM sinyal pinine ya da CANdle DOUT ucuna bağla.`, `The data lead (DIN) of ${nameOf(p, n.id)} is not driven; connect it to a ${controllerName(p)} PWM signal pin or to CANdle DOUT.`), [n.id])]
+})
+
+/** Amps one WS2812B LED draws at full white (Adafruit NeoPixel Uberguide, "Powering NeoPixels"). */
+export const LED_AMPS = 0.06
+
+/** The strips on one supply output, at full white, against what that output can give. */
+const ledCurrent: Rule = ({ project: p, feeds, L }) => feeds.flatMap((f) => {
+  const strips = f.loadNodeIds.map(id => p.nodes.find(n => n.id === id)!).filter(n => n.device === 'led_strip')
+  const leds = strips.reduce((s, n) => s + (n.leds ?? DEFAULT_LEDS), 0)
+  const amps = Math.round(leds * LED_AMPS * 10) / 10
+  if (f.amps === undefined || amps <= f.amps) return []
+  const a = (x: number) => String(x).replace('.', L(',', '.'))
+  const names = strips.map(n => nameOf(p, n.id)).join(', ')
+  return [warn('iyi-uygulama', L(`${names}: ${leds} LED tam beyazda yaklaşık ${a(amps)}A çeker (LED başına 60mA) ama ${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)} en çok ${a(f.amps)}A verir. Şeridi kısalt, parlaklığı kodda sınırla ya da daha güçlü bir 5V kaynağı kullan.`, `${names}: ${leds} LEDs draw about ${a(amps)} A at full white (60 mA each) but ${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)} gives at most ${a(f.amps)} A. Shorten the strip, cap the brightness in code or use a stronger 5 V supply.`), [...strips.map(n => n.id), f.sourceNodeId])]
 })
 
 /** A motor with a sensor cable (Minion) is commutated by it: the cable goes to the controller that drives the phases. */
@@ -490,5 +504,5 @@ const junctionRating: Rule = ({ project: p, feeds, L }) => feeds.flatMap(f => f.
 
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
+  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, ledCurrent, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, junctionRating,
 ]

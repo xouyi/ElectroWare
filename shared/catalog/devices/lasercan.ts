@@ -12,15 +12,16 @@ export const lasercan: DeviceDef = {
   id: 'lasercan',
   name: 'LaserCAN',
   description: 'Grapple Robotics LaserCAN: uçuş süresi (ToF) lazer mesafe sensörü; CAN üzerinden bildirir.',
-  hint: "V+ ve GND pedlerini PDH'de sigortalı bir kanala bağla. DİKKAT: ilk parti (Batch 1) en çok 8V alır, 12V'a bağlama. CAN bir çiftten girer, diğerinden çıkar.",
+  hint: "V+ ve GND pedlerini PDH'de sigortalı bir kanala ya da roboRIO 5V pinine bağla. DİKKAT: ilk parti (Batch 1) en çok 8V alır, 12V'a bağlama. CAN bir çiftten girer, diğerinden çıkar.",
   descriptionEn: 'Grapple Robotics LaserCAN: time-of-flight laser distance sensor; reports over CAN.',
-  hintEn: 'Feed the V+ and GND pads from a fused PDH channel. CAUTION: batch 1 boards take 8V at most, never 12V. CAN enters on one pair, leaves on the other.',
+  hintEn: 'Feed the V+ and GND pads from a fused PDH channel or a roboRIO 5V pin. CAUTION: batch 1 boards take 8V at most, never 12V. CAN enters on one pair, leaves on the other.',
   category: 'sensor',
   width: 4, // 25 mm, widened for the pads
   height: 4,
   image: '/devices/lasercan.png',
   role: 'can_device',
   supply: [4.5, 16],
+  headerPower: true,
   ports: [
     { id: 'can_l_1', label: 'CANL', kind: 'can_l', x: 0.3, y: 1.2 },
     { id: 'can_h_1', label: 'CANH', kind: 'can_h', x: 0.3, y: 1.9 },

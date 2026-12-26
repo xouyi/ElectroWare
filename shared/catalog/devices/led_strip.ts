@@ -4,7 +4,7 @@
 //   regulator such as the CTRE VRM 5V output, not the robot controller; data from a signal pin; grounds tied together)
 // https://ctre.download/files/user-manual/CANdle%20User's%20Guide.pdf (section 2.3: a 5 V strip on a CANdle takes
 //   5VOUT, DOUT and -VOUT)
-// A short piece of a generic strip; the current depends on its length, which is not modelled.
+// A generic strip; its LED count is a field of the part on the canvas (the `ledCurrent` rule).
 import type { DeviceDef } from '../types'
 
 export const ledStrip: DeviceDef = {

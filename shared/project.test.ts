@@ -53,9 +53,9 @@ describe('parseProject', () => {
     expect(parseProject(base([node()], [wire({ waypoints: [[1, 2.5]] })])).wires).toHaveLength(1)
   })
   test('rejects wrongly typed optional node fields', () => {
-    for (const extra of [{ label: 5 }, { canId: 1.5 }, { canId: 63 }, { canId: -1 }, { canId: '3' }, { termination: 1 }])
+    for (const extra of [{ label: 5 }, { canId: 1.5 }, { canId: 63 }, { canId: -1 }, { canId: '3' }, { termination: 1 }, { leds: 0 }, { leds: 2.5 }, { leds: 2001 }])
       expect(() => parseProject(base([node(extra)]))).toThrow('Geçersiz parça alanı')
-    expect(parseProject(base([node({ label: 'a', canId: 62, termination: true })])).nodes).toHaveLength(1)
+    expect(parseProject(base([node({ label: 'a', canId: 62, termination: true, leds: 144 })])).nodes).toHaveLength(1)
   })
   test('rejects bad slots', () => {
     const slot = catalog.pdh!.slots![0]!.id

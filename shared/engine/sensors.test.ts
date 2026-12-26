@@ -59,7 +59,21 @@ describe('CAN distance sensors', () => {
   })
 })
 
+test('a LaserCAN runs from a roboRIO 5V pin', () => {
+  const p = deviceRobot('lasercan')
+  const dry = { ...p, wires: p.wires.filter(w => !(w.to[0] === 'zzdut' && ['pos', 'neg'].includes(w.to[1]))) }
+  expect(dry.wires.length).toBe(p.wires.length - 2)
+  expect(validate(wire(dry, [['rio', 'dio3_5v'], ['zzdut', 'pos']], [['rio', 'dio3_gnd'], ['zzdut', 'neg']]))).toEqual([])
+})
+
 describe('LED strip', () => {
+  test('more LEDs than the supply output can light is a warning', () => {
+    const p = deviceRobot('led_strip')
+    const long = { ...p, nodes: p.nodes.map(n => n.id === 'zzdut' ? { ...n, leds: 200 } : n) }
+    const found = about(long, 'zzdut')
+    expect(found.map(f => f.severity)).toEqual(['warning'])
+    expect(found[0]!.message).toContain('12')
+  })
   test('12V on the strip is an error', () => {
     let p = wire(bench(node('s', 'led_strip')), [['pdh', 'ch02_pos'], ['s', 'pos']], [['pdh', 'ch02_neg'], ['s', 'neg']], [['rio', 'pwm0'], ['s', 'din']])
     p = setSlot(p, 'pdh', 'ch02', 10)
