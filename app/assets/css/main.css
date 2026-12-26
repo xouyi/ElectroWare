@@ -155,3 +155,11 @@ html[data-theme] {
     animation: none;
   }
 }
+
+/* The LED and Systemcore screen animations redraw the wire layer under them every frame: hold them while a part,
+   wire or the canvas is being dragged (measured: part drag 30 -> 60 fps on the competition example). */
+.vue-flow:active .led,
+.vue-flow:active .screen-bar,
+.vue-flow:active .screen-volts::after {
+  animation-play-state: paused;
+}
