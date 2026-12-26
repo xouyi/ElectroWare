@@ -16,7 +16,7 @@ export const raspberryPi5: DeviceDef = {
   hint: "GPIO 5V ve GND pinlerini 5V regülatör çıkışına bağla (USB-C değil); 12V verme. Kamerayı USB'ye tak. Ethernet'i radyoya ya da switch'e tak.",
   descriptionEn: 'Raspberry Pi 5: a coprocessor running PhotonVision; it sends what its USB camera sees to the robot over the network.',
   hintEn: 'Power the GPIO 5V and GND pins (not USB-C) from a 5V regulator, never 12V. Plug the camera into USB and Ethernet into the radio or a switch.',
-  shortName: 'Pi 5',
+  shortName: 'Raspberry Pi',
   category: 'control',
   width: 11, // 85 mm
   height: 7, // 56 mm
