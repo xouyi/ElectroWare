@@ -18,10 +18,10 @@ export const pigeon2: DeviceDef = {
   category: 'sensor',
   width: 6, // 45 mm
   height: 6,
-  image: '/devices/pigeon2.png',
+  image: '/devices/pigeon2.webp',
   role: 'can_device',
   supply: [6, 28],
-  // Port x/y measured from public/devices/pigeon2.png.
+  // Port x/y measured from public/devices/pigeon2.webp.
   ports: [
     { id: 'pos', label: 'Vdd', kind: 'power_pos', x: 1.575, y: 5.65, awg: [22, 22] },
     { id: 'neg', label: 'GND', kind: 'power_neg', x: 2.125, y: 5.65, awg: [22, 22] },

@@ -25,9 +25,9 @@ export const radio: DeviceDef = {
   category: 'control',
   width: 14, // 115 mm body; the image also carries the two unfolded end faces, so it is drawn at about 2/3 scale
   height: 7, // 54 mm
-  image: '/devices/radio.png',
+  image: '/devices/radio.webp',
   role: 'radio',
-  // Port x/y measured from public/devices/radio.png: Ethernet pins on the jacks of the unfolded end faces, power pins on
+  // Port x/y measured from public/devices/radio.webp: Ethernet pins on the jacks of the unfolded end faces, power pins on
   // the green terminal of the right end face.
   ports: [
     { id: 'ds', label: 'DS', kind: 'ethernet', x: 1.42, y: 2.85 },

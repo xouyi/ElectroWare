@@ -14,7 +14,7 @@ const IN_AWG: [number, number] = [8, 24]
 const nn = (n: number) => String(n).padStart(2, '0')
 
 const ports: PortDef[] = [
-  // Port x/y measured from public/devices/mpm.png: input pins on the lever test holes, outputs on the lever ends.
+  // Port x/y measured from public/devices/mpm.webp: input pins on the lever test holes, outputs on the lever ends.
   { id: 'pos', label: '+', kind: 'power_pos', x: 2.35, y: 9.5, awg: IN_AWG },
   { id: 'neg', label: '-', kind: 'power_neg', x: 3.25, y: 9.5, awg: IN_AWG },
   ...Array.from({ length: 6 }, (_, i): PortDef[] => {
@@ -26,7 +26,7 @@ const ports: PortDef[] = [
   }).flat(),
 ]
 
-// Socket centres measured from public/devices/mpm.png: staggered, channel 5 at the top.
+// Socket centres measured from public/devices/mpm.webp: staggered, channel 5 at the top.
 const SEAT_Y = [6.19, 5.38, 4.59, 3.8, 3.01, 2.2] // channels 0..5
 
 const slots: SlotDef[] = Array.from({ length: 6 }, (_, n) => ({
@@ -44,7 +44,7 @@ export const mpm: DeviceDef = {
   category: 'power',
   width: 6, // 47.6 mm
   height: 11, // 85.7 mm
-  image: '/devices/mpm.png',
+  image: '/devices/mpm.webp',
   role: 'sub_pd',
   ports,
   slots,

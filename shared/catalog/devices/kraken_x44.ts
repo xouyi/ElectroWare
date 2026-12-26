@@ -22,10 +22,10 @@ export const krakenX44: DeviceDef = {
   category: 'motor',
   width: 6, // 44 mm diameter, seen from the rear
   height: 7, // about 49 mm including the terminal area below the round cap
-  image: '/devices/kraken_x44.png',
+  image: '/devices/kraken_x44.webp',
   role: 'motor_controller',
   integratedMotor: true,
-  // Port x/y measured from public/devices/kraken_x44.png.
+  // Port x/y measured from public/devices/kraken_x44.webp.
   ports: [
     { id: 'neg', label: 'V-', kind: 'power_neg', x: 1.5, y: 4.55, awg: [10, 10] },
     { id: 'pos', label: 'V+', kind: 'power_pos', x: 4.5, y: 4.55, awg: [10, 10] },

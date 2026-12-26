@@ -18,7 +18,7 @@ export const canTerminator: DeviceDef = {
   category: 'control',
   width: 2, // 10 mm board, grid minimum
   height: 2,
-  image: '/devices/can_terminator.png',
+  image: '/devices/can_terminator.webp',
   role: 'terminator',
   canTermination: 'fixed',
   ports: [

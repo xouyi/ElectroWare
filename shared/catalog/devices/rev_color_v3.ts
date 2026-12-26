@@ -16,7 +16,7 @@ export const revColorV3: DeviceDef = {
   category: 'sensor',
   width: 6, // 41.7 mm, widened for the pins
   height: 3, // 17 mm
-  image: '/devices/rev_color_v3.png',
+  image: '/devices/rev_color_v3.webp',
   supply: [3.3, 3.3],
   ports: [
     { id: 'neg', label: 'GND', kind: 'power_neg', x: 5.7, y: 0.45 },

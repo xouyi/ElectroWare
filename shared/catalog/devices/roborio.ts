@@ -35,10 +35,10 @@ export const roborio: DeviceDef = {
   // Square box to match the 1:1 image; the body (146 x 143 mm) fills ~92% of it, the rest is the image margin.
   width: 18,
   height: 18,
-  image: '/devices/roborio.png',
+  image: '/devices/roborio.webp',
   role: 'controller',
   canTermination: 'fixed',
-  // Port x/y measured from public/devices/roborio.png (1 cell = 1024 / 18 px); conductor order from the sources above.
+  // Port x/y measured from public/devices/roborio.webp (1 cell = 1024 / 18 px); conductor order from the sources above.
   ports: [
     { id: 'pos', label: 'V', kind: 'power_pos', x: 4.57, y: 2.3 },
     { id: 'neg', label: 'C', kind: 'power_neg', x: 4.57, y: 2.69 },

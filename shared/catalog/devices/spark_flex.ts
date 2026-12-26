@@ -22,9 +22,9 @@ export const sparkFlex: DeviceDef = {
   category: 'control',
   width: 8, // 60 mm footprint plus the wire grommet, docking face
   height: 7, // 50.8 mm narrow side
-  image: '/devices/spark_flex.png',
+  image: '/devices/spark_flex.webp',
   role: 'motor_controller',
-  // Port x/y measured from public/devices/spark_flex.png.
+  // Port x/y measured from public/devices/spark_flex.webp.
   ports: [
     { id: 'a', label: 'A', kind: 'motor_phase', x: 6.38, y: 2.19 },
     { id: 'b', label: 'B', kind: 'motor_phase', x: 6.79, y: 3.44 },

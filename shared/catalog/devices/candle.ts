@@ -15,7 +15,7 @@ export const candle: DeviceDef = {
   category: 'control',
   width: 9, // 68.6 mm
   height: 4, // 25.4 mm, widened for the pins
-  image: '/devices/candle.png',
+  image: '/devices/candle.webp',
   role: 'can_device',
   supply: [6, 28],
   ports: [

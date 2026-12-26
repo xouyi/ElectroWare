@@ -24,7 +24,7 @@ let image = ''
 const imgPath = d.image ? `public${d.image}` : ''
 if (imgPath && existsSync(imgPath)) {
   const b64 = readFileSync(imgPath).toString('base64')
-  image = `<image href="data:image/png;base64,${b64}" width="${W}" height="${H}" preserveAspectRatio="none"/>`
+  image = `<image href="data:image/webp;base64,${b64}" width="${W}" height="${H}" preserveAspectRatio="none"/>`
 }
 
 const ports = d.ports.map(p => {

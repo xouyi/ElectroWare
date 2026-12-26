@@ -20,7 +20,7 @@ import type { DeviceDef, PortDef } from '../types'
 const AWG_4: [number, number] = [12, 24]
 const AWG_6: [number, number] = [10, 20]
 
-// `body` = [left, right, bottom] of the body in public/devices/<id>.png, in cells.
+// `body` = [left, right, bottom] of the body in public/devices/<id>.webp, in cells.
 function splice(id: string, model: string, w: number, h: number, n: number, awg: [number, number], maxAmps: number,
   body: [number, number, number]): DeviceDef {
   // Clamps along the bottom edge, one entry opening per pole; ports are numbered 1..n.
@@ -30,7 +30,7 @@ function splice(id: string, model: string, w: number, h: number, n: number, awg:
   }))
   return {
     id, name: `WAGO ${model} Splicing Connector`, shortName: id === 'wago' ? 'WAGO' : model, category: 'power', width: w, height: h, role: 'junction',
-    image: `/devices/${id}.png`,
+    image: `/devices/${id}.webp`,
     description: `WAGO ${model}: kabloları vidasız birleştiren ${n} girişli, kollu ek klemensi (${awg[1]}–${awg[0]} AWG, en çok ${maxAmps} A).`,
     descriptionEn: `WAGO ${model}: a ${n}-port lever connector that joins wires without screws (${awg[1]}–${awg[0]} AWG, ${maxAmps} A max).`,
     hint: "Kolu kaldır, soyulmuş kabloyu sonuna kadar it, kolu kapat. İçeride bütün girişler birbirine bağlıdır; PD'de terminal başına tek kablo kuralı için bununla ek yap.",
@@ -49,13 +49,13 @@ export const wagoFamily: DeviceDef[] = [
   {
     id: 'wago_221_2411', name: 'WAGO 221-2411 Inline Splicing Connector', shortName: '221-2411', category: 'power',
     width: 4, height: 2, role: 'junction', maxAmps: 32, // 35.5 x 8.1 mm
-    image: '/devices/wago_221_2411.png',
+    image: '/devices/wago_221_2411.webp',
     descriptionEn: 'WAGO 221-2411: an inline lever connector that joins two wires end to end (32 A max).',
     description: 'WAGO 221-2411: iki kabloyu uç uca birleştiren hat içi kollu ek klemensi (en çok 32 A).',
     hintEn: 'Lift the levers, push a wire fully into each end, close them. Used to extend a wire or to join motor leads to controller leads.',
     hint: 'Kolları kaldır, kabloları iki uçtan sonuna kadar it, kolları kapat. Bir kabloyu uzatmak ya da motor ucunu sürücü kablosuna eklemek için kullanılır.',
     ports: [
-      // Wire entries at the two ends of the body in public/devices/wago_221_2411.png.
+      // Wire entries at the two ends of the body in public/devices/wago_221_2411.webp.
       { id: 'p1', label: 'IN', kind: 'any', x: 0.25, y: 1, awg: AWG_4 },
       { id: 'p2', label: 'OUT', kind: 'any', x: 3.75, y: 1, awg: AWG_4 },
     ],

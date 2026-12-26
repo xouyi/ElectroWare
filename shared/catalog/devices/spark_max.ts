@@ -21,10 +21,10 @@ export const sparkMax: DeviceDef = {
   category: 'control',
   width: 9, // 70 mm
   height: 4, // 35 mm
-  image: '/devices/spark_max.png',
+  image: '/devices/spark_max.webp',
   role: 'motor_controller',
   supply: [5.5, 24],
-  // Power and phase x/y measured from public/devices/spark_max.png (wire positions from REV's power connection figure).
+  // Power and phase x/y measured from public/devices/spark_max.webp (wire positions from REV's power connection figure).
   ports: [
     { id: 'pos', label: 'V+', kind: 'power_pos', x: 0.85, y: 1.45, awg: [12, 12] },
     { id: 'neg', label: 'V-', kind: 'power_neg', x: 0.85, y: 2.57, awg: [12, 12] },

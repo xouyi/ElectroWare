@@ -99,7 +99,7 @@ One new file plus one image; the tests pick it up by themselves.
    the FRC manual) for every port, its position and polarity; leave out what no official source confirms.
    `shared/catalog/types.ts` documents the fields:
    - `id`, `name`, `category` (`power`, `control`, `motor`, `sensor`), `width` / `height` in grid cells, `image`
-     (`/devices/<id>.png`);
+     (`/devices/<id>.webp`);
    - `ports`: `id`, `label` (and `shortLabel` when long), `kind`, `x` / `y` in cells inside the footprint, and where
      it applies `group` (a channel's + and −), `awg` (accepted range) and `maxWires`. Pair ids as `pos` / `neg`,
      `can_h…` / `can_l…`;
@@ -112,7 +112,7 @@ One new file plus one image; the tests pick it up by themselves.
    Also add the maker to `shared/catalog/vendors.ts`, and either a row in the guide's `FACTS` table
    (`shared/guide.ts`: strip length and action per pin, with a source) or an entry with a reason in `NO_END_FACT`
    (`shared/catalog/devices.test.ts`).
-2. **The image.** `scripts/device-image.sh <render.png> <id> [W H]` writes `public/devices/<id>.png` (cut out on a
+2. **The image.** `scripts/device-image.sh <render.png> <id> [W H]` writes `public/devices/<id>.webp` (cut out on a
    transparent background, long side capped at 1024 px); with the footprint `W H` it pads it to that aspect ratio.
 3. **Calibrate the pins.** `bun scripts/device-preview.ts <id>` writes `.preview/<id>.svg` (and `.png` with
    ImageMagick) with ports and labels over the image; adjust coordinates until they sit on the connectors.
@@ -165,39 +165,39 @@ of these manufacturers or by *FIRST*.
 
 | Device (image) | Source | Kind |
 | :--- | :--- | :--- |
-| 12V SLA Battery + SB50 (`battery.png`) | MK ES17-12 datasheet (hosted by REV), WPILib | Own illustration |
-| 120A Main Circuit Breaker (`main_breaker.png`) | Bussmann Series 180 datasheet | Own illustration |
-| REV Power Distribution Hub (`pdh.png`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
-| CTRE Power Distribution Panel 2.0 (`pdp2.png`) | CTR Electronics product page photos | Own illustration |
-| REV Mini Power Module (`mpm.png`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
-| CTRE Voltage Regulator Module (`vrm.png`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
-| roboRIO 2.0 (`roborio.png`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
-| Limelight Systemcore (`systemcore.png`) | Limelight Vision STEP model (`SYSTEMCORE_SIMPLIFIED_STEP`) | Render from vendor CAD, logos removed |
-| Vivid-Hosting VH-109 Radio (`radio.png`) | Vivid-Hosting STEP model | Render from vendor CAD |
-| Robot Signal Light (`rsl.png`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
-| CTRE CANivore (`canivore.png`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
-| Kraken X60 (`kraken_x60.png`) | WestCoast Products rear-end render | Vendor render, markings removed |
-| Kraken X44 (`kraken_x44.png`) | WestCoast Products wiring-page render | Vendor render |
-| SPARK MAX (`spark_max.png`) | REV Robotics power connection figure | Vendor figure, text removed |
-| SPARK Flex (`spark_flex.png`) | REV Robotics product photo (REV-11-2159) | Vendor photo, wire stubs removed |
-| NEO Brushless Motor V1.1 (`neo.png`) | REV Robotics dimensions and product photo | Own illustration |
-| NEO 550 (`neo_550.png`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
-| NEO Vortex (`neo_vortex.png`) | REV Robotics STEP model (Vortex + SPARK Flex) | Render from vendor CAD |
-| CANcoder (`cancoder.png`) | CTRE CANcoder User's Guide (outline drawing and housing photo) | Illustration based on the vendor photo |
-| Pigeon 2.0 (`pigeon2.png`) | CTRE Pigeon 2.0 User's Guide (drawing and product photo) | Illustration based on the vendor photo |
-| REV Through Bore Encoder (`through_bore_encoder.png`) | REV Robotics product photo (REV-11-3174) | Vendor photo, markings removed |
-| Limelight 4 (`limelight_4.png`) | Limelight drawing | Own illustration |
-| Brainboxes SW-005 Ethernet Switch (`network_switch.png`) | Brainboxes front product photo | Vendor photo |
-| WAGO 221 connectors (`wago*.png`) | WAGO product-page gallery renders | Vendor render |
-| 120 Ω CAN Terminator (`can_terminator.png`) | REV Robotics CAN terminator top-view photo | Vendor photo, cropped |
-| MZ80 (`mz80.png`) | E18-D80NK instruction guide | Own illustration |
-| REV Magnetic Limit Switch (`rev_magnetic_limit.png`) | REV drawing | Own illustration |
-| Mechanical limit switch (`limit_switch.png`) | Generic micro switch | Own illustration |
-| IR break beam pair (`ir_break_beam.png`) | Adafruit product pages | Own illustration |
-| CTRE CANrange (`canrange.png`) | CTR Electronics CANrange User's Guide | Own illustration |
-| LaserCAN (`lasercan.png`) | Grapple Robotics dimensions drawing | Own illustration |
-| LED strip (`led_strip.png`) | Generic WS2812B strip | Own illustration |
-| CTRE CANdle (`candle.png`) | CTR Electronics CANdle User's Guide | Own illustration |
-| REV Color Sensor V3 (`rev_color_v3.png`) | REV datasheet | Own illustration |
-| CTRE Talon FXS (`talon_fxs.png`) | CTR Electronics Talon FXS User's Guide | Own illustration |
-| CTRE Minion (`minion.png`) | Published body size | Own illustration |
+| 12V SLA Battery + SB50 (`battery.webp`) | MK ES17-12 datasheet (hosted by REV), WPILib | Own illustration |
+| 120A Main Circuit Breaker (`main_breaker.webp`) | Bussmann Series 180 datasheet | Own illustration |
+| REV Power Distribution Hub (`pdh.webp`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
+| CTRE Power Distribution Panel 2.0 (`pdp2.webp`) | CTR Electronics product page photos | Own illustration |
+| REV Mini Power Module (`mpm.webp`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
+| CTRE Voltage Regulator Module (`vrm.webp`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
+| roboRIO 2.0 (`roborio.webp`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
+| Limelight Systemcore (`systemcore.webp`) | Limelight Vision STEP model (`SYSTEMCORE_SIMPLIFIED_STEP`) | Render from vendor CAD, logos removed |
+| Vivid-Hosting VH-109 Radio (`radio.webp`) | Vivid-Hosting STEP model | Render from vendor CAD |
+| Robot Signal Light (`rsl.webp`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
+| CTRE CANivore (`canivore.webp`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
+| Kraken X60 (`kraken_x60.webp`) | WestCoast Products rear-end render | Vendor render, markings removed |
+| Kraken X44 (`kraken_x44.webp`) | WestCoast Products wiring-page render | Vendor render |
+| SPARK MAX (`spark_max.webp`) | REV Robotics power connection figure | Vendor figure, text removed |
+| SPARK Flex (`spark_flex.webp`) | REV Robotics product photo (REV-11-2159) | Vendor photo, wire stubs removed |
+| NEO Brushless Motor V1.1 (`neo.webp`) | REV Robotics dimensions and product photo | Own illustration |
+| NEO 550 (`neo_550.webp`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
+| NEO Vortex (`neo_vortex.webp`) | REV Robotics STEP model (Vortex + SPARK Flex) | Render from vendor CAD |
+| CANcoder (`cancoder.webp`) | CTRE CANcoder User's Guide (outline drawing and housing photo) | Illustration based on the vendor photo |
+| Pigeon 2.0 (`pigeon2.webp`) | CTRE Pigeon 2.0 User's Guide (drawing and product photo) | Illustration based on the vendor photo |
+| REV Through Bore Encoder (`through_bore_encoder.webp`) | REV Robotics product photo (REV-11-3174) | Vendor photo, markings removed |
+| Limelight 4 (`limelight_4.webp`) | Limelight drawing | Own illustration |
+| Brainboxes SW-005 Ethernet Switch (`network_switch.webp`) | Brainboxes front product photo | Vendor photo |
+| WAGO 221 connectors (`wago*.webp`) | WAGO product-page gallery renders | Vendor render |
+| 120 Ω CAN Terminator (`can_terminator.webp`) | REV Robotics CAN terminator top-view photo | Vendor photo, cropped |
+| MZ80 (`mz80.webp`) | E18-D80NK instruction guide | Own illustration |
+| REV Magnetic Limit Switch (`rev_magnetic_limit.webp`) | REV drawing | Own illustration |
+| Mechanical limit switch (`limit_switch.webp`) | Generic micro switch | Own illustration |
+| IR break beam pair (`ir_break_beam.webp`) | Adafruit product pages | Own illustration |
+| CTRE CANrange (`canrange.webp`) | CTR Electronics CANrange User's Guide | Own illustration |
+| LaserCAN (`lasercan.webp`) | Grapple Robotics dimensions drawing | Own illustration |
+| LED strip (`led_strip.webp`) | Generic WS2812B strip | Own illustration |
+| CTRE CANdle (`candle.webp`) | CTR Electronics CANdle User's Guide | Own illustration |
+| REV Color Sensor V3 (`rev_color_v3.webp`) | REV datasheet | Own illustration |
+| CTRE Talon FXS (`talon_fxs.webp`) | CTR Electronics Talon FXS User's Guide | Own illustration |
+| CTRE Minion (`minion.webp`) | Published body size | Own illustration |

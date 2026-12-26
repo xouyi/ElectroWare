@@ -17,9 +17,9 @@ export const neo: DeviceDef = {
   category: 'motor',
   width: 12, // 93 mm
   height: 8, // 60 mm
-  image: '/devices/neo.png',
+  image: '/devices/neo.webp',
   role: 'motor',
-  // Pins on the rear face edge of public/devices/neo.png.
+  // Pins on the rear face edge of public/devices/neo.webp.
   ports: [
     { id: 'a', label: 'A (red)', shortLabel: 'A', kind: 'motor_phase', x: 11.55, y: 3, awg: [12, 12] },
     { id: 'b', label: 'B (black)', shortLabel: 'B', kind: 'motor_phase', x: 11.55, y: 4, awg: [12, 12] },

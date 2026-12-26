@@ -22,10 +22,10 @@ export const canivore: DeviceDef = {
   category: 'control',
   width: 5, // 39.4 mm
   height: 7, // 55.1 mm
-  image: '/devices/canivore.png',
+  image: '/devices/canivore.webp',
   role: 'can_bridge',
   canTermination: 'switch',
-  // Port x/y measured from public/devices/canivore.png.
+  // Port x/y measured from public/devices/canivore.webp.
   ports: [
     { id: 'usb', label: 'USB-C', kind: 'signal', x: 2.5, y: 0.37 },
     { id: 'can_l', label: 'CANL', kind: 'can_l', x: 1.87, y: 6.62 },

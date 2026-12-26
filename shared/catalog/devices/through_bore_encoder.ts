@@ -22,7 +22,7 @@ export const throughBoreEncoder: DeviceDef = {
   category: 'sensor',
   width: 6, // 50.0 mm
   height: 7, // 57.5 mm
-  image: '/devices/through_bore_encoder.png',
+  image: '/devices/through_bore_encoder.webp',
   supply: [3.3, 5], // specs: 3.3-5 V input
   ports: [
     { id: 'pos', label: '+V', kind: 'power_pos', x: 4.6, y: 4.25 },

@@ -17,7 +17,7 @@ export const talonFxs: DeviceDef = {
   category: 'control',
   width: 10, // 77.7 mm
   height: 5, // 36.3 mm
-  image: '/devices/talon_fxs.png',
+  image: '/devices/talon_fxs.webp',
   role: 'motor_controller',
   supply: [6, 24],
   ports: [

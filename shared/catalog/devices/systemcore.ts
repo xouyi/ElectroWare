@@ -29,7 +29,7 @@ export const systemcore: DeviceDef = {
   category: 'control',
   width: 17, // 135.5 mm
   height: 9, // 71.5 mm
-  image: '/devices/systemcore.png',
+  image: '/devices/systemcore.webp',
   role: 'controller',
   legalFrom: 2027,
   canTermination: 'fixed',

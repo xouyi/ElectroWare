@@ -14,7 +14,7 @@ import type { DeviceDef, PortDef } from '../types'
 const AWG: [number, number] = [16, 24]
 
 const GROUPS = ['out_12v_2a', 'out_12v_500ma', 'out_5v_2a', 'out_5v_500ma']
-const PAIR_PITCH = 0.77 // measured between the two pairs of a group on vrm.png
+const PAIR_PITCH = 0.77 // measured between the two pairs of a group on vrm.webp
 const pair = (group: string, label: string, x: number, y: number, negFirst: boolean, sfx = ''): PortDef[] => [
   { id: `${group}_pos${sfx}`, label: `${label} +`, shortLabel: '+', kind: 'power_pos', x, y: negFirst ? y + 0.39 : y, group, awg: AWG, ...(sfx ? {} : { maxWires: 2 }) },
   { id: `${group}_neg${sfx}`, label: `${label} -`, shortLabel: '−', kind: 'power_neg', x, y: negFirst ? y : y + 0.39, group, awg: AWG, ...(sfx ? {} : { maxWires: 2 }) },
@@ -35,9 +35,9 @@ export const vrm: DeviceDef = {
   category: 'power',
   width: 7, // 56.4 mm
   height: 6, // 51.6 mm
-  image: '/devices/vrm.png',
+  image: '/devices/vrm.webp',
   role: 'regulator',
-  // Port x/y measured from public/devices/vrm.png: pins sit on each group's two terminal pairs.
+  // Port x/y measured from public/devices/vrm.webp: pins sit on each group's two terminal pairs.
   ports: [
     { id: 'pos', label: '12Vin +', shortLabel: '+', kind: 'power_pos', x: 3.32, y: 0.71, group: 'in', awg: AWG },
     { id: 'neg', label: '12Vin -', shortLabel: '−', kind: 'power_neg', x: 3.68, y: 0.71, group: 'in', awg: AWG },

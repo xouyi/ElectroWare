@@ -9,7 +9,7 @@ import type { DeviceDef, PortDef, SlotDef } from '../types'
 
 const AWG: [number, number] = [10, 22]
 const nn = (n: number) => String(n).padStart(2, '0')
-// Row 0..11 from the top of an edge; the two WAGO blocks of six channels start at 2.8 and 14.3. Drawn the same in pdp2.png.
+// Row 0..11 from the top of an edge; the two WAGO blocks of six channels start at 2.8 and 14.3. Drawn the same in pdp2.webp.
 const rowY = (row: number) => (row < 6 ? 2.8 : 14.3) + (row % 6) * 1.88
 const rowOf = (n: number) => (n < 12 ? 11 - n : n - 12)
 
@@ -47,7 +47,7 @@ export const pdp2: DeviceDef = {
   category: 'power',
   width: 13, // 103.6 mm (4.08 in)
   height: 29, // 233.9 mm (9.21 in)
-  image: '/devices/pdp2.png',
+  image: '/devices/pdp2.webp',
   role: 'pd',
   ports: [
     ...Array.from({ length: 24 }, (_, n) => channel(n)).flat(),

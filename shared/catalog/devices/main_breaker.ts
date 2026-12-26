@@ -22,9 +22,9 @@ export const mainBreaker: DeviceDef = {
   category: 'power',
   width: 6, // 48.3 mm
   height: 9, // 73.4 mm
-  image: '/devices/main_breaker.png',
+  image: '/devices/main_breaker.webp',
   role: 'main_breaker',
-  // Pins on the two studs of public/devices/main_breaker.png.
+  // Pins on the two studs of public/devices/main_breaker.webp.
   ports: [
     { id: 'batt', label: 'BATT', kind: 'power_pos', x: 4.6, y: 1.46, awg: [6, 6] },
     { id: 'aux', label: 'AUX', kind: 'power_pos', x: 1.45, y: 7.84, awg: [6, 6] },

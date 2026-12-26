@@ -16,7 +16,7 @@ export const canrange: DeviceDef = {
   category: 'sensor',
   width: 5, // 34.5 mm
   height: 5, // 36.8 mm
-  image: '/devices/canrange.png',
+  image: '/devices/canrange.webp',
   role: 'can_device',
   supply: [6, 16],
   ports: [

@@ -18,7 +18,7 @@ export const revMagneticLimit: DeviceDef = {
   category: 'sensor',
   width: 6, // 41.5 mm, widened for the pins
   height: 3, // 15.0 mm
-  image: '/devices/rev_magnetic_limit.png',
+  image: '/devices/rev_magnetic_limit.webp',
   supply: [3.3, 5],
   ports: [
     { id: 'pos', label: '+V', kind: 'power_pos', x: 5.7, y: 0.8 },

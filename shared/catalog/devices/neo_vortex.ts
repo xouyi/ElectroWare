@@ -20,9 +20,9 @@ export const neoVortex: DeviceDef = {
   category: 'motor',
   width: 8, // 60 mm footprint, docking face
   height: 7, // 50.8 mm narrow side
-  image: '/devices/neo_vortex.png',
+  image: '/devices/neo_vortex.webp',
   role: 'motor',
-  // Port x/y measured from public/devices/neo_vortex.png.
+  // Port x/y measured from public/devices/neo_vortex.webp.
   ports: [
     { id: 'a', label: 'A', kind: 'motor_phase', x: 1.56, y: 2.04 },
     { id: 'b', label: 'B', kind: 'motor_phase', x: 1.09, y: 3.44 },

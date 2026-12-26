@@ -92,12 +92,13 @@ describe.each(devices.map(d => [d.id, d] as const))('%s', (id, d) => {
   })
 
   test('image exists and matches the footprint', () => {
-    expect(d.image).toBe(`/devices/${id}.png`)
+    expect(d.image).toBe(`/devices/${id}.webp`)
     const file = `${DIR}../../public${d.image}`
     expect({ file: d.image, exists: existsSync(file) }).toEqual({ file: d.image, exists: true })
-    // PNG header: width and height are the first two fields of IHDR.
-    const png = readFileSync(file)
-    const ratio = (png.readUInt32BE(16) / png.readUInt32BE(20)) / (d.width / d.height)
+    // WebP with alpha (VP8X chunk): canvas width and height minus one, 24 bits each, little endian.
+    const webp = readFileSync(file)
+    expect(webp.toString('latin1', 12, 16)).toBe('VP8X')
+    const ratio = ((webp.readUIntLE(24, 3) + 1) / (webp.readUIntLE(27, 3) + 1)) / (d.width / d.height)
     expect(Math.abs(ratio - 1)).toBeLessThan(0.01)
   })
 

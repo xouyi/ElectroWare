@@ -17,9 +17,9 @@ export const neo550: DeviceDef = {
   category: 'motor',
   width: 7, // 56 mm with shaft
   height: 6, // 35 mm body plus the lead strain relief
-  image: '/devices/neo_550.png',
+  image: '/devices/neo_550.webp',
   role: 'motor',
-  // Port x/y measured from public/devices/neo_550.png.
+  // Port x/y measured from public/devices/neo_550.webp.
   ports: [
     { id: 'a', label: 'A (red)', shortLabel: 'A', kind: 'motor_phase', x: 1.77, y: 0.55, awg: [16, 16] },
     { id: 'b', label: 'B (black)', shortLabel: 'B', kind: 'motor_phase', x: 2.17, y: 0.55, awg: [16, 16] },

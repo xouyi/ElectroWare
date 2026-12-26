@@ -21,10 +21,10 @@ export const networkSwitch: DeviceDef = {
   category: 'control',
   width: 13, // 100.8 mm
   height: 13, // 106.6 mm
-  image: '/devices/network_switch.png',
+  image: '/devices/network_switch.webp',
   supply: [5, 30],
   ports: [
-    // Port x/y measured from public/devices/network_switch.png.
+    // Port x/y measured from public/devices/network_switch.webp.
     { id: 'pos', label: '+V', kind: 'power_pos', x: 9.43, y: 1.26 },
     { id: 'neg', label: '-V', kind: 'power_neg', x: 8.89, y: 1.26 },
     { id: 'eth1', label: 'ETH1', kind: 'ethernet', x: 3.71, y: 1.5 },

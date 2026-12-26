@@ -20,7 +20,7 @@ export const mz80: DeviceDef = {
   category: 'sensor',
   width: 6, // 45 mm
   height: 3, // 18 mm diameter, widened for the pins
-  image: '/devices/mz80.png',
+  image: '/devices/mz80.webp',
   supply: [5, 5],
   ports: [
     { id: 'pos', label: '+5V', kind: 'power_pos', x: 5.7, y: 0.8 },

@@ -19,7 +19,7 @@ export const minion: DeviceDef = {
   category: 'motor',
   width: 9, // 72.5 mm
   height: 5, // 38 mm
-  image: '/devices/minion.png',
+  image: '/devices/minion.webp',
   role: 'motor',
   ports: [
     { id: 'a', label: 'A (red)', shortLabel: 'A', kind: 'motor_phase', x: 8.6, y: 0.9, awg: [12, 12] },

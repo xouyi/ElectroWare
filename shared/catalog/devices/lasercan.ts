@@ -18,7 +18,7 @@ export const lasercan: DeviceDef = {
   category: 'sensor',
   width: 4, // 25 mm, widened for the pads
   height: 4,
-  image: '/devices/lasercan.png',
+  image: '/devices/lasercan.webp',
   role: 'can_device',
   supply: [4.5, 16],
   headerPower: true,

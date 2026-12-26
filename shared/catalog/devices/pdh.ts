@@ -20,7 +20,7 @@ function channel(n: number, x: number, yFirst: number, posFirst: boolean, pitch:
   return [pos, neg]
 }
 
-// Port x/y measured from public/devices/pdh.png; each pin sits on its WAGO lever (on the lever's test hole for the
+// Port x/y measured from public/devices/pdh.webp; each pin sits on its WAGO lever (on the lever's test hole for the
 // high-current channels). The levers come in two blocks of five channels per side; `block` takes five channels from
 // `first`, counting up on the left edge and down on the right.
 const block = (first: number, y0: number, pitch: number, x: number, posFirst: boolean): PortDef[] =>
@@ -46,7 +46,7 @@ const ports: PortDef[] = [
   { id: 'main_neg', label: '-', kind: 'power_neg', x: 10.89, y: 25.54, awg: [4, 18] },
 ]
 
-// Seat centres measured from public/devices/pdh.png: the silver seats (channels 0..19), the fuse sockets (20..23).
+// Seat centres measured from public/devices/pdh.webp: the silver seats (channels 0..19), the fuse sockets (20..23).
 const RIGHT_Y = [18.77, 17.14, 15.5, 13.84, 12.18, 10.19, 8.52, 6.88, 5.21, 3.55] // channels 0..9
 const LEFT_Y = [3.46, 5.11, 6.75, 8.41, 10.08, 12.06, 13.71, 15.38, 17.02, 18.65] // channels 10..19
 const LOW = [[4.51, 20.41], [3.94, 21.19], [4.52, 21.94], [3.94, 22.72]] as const // channels 20..23
@@ -73,7 +73,7 @@ export const pdh: DeviceDef = {
   category: 'power',
   width: 14, // 111.1 mm
   height: 28, // 227.1 mm
-  image: '/devices/pdh.png',
+  image: '/devices/pdh.webp',
   role: 'pd',
   canTermination: 'switch',
   ports,

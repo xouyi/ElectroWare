@@ -21,7 +21,7 @@ export const rsl: DeviceDef = {
   category: 'control',
   width: 6, // 45 mm
   height: 6,
-  image: '/devices/rsl.png',
+  image: '/devices/rsl.webp',
   role: 'rsl',
   ports: [
     // La and Lb each take the jumper plus, on one of them, the roboRIO S lead (WPILib uses Lb, others La).

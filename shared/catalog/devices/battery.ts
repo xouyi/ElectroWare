@@ -20,9 +20,9 @@ export const battery: DeviceDef = {
   category: 'power',
   width: 23, // 181 mm
   height: 10, // 76 mm
-  image: '/devices/battery.png',
+  image: '/devices/battery.webp',
   role: 'battery',
-  // Pins on the two SB50 contacts of public/devices/battery.png.
+  // Pins on the two SB50 contacts of public/devices/battery.webp.
   ports: [
     { id: 'pos', label: '+', kind: 'power_pos', x: 22.2, y: 4, awg: [6, 6] },
     { id: 'neg', label: '-', kind: 'power_neg', x: 22.2, y: 6, awg: [6, 6] },

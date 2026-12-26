@@ -18,7 +18,7 @@ export const ledStrip: DeviceDef = {
   category: 'control',
   width: 10,
   height: 3,
-  image: '/devices/led_strip.png',
+  image: '/devices/led_strip.webp',
   supply: [3.5, 5.3],
   ports: [
     { id: 'pos', label: '+5V', kind: 'power_pos', x: 0.4, y: 0.8 },

@@ -23,7 +23,7 @@ export const limelight4: DeviceDef = {
   category: 'sensor',
   width: 10, // 80.11 mm
   height: 6, // 48.11 mm
-  image: '/devices/limelight_4.png',
+  image: '/devices/limelight_4.webp',
   supply: [5, 26],
   ports: [
     { id: 'pos', label: '+', kind: 'power_pos', x: 9.7, y: 1.36, awg: [18, 20] },

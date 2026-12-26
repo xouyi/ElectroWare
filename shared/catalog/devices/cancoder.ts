@@ -19,10 +19,10 @@ export const cancoder: DeviceDef = {
   category: 'sensor',
   width: 4, // 21.7 mm housing, widened for the six pins
   height: 3, // 26.9 mm
-  image: '/devices/cancoder.png',
+  image: '/devices/cancoder.webp',
   role: 'can_device',
   supply: [6, 16],
-  // Port x/y measured from public/devices/cancoder.png.
+  // Port x/y measured from public/devices/cancoder.webp.
   ports: [
     { id: 'neg', label: 'GND', kind: 'power_neg', x: 1.0, y: 2.88 },
     { id: 'can_l_1', label: 'CANL', kind: 'can_l', x: 1.4, y: 2.88 },

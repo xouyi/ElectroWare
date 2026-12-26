@@ -27,10 +27,10 @@ export const krakenX60: DeviceDef = {
   category: 'motor',
   width: 8, // 60.2 mm diameter, seen from the rear
   height: 9, // 66 mm including the terminal area below the round cap
-  image: '/devices/kraken_x60.png',
+  image: '/devices/kraken_x60.webp',
   role: 'motor_controller',
   integratedMotor: true,
-  // Port x/y measured from public/devices/kraken_x60.png.
+  // Port x/y measured from public/devices/kraken_x60.webp.
   ports: [
     { id: 'neg', label: 'V-', kind: 'power_neg', x: 2.22, y: 6.0, awg: [8, 12] },
     { id: 'pos', label: 'V+', kind: 'power_pos', x: 5.78, y: 6.0, awg: [8, 12] },

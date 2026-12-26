@@ -19,7 +19,7 @@ export const irBreakBeam: DeviceDef = {
   category: 'sensor',
   width: 8,
   height: 5,
-  image: '/devices/ir_break_beam.png',
+  image: '/devices/ir_break_beam.webp',
   supply: [3.3, 5.5],
   ports: [
     { id: 'pos', label: '+V', kind: 'power_pos', x: 0.6, y: 4.5 },

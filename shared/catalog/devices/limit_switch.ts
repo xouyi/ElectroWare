@@ -17,7 +17,7 @@ export const limitSwitch: DeviceDef = {
   category: 'sensor',
   width: 4,
   height: 3,
-  image: '/devices/limit_switch.png',
+  image: '/devices/limit_switch.webp',
   ports: [
     { id: 'com', label: 'COM', kind: 'power_neg', x: 0.9, y: 2.7 },
     { id: 'no', label: 'NO', kind: 'signal', x: 3.1, y: 2.7 },
