@@ -12,9 +12,9 @@ export const minion: DeviceDef = {
   id: 'minion',
   name: 'Minion Brushless Motor',
   description: 'CTRE Minion: Talon FXS ile sürülen küçük fırçasız motor.',
-  hint: "Kırmızı, siyah, beyaz faz tellerini aynı Talon FXS'in A, B, C uçlarına, 6 pinli sensör kablosunu JST portuna tak. Motor PDH'ye doğrudan bağlanmaz.",
+  hint: "Kırmızı, siyah, beyaz faz tellerini aynı Talon FXS'in A, B, C uçlarına, 6 pinli sensör kablosunu JST portuna tak. Motor PD'ye doğrudan bağlanmaz.",
   descriptionEn: 'CTRE Minion: small brushless motor driven by a Talon FXS.',
-  hintEn: 'Connect the red, black and white phase wires to A, B, C of one Talon FXS and the 6-pin sensor cable to its JST port. Never wire it to the PDH.',
+  hintEn: 'Connect the red, black and white phase wires to A, B, C of one Talon FXS and the 6-pin sensor cable to its JST port. Never wire it to the PD.',
   shortName: 'Minion',
   category: 'motor',
   width: 9, // 72.5 mm

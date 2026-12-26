@@ -14,9 +14,9 @@ export const neoVortex: DeviceDef = {
   id: 'neo_vortex',
   name: 'NEO Vortex',
   description: "REV NEO Vortex: SPARK Flex'in doğrudan arkasına takılabilen fırçasız motor.",
-  hint: "A, B ve C fazlarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
+  hint: "A, B ve C fazlarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PD'ye doğrudan bağlanmaz.",
   descriptionEn: 'REV NEO Vortex: brushless motor that docks directly onto the back of a SPARK Flex.',
-  hintEn: 'Connect phases A, B and C to the same letters on one controller. The motor never connects to the PDH directly.',
+  hintEn: 'Connect phases A, B and C to the same letters on one controller. The motor never connects to the PD directly.',
   category: 'motor',
   width: 8, // 60 mm footprint, docking face
   height: 7, // 50.8 mm narrow side

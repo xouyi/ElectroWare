@@ -21,9 +21,9 @@ export const krakenX60: DeviceDef = {
   name: 'Kraken X60 (Talon FX)',
   shortName: 'Kraken X60',
   description: 'Kraken X60: içinde Talon FX sürücüsü olan fırçasız motor; ayrı bir motor sürücüsü gerekmez.',
-  hint: "V+ ve V− uçlarını PDH'de 40A'lik kendi kanalına bağla. CAN zinciri 1. CANH/CANL çiftinden girer, 2. çiftten sonraki cihaza çıkar.",
+  hint: "V+ ve V− uçlarını PD'de 40A'lik kendi kanalına bağla. CAN zinciri 1. CANH/CANL çiftinden girer, 2. çiftten sonraki cihaza çıkar.",
   descriptionEn: 'Kraken X60: brushless motor with a built-in Talon FX; no separate motor controller needed.',
-  hintEn: 'Give V+ and V− their own 40 A PDH channel. The CAN chain comes in on the first CANH/CANL pair and leaves from the second.',
+  hintEn: 'Give V+ and V− their own 40 A PD channel. The CAN chain comes in on the first CANH/CANL pair and leaves from the second.',
   category: 'motor',
   width: 8, // 60.2 mm diameter, seen from the rear
   height: 9, // 66 mm including the terminal area below the round cap

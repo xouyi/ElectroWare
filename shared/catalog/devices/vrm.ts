@@ -28,9 +28,9 @@ export const vrm: DeviceDef = {
   id: 'vrm',
   name: 'CTRE Voltage Regulator Module',
   description: 'CTRE Voltage Regulator Module: 12V girişten sabit 12V ve 5V çıkışlar (2A ve 500mA) üretir.',
-  hint: "Girişini PDH'de en çok 20A'lik bir kanala bağla. Sabit 12V ya da 5V isteyen küçük yükleri uygun çıkışın + ve − ucuna bağla.",
+  hint: "Girişini PD'de en çok 20A'lik bir kanala bağla. Sabit 12V ya da 5V isteyen küçük yükleri uygun çıkışın + ve − ucuna bağla.",
   descriptionEn: 'CTRE Voltage Regulator Module: makes fixed 12V and 5V outputs (2 A and 500 mA) from a 12V input.',
-  hintEn: 'Feed the input from a PDH channel of at most 20 A. Connect small loads that need fixed 12V or 5V to the + and − of the matching output.',
+  hintEn: 'Feed the input from a PD channel of at most 20 A. Connect small loads that need fixed 12V or 5V to the + and − of the matching output.',
   abbr: 'VRM',
   category: 'power',
   width: 7, // 56.4 mm

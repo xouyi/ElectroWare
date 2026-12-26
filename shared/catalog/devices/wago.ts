@@ -33,8 +33,8 @@ function splice(id: string, model: string, w: number, h: number, n: number, awg:
     image: `/devices/${id}.png`,
     description: `WAGO ${model}: kabloları vidasız birleştiren ${n} girişli, kollu ek klemensi (${awg[1]}–${awg[0]} AWG, en çok ${maxAmps} A).`,
     descriptionEn: `WAGO ${model}: a ${n}-port lever connector that joins wires without screws (${awg[1]}–${awg[0]} AWG, ${maxAmps} A max).`,
-    hint: "Kolu kaldır, soyulmuş kabloyu sonuna kadar it, kolu kapat. İçeride bütün girişler birbirine bağlıdır; PDH'de terminal başına tek kablo kuralı için bununla ek yap.",
-    hintEn: "Lift the lever, push the stripped wire all the way in, close the lever. All ports are connected inside; use it to splice, because a PDH terminal takes only one wire.",
+    hint: "Kolu kaldır, soyulmuş kabloyu sonuna kadar it, kolu kapat. İçeride bütün girişler birbirine bağlıdır; PD'de terminal başına tek kablo kuralı için bununla ek yap.",
+    hintEn: "Lift the lever, push the stripped wire all the way in, close the lever. All ports are connected inside; use it to splice, because a PD terminal takes only one wire.",
     ports, internal: [ports.map(p => p.id)], maxAmps,
   }
 }

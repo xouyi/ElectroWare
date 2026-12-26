@@ -9,9 +9,9 @@ export const candle: DeviceDef = {
   id: 'candle',
   name: 'CANdle',
   description: 'CTRE CANdle: CAN ile yönetilen LED sürücüsü; 8 dahili LED ve harici şerit için 5V çıkış verir.',
-  hint: "VIN+/VIN−'yi PDH'de sigortalı bir kanala bağla. CAN bir çiftten girer, diğerinden çıkar. Şeridi 5VOUT, DOUT ve −VOUT'a bağla; şeride VIN tellerini bağlama.",
+  hint: "VIN+/VIN−'yi PD'de sigortalı bir kanala bağla. CAN bir çiftten girer, diğerinden çıkar. Şeridi 5VOUT, DOUT ve −VOUT'a bağla; şeride VIN tellerini bağlama.",
   descriptionEn: 'CTRE CANdle: CAN LED controller with 8 LEDs of its own and a 5V output for an external strip.',
-  hintEn: 'Feed VIN+/VIN- from a fused PDH channel. CAN enters on one pair and leaves on the other. Wire the strip to 5VOUT, DOUT and -VOUT, never to VIN.',
+  hintEn: 'Feed VIN+/VIN- from a fused PD channel. CAN enters on one pair and leaves on the other. Wire the strip to 5VOUT, DOUT and -VOUT, never to VIN.',
   category: 'control',
   width: 9, // 68.6 mm
   height: 4, // 25.4 mm, widened for the pins

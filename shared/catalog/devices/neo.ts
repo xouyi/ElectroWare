@@ -11,9 +11,9 @@ export const neo: DeviceDef = {
   name: 'NEO Brushless Motor V1.1',
   shortName: 'NEO',
   description: 'REV NEO: SPARK MAX ya da SPARK Flex ile sürülen fırçasız motor.',
-  hint: "A, B ve C faz kablolarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
+  hint: "A, B ve C faz kablolarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PD'ye doğrudan bağlanmaz.",
   descriptionEn: 'REV NEO: brushless motor driven by a SPARK MAX or SPARK Flex.',
-  hintEn: 'Connect phase wires A, B and C to the same letters on one controller. The motor never connects to the PDH directly.',
+  hintEn: 'Connect phase wires A, B and C to the same letters on one controller. The motor never connects to the PD directly.',
   category: 'motor',
   width: 12, // 93 mm
   height: 8, // 60 mm

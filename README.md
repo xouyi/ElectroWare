@@ -25,7 +25,7 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   join in, `Esc` or `I` again leaves. A view only: not saved, shared or exported.
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
-- **Check**: main power path, PDH / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
+- **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), roboRIO, radio and RSL power,
   Ethernet, CAN chains including a CANivore, plus good-practice advice. One click fits suggested fuses.
   Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
   yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
@@ -168,6 +168,7 @@ of these manufacturers or by *FIRST*.
 | 12V SLA Battery + SB50 (`battery.png`) | MK ES17-12 datasheet (hosted by REV), WPILib | Own illustration |
 | 120A Main Circuit Breaker (`main_breaker.png`) | Bussmann Series 180 datasheet | Own illustration |
 | REV Power Distribution Hub (`pdh.png`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
+| CTRE Power Distribution Panel 2.0 (`pdp2.png`) | CTR Electronics product page photos | Own illustration |
 | REV Mini Power Module (`mpm.png`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
 | CTRE Voltage Regulator Module (`vrm.png`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
 | roboRIO 2.0 (`roborio.png`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |

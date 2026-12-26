@@ -11,9 +11,9 @@ export const talonFxs: DeviceDef = {
   id: 'talon_fxs',
   name: 'Talon FXS',
   description: 'CTRE Talon FXS: Minion gibi fırçasız motorları (ve fırçalı motorları) süren CAN motor sürücüsü.',
-  hint: "V+/V−'yi PDH'de kendi sigortalı kanalına bağla. Motorun kırmızı, siyah, beyaz fazlarını A, B, C'ye, sensör kablosunu JST'ye tak. CAN'de giren ve çıkan pabuç üst üste.",
+  hint: "V+/V−'yi PD'de kendi sigortalı kanalına bağla. Motorun kırmızı, siyah, beyaz fazlarını A, B, C'ye, sensör kablosunu JST'ye tak. CAN'de giren ve çıkan pabuç üst üste.",
   descriptionEn: 'CTRE Talon FXS: CAN motor controller for brushless motors such as the Minion (and brushed motors).',
-  hintEn: 'Give V+/V- their own fused PDH channel. Red, black, white phases go to A, B, C; the sensor cable to JST. Stack the incoming and outgoing CAN lugs.',
+  hintEn: 'Give V+/V- their own fused PD channel. Red, black, white phases go to A, B, C; the sensor cable to JST. Stack the incoming and outgoing CAN lugs.',
   category: 'control',
   width: 10, // 77.7 mm
   height: 5, // 36.3 mm

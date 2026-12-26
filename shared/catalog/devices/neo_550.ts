@@ -11,9 +11,9 @@ export const neo550: DeviceDef = {
   id: 'neo_550',
   name: 'NEO 550',
   description: 'REV NEO 550: SPARK MAX ile sürülen küçük ve hafif fırçasız motor.',
-  hint: "A, B ve C faz kablolarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PDH'ye doğrudan bağlanmaz.",
+  hint: "A, B ve C faz kablolarını tek bir sürücünün aynı harfli uçlarına bağla. Motor PD'ye doğrudan bağlanmaz.",
   descriptionEn: 'REV NEO 550: small, light brushless motor driven by a SPARK MAX.',
-  hintEn: 'Connect phase wires A, B and C to the same letters on one controller. The motor never connects to the PDH directly.',
+  hintEn: 'Connect phase wires A, B and C to the same letters on one controller. The motor never connects to the PD directly.',
   category: 'motor',
   width: 7, // 56 mm with shaft
   height: 6, // 35 mm body plus the lead strain relief

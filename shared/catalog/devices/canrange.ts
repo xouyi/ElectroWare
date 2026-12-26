@@ -10,9 +10,9 @@ export const canrange: DeviceDef = {
   id: 'canrange',
   name: 'CANrange',
   description: 'CTRE CANrange: uçuş süresi (ToF) mesafe sensörü; ölçtüğü mesafeyi CAN üzerinden bildirir.',
-  hint: "+V ve GND'yi PDH'de sigortalı bir kanala bağla (6–16V). CANH/CANL'de tek terminal var: giren ve çıkan teli birleştirip (lehimleyip) aynı terminale tak.",
+  hint: "+V ve GND'yi PD'de sigortalı bir kanala bağla (6–16V). CANH/CANL'de tek terminal var: giren ve çıkan teli birleştirip (lehimleyip) aynı terminale tak.",
   descriptionEn: 'CTRE CANrange: time-of-flight distance sensor; reports the distance over CAN.',
-  hintEn: 'Feed +V and GND from a fused PDH channel (6-16V). There is one CANH and one CANL terminal: join (solder) the incoming and outgoing wires into it.',
+  hintEn: 'Feed +V and GND from a fused PD channel (6-16V). There is one CANH and one CANL terminal: join (solder) the incoming and outgoing wires into it.',
   category: 'sensor',
   width: 5, // 34.5 mm
   height: 5, // 36.8 mm
