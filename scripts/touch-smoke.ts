@@ -203,9 +203,14 @@ async function spike(width: number, height: number) {
     const [a, b] = (await project()).nodes
     const from = (await pins(a.id))[0]!
     const zoom = (await view()).zoom
+    // Zoomed out, a tap reaches several pins and asks which: take the nearest.
+    const tapPin = async (p: P) => {
+      await tap(p)
+      if (await where('[role=listbox] [role=option]')) await press('[role=listbox] [role=option]')
+    }
     for (const to of await pins(b.id)) {
-      await tap(from)
-      await tap(to)
+      await tapPin(from)
+      await tapPin(to)
       if ((await project()).wires.length) return [true, `${label}, zoom ${zoom}: pin then pin makes a wire`] as [boolean, string]
       await key('Escape')
     }
