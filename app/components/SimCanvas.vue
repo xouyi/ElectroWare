@@ -373,7 +373,20 @@ function refusal(from: PortRef, to: PortRef): string {
 const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-overlay]')
 // A virtual wire's tag names one wire: a click on it means that wire, not a nearby pin or the wires beside it.
 const onTag = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-tag] rect')
+// Pointers down on the canvas, two of them in a pinch: the part animations hold meanwhile (main.css).
+// An attribute set by hand: a bound class would re-render the whole canvas on every press.
+const pointers = new Set<number>()
+function holdAnimations(e: PointerEvent) {
+  pointers.add(e.pointerId)
+  root.value!.toggleAttribute('data-pressed', true)
+}
+function resumeAnimations(e?: Event) {
+  if (e && 'pointerId' in e) pointers.delete((e as PointerEvent).pointerId)
+  else pointers.clear()
+  if (!pointers.size) root.value?.removeAttribute('data-pressed')
+}
 function onPointerDownCapture(e: PointerEvent) {
+  holdAnimations(e)
   // A drag whose stop never came must not swallow later undo steps.
   // A second finger is a pinch (see onTouchStart), never a press of its own.
   if (!e.isPrimary) { e.stopPropagation(); return }
@@ -580,6 +593,7 @@ function dragEnd(wireId: string, end: 'from' | 'to', e: PointerEvent) {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
     window.removeEventListener('pointercancel', abort)
+    window.removeEventListener(CANCEL_DRAG, abort)
   }
   const up = (ev: PointerEvent) => {
     stop()
@@ -593,6 +607,7 @@ function dragEnd(wireId: string, end: 'from' | 'to', e: PointerEvent) {
     else if (d.wire?.ok) splice(d.wire.id, routeOf, d.wire.at, { move: d.moving })
   }
   const abort = () => { stop(); drawing.value = null }
+  window.addEventListener(CANCEL_DRAG, abort)
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', abort)
@@ -809,6 +824,8 @@ const TOUCH_SLOP = 8, LONG_PRESS = 500
 let finger: { x: number; y: number; node: boolean; moved: boolean } | undefined
 let pressTimer: ReturnType<typeof setTimeout> | undefined
 let pinch: { d: number; zoom: number; at: Pt } | undefined
+// The fingers on the canvas as of the last touch start or end.
+let touching: Touch[] = []
 // The events made below to end Vue Flow's own gestures pass through these handlers untouched.
 let faking = false
 const fingers = (e: TouchEvent) => [...e.touches].filter(t => root.value!.contains(t.target as Element) && !(t.target as Element).closest('[data-overlay]'))
@@ -821,6 +838,7 @@ const spread = ([a, b]: Touch[]) => ({ d: Math.hypot(a!.clientX - b!.clientX, a!
 function onTouchStart(e: TouchEvent) {
   if (faking) return
   const on = fingers(e)
+  touching = on
   if (on.length < 2) {
     const t = on[0]
     if (!t || pinch) return
@@ -864,9 +882,23 @@ function onTouchMove(e: TouchEvent) {
 function onTouchEnd(e: TouchEvent) {
   if (faking) return
   clearTimeout(pressTimer)
+  touching = fingers(e)
   if (!pinch) return
   e.stopPropagation()
-  if (!fingers(e).length) pinch = undefined
+  if (!touching.length) pinch = undefined
+}
+// A call or an app switch can take the page away with fingers down, and their release then never comes.
+function onHidden() {
+  if (!document.hidden || !touching.length) return
+  clearTimeout(pressTimer)
+  // What the finger was dragging goes back; a wire being drawn by taps stays.
+  abortPress()
+  endGestures(touching)
+  touching = []
+  pinch = undefined
+  held = false
+  cancelled = false
+  resumeAnimations()
 }
 /** The same menu as a right-click at that point: the drag the press may have begun is called off first. */
 function longPress(t: Touch) {
@@ -1051,15 +1083,20 @@ function onPaste(e?: ClipboardEvent) {
 const shiftHeld = ref(false)
 const onShift = (e: KeyboardEvent) => { shiftHeld.value = e.shiftKey }
 const offShift = () => { shiftHeld.value = false }
-const LISTENERS = [['pointerup', release], ['pointercancel', release], ['blur', release], ['keydown', onKey], ['keydown', onShift], ['keyup', onShift], ['blur', offShift], ['paste', onPaste]] as const
+const LISTENERS = [['pointerup', release], ['pointercancel', release], ['blur', release], ['keydown', onKey], ['keydown', onShift], ['keyup', onShift], ['blur', offShift], ['paste', onPaste], ['pointerup', resumeAnimations], ['pointercancel', resumeAnimations], ['blur', resumeAnimations]] as const
 // Capture: before the canvas, Vue Flow and the context menu see them.
 const CAPTURED = [['mousedown', onMouseDown], ['contextmenu', onMenuWhileHeld]] as const
 onMounted(() => {
   if (props.readonly) return
   for (const [k, f] of LISTENERS) window.addEventListener(k, f as EventListener)
   for (const [k, f] of CAPTURED) window.addEventListener(k, f, true)
+  document.addEventListener('visibilitychange', onHidden)
 })
 onBeforeUnmount(() => {
+  // Turning the phone swaps this canvas out mid-drag: the drag is called off with it.
+  if (held) abortPress()
+  gesture(false)
+  document.removeEventListener('visibilitychange', onHidden)
   for (const [k, f] of LISTENERS) window.removeEventListener(k, f as EventListener)
   for (const [k, f] of CAPTURED) window.removeEventListener(k, f, true)
 })
