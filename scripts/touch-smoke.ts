@@ -460,10 +460,344 @@ async function rotation() {
   check(await selected() === a.id, 'rotate: the selection was lost')
   check(await js<number>(`document.querySelectorAll('.vue-flow__node').length`) === JSON.parse(before).nodes.length, 'rotate: the canvas lost parts')
   await view1('852x350-after-rotate')
-  // Printing from the compact menu still builds the print sheet with the diagram.
-  await js(`window.print = () => { window.__printed = !!document.querySelector('#print-sheet img') }`)
-  await menu('Export', 'Diagram and guide')
-  await until(() => js('window.__printed'), 'the print sheet')
+}
+
+/** The three print items of the compact menu build their pages, and `afterprint` takes them away again. */
+async function printing() {
+  await screen(852, 350)
+  await fresh()
+  await menu('Examples', 'Swerve chassis')
+  await sleep(1500)
+  await js(`window.print = () => { window.__printed = [...document.querySelectorAll('#print-sheet, #sheet-pages, #label-pages')].map(e => e.id + (e.querySelector('img') ? ' img' : '')).join() }`)
+  for (const [item, want] of [['Diagram and guide', 'print-sheet img'], ['Subsystem sheets', 'sheet-pages img'], ['Wire labels', 'label-pages']] as const) {
+    await js(`window.__printed = undefined`)
+    await menu('Export', item)
+    const got = await until(() => js<string>('window.__printed'), `the print pages of ${item}`, 30_000)
+    check(got === want, `print ${item}: built "${got}"`)
+    await js(`dispatchEvent(new Event('afterprint'))`)
+    await sleep(300)
+    check(!(await js<boolean>(`!!document.querySelector('#print-sheet, #sheet-pages, #label-pages')`)), `print ${item}: the pages stay after afterprint`)
+  }
+}
+
+/** Touch hands the link to the share sheet; closing it is silent, any other failure copies the link. A mouse copies. */
+async function sharing() {
+  const stub = (error: string) => js(`window.__shared = window.__copied = undefined
+    navigator.share = async (d) => { window.__shared = d; ${error && `throw new DOMException('x', '${error}')`} }
+    navigator.clipboard.writeText = async (t) => { window.__copied = t }`)
+  const share = async (error: string) => {
+    await stub(error)
+    await menu('File', 'Share')
+    await sleep(800)
+    return js<{ shared?: { title: string; url: string }; copied?: string; dialog: boolean }>(`({ shared: window.__shared, copied: window.__copied, dialog: !!document.querySelector('[role=alertdialog]') })`)
+  }
+  await screen(852, 350)
+  await fresh()
+  await menu('Examples', 'Swerve chassis')
+  await sleep(1500)
+  const sent = await share('')
+  check(!!sent.shared?.url.includes('/sim#p=') && !!sent.shared.title && !sent.copied, `share: the sheet got ${JSON.stringify(sent.shared)?.slice(0, 80)}, copied ${!!sent.copied}`)
+  const closed = await share('AbortError')
+  check(!closed.copied && !closed.dialog, 'share: cancelling the sheet copied or asked something')
+  check(!!(await share('NotAllowedError')).copied, 'share: a refused sheet did not fall back to copying')
+
+  await screen(1440, 900, false)
+  await open()
+  await stub('')
+  await press('button', 'File')
+  await press('[role=menuitem]', 'Share (copy link)')
+  await sleep(800)
+  check(await js<boolean>(`!window.__shared && !!window.__copied`), 'share: a mouse desktop did not just copy the link')
+}
+
+/** Installed: the manifest asks for a landscape app that opens the simulator, and the notch is kept clear. */
+async function install() {
+  await screen(852, 350)
+  await fresh()
+  const m = await js<any>(`fetch('/site.webmanifest').then(r => r.json())`)
+  check(m.display === 'standalone' && m.orientation === 'landscape' && m.start_url === '/sim' && m.scope === '/' && m.icons.length === 3, `manifest: ${JSON.stringify(m)}`)
+  await menu('Examples', 'Swerve chassis')
+  await sleep(1500)
+  await send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } })
+  try {
+    await sleep(500)
+    const inside = () => js<string[]>(`[...document.querySelectorAll('header button, header input, nav button, [data-overlay] button, [data-slot=sheet-content] :is(button, input)')].filter((e) => {
+      const r = e.getBoundingClientRect()
+      return r.width && !e.closest('.overflow-y-auto') && (r.left < 46 || r.right > innerWidth - 46 || r.bottom > innerHeight - 20)
+    }).map(e => e.getAttribute('aria-label') || e.textContent.trim())`)
+    // The sheet covers the page: what is under it is left out by opening it last.
+    check(!(await inside()).length, `safe area: under the notch: ${(await inside()).join(', ')}`)
+    await shot('852x350-safe-area')
+  }
+  finally { await send('Emulation.setSafeAreaInsetsOverride', { insets: {} }) }
+}
+
+type Box = { left: number; top: number; right: number; bottom: number; width: number; height: number }
+const rect = (expression: string) => js<Box | null>(`(${expression})?.getBoundingClientRect().toJSON() ?? null`)
+const toolbarButton = (name: string) => press('[role=toolbar] button', name)
+const wireCount = async () => (await project()).wires.length
+/** Two parts from an empty canvas, wired pin to pin by taps. */
+async function twoWired() {
+  for (const part of ['12V battery', 'Main breaker']) {
+    if (await where('nav button[aria-label="Parts"]')) {
+      await rail('Parts')
+      await press('[data-slot=sheet-content] button[draggable]', part)
+    }
+    else await press('aside button[draggable]', part)
+    await sleep(500)
+  }
+  await press('button', 'Fit')
+  await sleep(600)
+  const [a, b] = (await project()).nodes
+  const tapPin = async (p: P) => {
+    await tap(p)
+    if (await where('[role=listbox] [role=option]')) await press('[role=listbox] [role=option]')
+  }
+  const from = (await pins(a.id))[0]!
+  for (const to of await pins(b.id)) {
+    await tapPin(from)
+    await tapPin(to)
+    if (await wireCount()) break
+    if (await where('button', 'Cancel')) await press('button', 'Cancel')
+  }
+  return { a, b, tapPin }
+}
+
+/** 640x320, the smallest phone: the drawing banner leaves the canvas free, the bars at the bottom never overlap. */
+async function small() {
+  await screen(640, 320)
+  await fresh()
+  const { a, b } = await twoWired()
+  check(await wireCount() === 1, '640x320: two parts wired by taps')
+
+  await tap((await pins(a.id)).at(-1)!)
+  if (await where('[role=listbox] [role=option]')) await press('[role=listbox] [role=option]')
+  await tap(await bare())
+  const main = (await rect(`document.querySelector('main')`))!
+  const banner = (await rect(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel').parentElement.parentElement`))!
+  const free = (main.bottom - banner.bottom) / main.height
+  check(free >= 0.8, `640x320 drawing: ${Math.round(free * 100)}% of the canvas height is free under the banner`)
+  for (const name of ['Paired', 'Virtual', 'Undo corner', 'Cancel']) {
+    const r = await rect(`[...document.querySelectorAll('main button')].find(b => b.textContent.trim().startsWith('${name}') && b.closest('.top-1'))`)
+    check(!!r && r.height >= 43.5 && r.left >= main.left && r.right <= main.right, `640x320 drawing: "${name}" is ${r ? `${r.width}x${r.height}` : 'missing'}`)
+  }
+  await shot('640x320-drawing')
+  await press('button', 'Cancel')
+
+  const bars = async (what: string) => {
+    const found = {
+      'selection bar': await rect(`document.querySelector('[role=toolbar]')`),
+      'zoom bar': await rect(`document.querySelector('button[title^="Zoom out"]').parentElement`),
+      'virtual wire': await rect(`[...document.querySelectorAll('main button')].find(b => b.textContent.startsWith('Virtual wire')).parentElement`),
+      'rail': await rect(`document.querySelector('nav')`),
+    }
+    const list = Object.entries(found)
+    for (const [i, [name, r]] of list.entries()) {
+      check(!!r && r.left >= 0 && r.right <= 640 && r.bottom <= 320, `640x320 ${what}: the ${name} is missing or off screen`)
+      for (const [other, o] of list.slice(i + 1)) check(!r || !o || !(r.left < o.right - 0.5 && o.left < r.right - 0.5 && r.top < o.bottom - 0.5 && o.top < r.bottom - 0.5), `640x320 ${what}: the ${name} overlaps the ${other}`)
+    }
+  }
+  await tap(await nodeAt(b.id))
+  await bars('one part selected')
+  await shot('640x320-selection-bar')
+  await toolbarButton('Isolate')
+  await bars('isolated')
+  await press('main button', 'Isolated')
+  await press('nav button[aria-label="Multi-select"]')
+  await tap(await nodeAt(a.id))
+  check(await js<number>(`document.querySelectorAll('.vue-flow__node.selected').length`) === 2, '640x320: multi-select did not add the second part')
+  await bars('two parts selected')
+  await shot('640x320-multi-select')
+}
+
+/** A point on screen where the element under it belongs to `selector`. */
+const hit = (selector: string) => js<P | null>(`(() => {
+  const main = document.querySelector('.vue-flow').getBoundingClientRect()
+  for (const e of document.querySelectorAll(${JSON.stringify(selector)})) {
+    const r = e.getBoundingClientRect()
+    for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
+      const p = { x: r.x + r.width * i / 12, y: r.y + r.height * j / 12 }
+      if (p.x > main.left && p.x < main.right && p.y > main.top && p.y < main.bottom && document.elementFromPoint(p.x, p.y)?.closest(${JSON.stringify(selector)}) === e) return p
+    }
+  }
+  return null
+})()`)
+
+/** Long-press on a wire, a zone and a note; duplicate and isolate from the bar; cancel an armed zone; draw a note. */
+async function menus() {
+  await screen(667, 330)
+  await fresh()
+  await twoWired()
+  const arm = async (name: string) => {
+    await rail('Parts')
+    await press('[data-slot=sheet-content] button', name)
+    await sleep(500)
+  }
+  await arm('Swerve')
+  await press('button', 'Cancel')
+  check(!(await where('button', 'Cancel')) && !(await project()).zones?.length, 'Cancel did not disarm the zone')
+
+  const draw = async (name: string) => {
+    const from = await bare()
+    await arm(name)
+    await drag(from, { x: from.x - 110, y: from.y + 80 })
+    // An empty note is dropped again: it gets a text.
+    if (name === 'Add note') await send('Input.insertText', { text: 'Note' })
+    await js(`document.activeElement?.blur()`)
+    await sleep(500)
+  }
+  await draw('Add note')
+  const note = (await project()).notes?.[0]
+  check(!!note && note.w > 2 && note.h > 2, `note drawn with one finger: ${note?.w}x${note?.h}`)
+  await draw('Swerve')
+  check(!!(await project()).zones?.[0], 'a zone drawn after a note')
+  await tap(await bare())
+
+  for (const [what, selector, item] of [['wire', '.vue-flow__edge', 'Make virtual'], ['zone', '.sim-zone-head, .sim-zone', 'Rename'], ['note', '.sim-note', 'Edit']] as const) {
+    const at = await hit(selector)
+    if (!at) { check(false, `long-press: no ${what} to press`); continue }
+    const before = JSON.stringify(await project())
+    await hold(at, 800)
+    check(!!(await where('[role=menuitem]', item)), `long-press on a ${what} opens no "${item}" menu`)
+    await shot(`667x330-long-press-${what}`)
+    check(JSON.stringify(await project()) === before, `long-press on a ${what} changed the project`)
+    await key('Escape')
+    await sleep(400)
+  }
+
+  const [a] = (await project()).nodes
+  await tap(await nodeAt(a.id))
+  await toolbarButton('Duplicate')
+  check((await project()).nodes.length === 3, 'the selection bar did not duplicate')
+  await press('button[aria-label="Undo (Ctrl+Z)"]')
+  await sleep(500)
+  await tap(await nodeAt(a.id))
+  await toolbarButton('Isolate')
+  check(!!(await where('main button', 'Isolated: 1 part')), 'the selection bar did not isolate')
+  await press('main button', 'Isolated')
+  check(!(await where('main button', 'Isolated')), 'the isolated view did not end')
+}
+
+/** A tablet: touch, but the desktop layout. */
+async function tablet() {
+  await screen(1180, 820)
+  await fresh()
+  check(!(await where('nav button[aria-label="Parts"]')), 'tablet: the phone rail is shown')
+  const { a, b } = await twoWired()
+  check((await project()).nodes.length === 2 && await wireCount() === 1, 'tablet: two parts placed and wired by taps')
+  await hold(await nodeAt(a.id), 800)
+  check(!!(await where('[role=menuitem]', 'Rotate')), 'tablet: long-press on a part opens no menu')
+  await key('Escape')
+  await sleep(400)
+  await tap(await nodeAt(b.id))
+  check(!!(await where('[role=toolbar]')), 'tablet: no selection bar')
+  await toolbarButton('Rotate')
+  check((await project()).nodes[1].rotation === 90, 'tablet: the selection bar did not rotate')
+  await shot('1180x820-tablet')
+  const v0 = await view(), stay = JSON.stringify(await project())
+  const n = await nodeAt(a.id), p = await bare()
+  const mid = mix(n, p, 0.5)
+  await pinch(mix(mid, n, 1), mix(mid, n, 0.5), p, mix(mid, p, 0.5))
+  check((await view()).zoom < v0.zoom * 0.8, `tablet: pinch zoomed ${v0.zoom} -> ${(await view()).zoom}`)
+  check(JSON.stringify(await project()) === stay, 'tablet: a pinch starting on a part changed the project')
+}
+
+const drawingNow = async () => !!(await where('button', 'Cancel'))
+/** A part drag still works and is its own undo step: nothing was left open by what came before. */
+async function stillSound(what: string) {
+  await press('button', 'Fit')
+  await sleep(600)
+  const [a] = (await project()).nodes
+  const start = JSON.stringify(await project())
+  const at = await nodeAt(a.id)
+  // Upwards: a finger near the bottom edge would pan the view along.
+  await drag(at, { x: at.x, y: at.y - 60 })
+  const dropped = JSON.stringify(await project())
+  check(dropped !== start, `${what}: a part can no longer be dragged`)
+  await tap(await nodeAt(a.id))
+  await toolbarButton('Rotate')
+  await press('button[aria-label="Undo (Ctrl+Z)"]')
+  await sleep(400)
+  check(JSON.stringify(await project()) === dropped, `${what}: one undo takes back more than the last edit`)
+  await press('button[aria-label="Undo (Ctrl+Z)"]')
+  await sleep(400)
+  check(JSON.stringify(await project()) === start, `${what}: the drag is not one undo step`)
+}
+
+/** Turning the phone while a wire is drawn or a part dragged. */
+async function turned() {
+  await screen(852, 350)
+  await fresh()
+  const { a } = await twoWired()
+  const before = JSON.stringify(await project())
+  const turn = async () => {
+    await screen(350, 852)
+    await screen(852, 350)
+    await sleep(600)
+  }
+  await tap((await pins(a.id)).at(-1)!)
+  if (await where('[role=listbox] [role=option]')) await press('[role=listbox] [role=option]')
+  await tap(await bare())
+  check(await drawingNow(), 'turn: no wire was being drawn')
+  await turn()
+  check(!(await drawingNow()), 'turn: a half-drawn wire is left')
+  check(JSON.stringify(await project()) === before, 'turn mid-wire: the project changed')
+
+  await press('button', 'Fit')
+  await sleep(600)
+  const at = await nodeAt(a.id)
+  await touch('touchStart', at)
+  // Down to the edge: the view is auto-panning when the phone turns, and must not keep doing so.
+  for (let i = 1; i <= 8; i++) { await sleep(16); await touch('touchMove', { x: at.x, y: at.y + i * 10 }) }
+  await screen(350, 852)
+  await touch('touchEnd')
+  await screen(852, 350)
+  await sleep(600)
+  check(JSON.stringify(await project()) === before, 'turn mid-drag: the project changed')
+  const rest = JSON.stringify(await view())
+  await sleep(800)
+  check(JSON.stringify(await view()) === rest, `turn mid-drag: the view keeps moving (${rest} -> ${JSON.stringify(await view())})`)
+  await stillSound('turn mid-drag')
+}
+
+/** The page is hidden (a call, another app) with a wire being drawn or a finger down. The event is made by hand. */
+async function hidden() {
+  await screen(852, 350)
+  await fresh()
+  const { a } = await twoWired()
+  const before = JSON.stringify(await project())
+  const hide = (on: boolean) => js(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${on} }); document.dispatchEvent(new Event('visibilitychange'))`)
+
+  await tap((await pins(a.id)).at(-1)!)
+  if (await where('[role=listbox] [role=option]')) await press('[role=listbox] [role=option]')
+  await hide(true)
+  await hide(false)
+  check(await drawingNow(), 'hidden: the wire being drawn by taps was dropped')
+  await press('button', 'Cancel')
+
+  await press('button', 'Fit')
+  await sleep(600)
+  const at = await nodeAt(a.id)
+  await touch('touchStart', at)
+  for (let i = 1; i <= 6; i++) { await sleep(16); await touch('touchMove', { x: at.x, y: at.y - i * 10 }) }
+  await hide(true)
+  await sleep(300)
+  check(Math.abs((await nodeAt(a.id)).y - at.y) < 2, 'hidden mid-drag: the part did not go back')
+  check(!(await js<boolean>(`!!document.querySelector('[data-pressed]')`)), 'hidden mid-drag: the canvas still counts a finger down')
+  await touch('touchCancel')
+  await hide(false)
+  await sleep(400)
+  check(JSON.stringify(await project()) === before, 'hidden mid-drag: the project changed')
+  await stillSound('hidden mid-drag')
+
+  // A finger held still: no menu after the page came back.
+  const p = await bare()
+  await touch('touchStart', p)
+  await hide(true)
+  await sleep(800)
+  check(!(await where('[role=menuitem]')), 'hidden with a finger down: the long-press menu still opens')
+  await touch('touchCancel')
+  await hide(false)
 }
 
 // ---- touch editing checks (these fail the run)
@@ -658,6 +992,64 @@ async function fit() {
   await shot('640x320-fit')
 }
 
+/** Frame times while a part is dragged and while two fingers pinch, on the largest example with a 4x slower CPU. */
+async function perf() {
+  await screen(852, 350)
+  await fresh()
+  await menu('Examples', 'Systemcore competition robot')
+  await sleep(2500)
+  const [id, at] = await js<[string, P]>(`(() => {
+    const main = document.querySelector('.vue-flow').getBoundingClientRect()
+    for (const n of document.querySelectorAll('.vue-flow__node')) {
+      const r = n.getBoundingClientRect(), q = { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      if (q.x > main.left + 100 && q.x < main.right - 100 && n.contains(document.elementFromPoint(q.x, q.y))) return [n.dataset.id, q]
+    }
+  })()`)
+  const p = await bare()
+  /** Frame intervals while `gesture` runs, sorted. */
+  const frames = async (gesture: () => Promise<void>) => {
+    await js(`window.__frames = []; (function f(t) { window.__frames?.push(t); if (window.__frames) requestAnimationFrame(f) })(performance.now())`)
+    await gesture()
+    return js<number[]>(`(() => { const f = window.__frames; window.__frames = undefined; return f.slice(1).map((t, i) => t - f[i]).sort((a, b) => a - b) })()`)
+  }
+  const say = (what: string, d: number[]) => console.log(`frame time ${what}: median ${d[d.length >> 1]!.toFixed(1)} ms, p95 ${d[Math.floor(d.length * 0.95)]!.toFixed(1)} ms over ${d.length} frames (4x CPU throttle)`)
+  /** Running animations on the parts: LEDs and the Systemcore screen. */
+  const running = () => js<number>(`document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.closest('.vue-flow__node')).length`)
+  check(await running() > 0, 'perf: the example has no running animation to hold')
+  await send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  try {
+    let held = -1
+    say('dragging a part', await frames(async () => {
+      await touch('touchStart', at)
+      for (let i = 1; i <= 90; i++) {
+        await touch('touchMove', { x: at.x + 60 * Math.sin(i / 10), y: at.y + 30 * Math.sin(i / 7) })
+        await sleep(16)
+        if (i === 45) held = await running()
+      }
+      await touch('touchEnd')
+    }))
+    check(held === 0, `perf: ${held} animations run while a part is dragged`)
+    await sleep(800)
+    const a = { x: p.x - 30, y: p.y }, b = { x: p.x + 10, y: p.y }
+    say('pinching', await frames(async () => {
+      await touch('touchStart', a)
+      await touch('touchStart', a, b)
+      for (let i = 1; i <= 90; i++) {
+        const d = 40 * (1 - Math.cos(i / 8))
+        await touch('touchMove', { x: a.x - d, y: a.y }, { x: b.x + d / 4, y: b.y })
+        await sleep(16)
+        if (i === 45) held = await running()
+      }
+      await touch('touchEnd')
+    }))
+    check(held === 0, `perf: ${held} animations run during a pinch`)
+    await sleep(800)
+    check(await running() > 0, 'perf: the animations stay held after the fingers lift')
+  }
+  finally { await send('Emulation.setCPUThrottlingRate', { rate: 1 }) }
+  check((await project()).nodes.some((n: any) => n.id === id), 'perf: the dragged part is gone')
+}
+
 async function mouse() {
   await screen(1440, 900, false)
   await fresh()
@@ -733,6 +1125,15 @@ try {
   await step('rotation', rotation)
   for (const [w, h] of [[667, 330], [915, 370]] as const) await step(`editing ${w}x${h}`, () => editing(w, h))
   await step('fit', fit)
+  await step('print', printing)
+  await step('share', sharing)
+  await step('install', install)
+  await step('small', small)
+  await step('menus', menus)
+  await step('tablet', tablet)
+  await step('turn', turned)
+  await step('hidden', hidden)
+  await step('perf', perf)
   await step('mouse', mouse)
   await step('desktop', desktop)
 }
