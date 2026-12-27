@@ -24,6 +24,7 @@ export const sparkMax: DeviceDef = {
   image: '/devices/spark_max.webp',
   role: 'motor_controller',
   supply: [5.5, 24],
+  brushedOutputs: ['a', 'b'], // https://docs.revrobotics.com/brushless/spark-max/gs/wiring
   // Power and phase x/y measured from public/devices/spark_max.webp (wire positions from REV's power connection figure).
   ports: [
     { id: 'pos', label: 'V+', kind: 'power_pos', x: 0.85, y: 1.45, awg: [12, 12] },

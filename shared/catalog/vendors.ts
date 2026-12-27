@@ -21,6 +21,7 @@ const VENDORS: Record<string, string> = {
   spark_max: 'REV Robotics',
   neo: 'REV Robotics',
   neo_550: 'REV Robotics',
+  cim: 'AndyMark',
   spark_flex: 'REV Robotics',
   neo_vortex: 'REV Robotics',
   cancoder: 'CTR Electronics',

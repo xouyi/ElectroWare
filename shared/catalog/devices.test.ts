@@ -27,6 +27,7 @@ const MIN_PIN_GAP = 0.25
 const NO_END_FACT: Record<string, string> = {
   neo: 'leads fixed to the motor',
   neo_550: 'leads fixed to the motor',
+  cim: 'leads fixed to the motor',
   cancoder: 'pigtail leads fixed to the sensor',
   canivore: 'nothing published for its terminals',
   mz80: 'leads fixed to the sensor',

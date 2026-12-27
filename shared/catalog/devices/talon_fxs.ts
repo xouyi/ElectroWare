@@ -20,6 +20,8 @@ export const talonFxs: DeviceDef = {
   image: '/devices/talon_fxs.webp',
   role: 'motor_controller',
   supply: [6, 24],
+  // Any pair: https://api.ctr-electronics.com/phoenix6/latest/csharp/api/CTRE.Phoenix6.Signals.BrushedMotorWiringValue.html
+  brushedOutputs: ['a', 'b', 'c'],
   ports: [
     { id: 'can_h', label: 'H', kind: 'can_h', x: 0.4, y: 1.9, maxWires: 2 },
     { id: 'can_l', label: 'L', kind: 'can_l', x: 0.4, y: 3.1, maxWires: 2 },

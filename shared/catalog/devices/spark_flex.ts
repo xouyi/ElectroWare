@@ -4,6 +4,8 @@
 // https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections
 //   (two 1x3 CAN/PWM connectors, yellow CANH, green CANL; matching wires connected internally)
 // https://docs.revrobotics.com/brushless/neo/vortex ("docking connections for motor phases and sensor")
+// https://docs.revrobotics.com/brushless/spark-flex/overview/dock (brushed motors only through the SPARK Flex Dock, which
+//   is not modelled: no brushedOutputs)
 // https://docs.revrobotics.com/brushless/spark-flex/specs (28.2 mm body, 60 mm footprint, 12 AWG power, 26 AWG control)
 // https://www.revrobotics.com/rev-11-2159/ (product photos; the image is an edit of the "Top-Inside" photo, wire stubs removed)
 // Docking-face view: the three gold phase contacts on the right, the sensor connector at the bottom, the wire grommet on

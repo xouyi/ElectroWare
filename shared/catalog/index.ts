@@ -6,6 +6,7 @@ import { cancoder } from './devices/cancoder'
 import { canivore } from './devices/canivore'
 import { candle } from './devices/candle'
 import { canrange } from './devices/canrange'
+import { cim } from './devices/cim'
 import { irBreakBeam } from './devices/ir_break_beam'
 import { jetsonOrinNano } from './devices/jetson_orin_nano'
 import { krakenX44 } from './devices/kraken_x44'
@@ -54,7 +55,7 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
   d.role === 'junction' || d.role === 'terminator' ? 'connection' : d.category
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
-  [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, poeInjector, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
+  [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, poeInjector, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550, cim,
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
     mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion,
     zincV, raspberryPi5, orangePi5, jetsonOrinNano, arducamOv9281]

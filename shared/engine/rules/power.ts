@@ -267,7 +267,8 @@ const signalLight: Rule = ({ project: p, nets, L }) => {
 
 /**
  * Each phase of a brushless motor reaches the same-named phase of one controller. Crossed phases on a sensored
- * brushless motor make it stall or run rough; REV and CTRE wire A-A, B-B, C-C.
+ * brushless motor make it stall or run rough; REV and CTRE wire A-A, B-B, C-C. A brushed motor (two leads) goes to two
+ * of the outputs the controller allows for it; swapping them only reverses the direction.
  */
 const motorPairs: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
   const def = catalog[n.device]
@@ -282,6 +283,17 @@ const motorPairs: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
   if (other === 'motor') return peers.length > 1 ? e(L(`${name} sürücüsüne birden fazla motor bağlı (${peers.map(id => nameOf(p, id)).join(', ')}); her sürücü tek bir motor sürer.`, `More than one motor is connected to ${name} (${peers.map(id => nameOf(p, id)).join(', ')}); each controller drives a single motor.`)) : []
   if (peers.length > 1) return e(L(`${name} motorunun fazları farklı sürücülere gidiyor (${peers.map(id => nameOf(p, id)).join(', ')}); üç faz da tek bir sürücüye bağlı olmalı.`, `The phases of motor ${name} go to different controllers (${peers.map(id => nameOf(p, id)).join(', ')}); all three must go to one controller.`))
   const loose = reach.filter(x => !x.at.length).map(x => x.phase.id.toUpperCase())
+  if (phases.length === 2) {
+    const ctl = defOf(p, peers[0]!)!
+    const ctlName = nameOf(p, peers[0]!)
+    if (!ctl.brushedOutputs) return e(L(`${name} fırçalı bir motor; ${ctlName} onu süremez. SPARK MAX ya da Talon FXS kullan.`, `${name} is a brushed motor; ${ctlName} cannot drive it. Use a SPARK MAX or a Talon FXS.`))
+    const used = new Set(reach.flatMap(x => x.at.map(r => r[1])))
+    if (loose.length || used.size < 2 || [...used].some(o => !ctl.brushedOutputs!.includes(o))) {
+      const outs = ctl.brushedOutputs.map(o => o.toUpperCase()).join(', ')
+      return e(L(`${name} motorunun iki kablosu ${ctlName} sürücüsünün ${outs} çıkışlarından ikisine ayrı ayrı bağlı olmalı.`, `The two leads of motor ${name} must go to two different outputs of ${ctlName} out of ${outs}.`))
+    }
+    return []
+  }
   if (loose.length) return e(L(`${name} motorunun ${loose.join(', ')} fazı sürücüye bağlı değil; üç faz da aynı sürücüye bağlı olmalı.`, `Phase ${loose.join(', ')} of motor ${name} is not connected to the controller; all three phases must go to the same controller.`))
   const crossed = reach.filter(x => x.at.some(r => r[1] !== x.phase.id))
   if (crossed.length) {

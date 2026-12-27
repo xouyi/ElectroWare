@@ -70,6 +70,8 @@ export interface DeviceDef {
   internal?: string[][]
   /** Motor and controller in one body (Kraken). */
   integratedMotor?: boolean
+  /** Motor outputs a brushed (two-lead) motor may use; absent: the controller cannot drive one. */
+  brushedOutputs?: string[]
   /** Accepted supply voltage [min, max] in volts, when the device does not run on the 12V system voltage. */
   supply?: [number, number]
   /** Draws little enough to run from a controller's sensor supply pin (LaserCAN: 40 mA), though it is not a header sensor. */
