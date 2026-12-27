@@ -187,10 +187,13 @@ async function spike(width: number, height: number) {
   await measure(size, 'tap a palette tile', async () => {
     await rail('Parts')
     await press('[data-slot=sheet-content] button[draggable]', '12V battery')
-    await press('[data-slot=sheet-content] button[draggable]', 'Main breaker')
+    await sleep(500)
     const open = await where('[data-slot=sheet-content]')
     await shot(`${size}-parts-after-adding`)
-    await closePanel()
+    if (!open) await rail('Parts')
+    await press('[data-slot=sheet-content] button[draggable]', 'Main breaker')
+    await sleep(500)
+    if (open) await closePanel()
     const n = (await project()).nodes.length
     return [n === 2, `${n} of 2 parts added; the panel ${open ? 'stays open over the canvas' : 'closes'}`]
   })
@@ -222,7 +225,7 @@ async function spike(width: number, height: number) {
     await tap(await bare())
     const n = await js<number>(`document.querySelectorAll('.vue-flow__transformationpane svg[data-export-skip] > rect[fill="var(--elf-primary)"]').length`)
     await shot(`${size}-drawing`)
-    return [n > 0, n ? 'a corner appears where tapped (cancelling needs Esc)' : 'no corner']
+    return [n > 0, n ? 'a corner appears where tapped' : 'no corner']
   })
 
   await measure(size, 'one-finger pan', async () => {
@@ -265,6 +268,7 @@ async function spike(width: number, height: number) {
     const p = await bare()
     await rail('Parts')
     await press('[data-slot=sheet-content] button', 'Swerve')
+    await sleep(500)
     const stayed = await where('[data-slot=sheet-content]')
     if (stayed) await closePanel()
     const armed = await js<boolean>(`document.body.textContent.includes('Drag on the canvas to draw')`)
@@ -457,6 +461,238 @@ async function rotation() {
   await until(() => js('window.__printed'), 'the print sheet')
 }
 
+// ---- touch editing checks (these fail the run)
+async function editing(width: number, height: number) {
+  const size = `${width}x${height}`
+  const ok = (v: boolean, what: string) => check(v, `${size} ${what}`)
+  await screen(width, height)
+  await fresh()
+  const count = async () => { const p = await project(); return [p.nodes.length, p.wires.length] as const }
+  const selectedIds = () => js<string[]>(`[...document.querySelectorAll('.vue-flow__node.selected')].map(e => e.dataset.id)`)
+  const corners = () => js<number>(`document.querySelectorAll('.vue-flow__transformationpane svg[data-export-skip] > rect[fill="var(--elf-primary)"]').length`)
+  const toolbar = (name: string) => press('[role=toolbar] button', name)
+
+  for (const part of ['12V battery', 'Main breaker']) {
+    await rail('Parts')
+    if (part === '12V battery') await shot(`${size}-panel-parts`)
+    const small = await js<string[]>(`[...document.querySelectorAll('[data-slot=sheet-content] :is(button, input)')].filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim() || e.getAttribute('aria-label'))`)
+    ok(!small.length, `parts panel: controls under 44 px: ${small.join(', ')}`)
+    await press('[data-slot=sheet-content] button[draggable]', part)
+    await sleep(500)
+    ok(!(await where('[data-slot=sheet-content]')), 'the parts panel stays open after picking a part')
+  }
+  ok((await count())[0] === 2, 'two parts from an empty canvas')
+  await press('button', 'Fit')
+  await sleep(500)
+
+  // A pin, then a pin; a tap with several pins in reach asks which.
+  let chose = false
+  const tapPin = async (p: P) => {
+    await tap(p)
+    if (await where('[role=listbox] [role=option]')) {
+      if (!chose) await shot(`${size}-pin-chooser`)
+      chose = true
+      const h = await js<number>(`Math.min(...[...document.querySelectorAll('[role=listbox] [role=option]')].map(e => e.getBoundingClientRect().height))`)
+      ok(h >= 43.5, `pin chooser rows are ${h} px`)
+      await press('[role=listbox] [role=option]')
+    }
+  }
+  const [a, b] = (await project()).nodes
+  const from = (await pins(a.id))[0]!
+  for (const to of await pins(b.id)) {
+    await tapPin(from)
+    await tapPin(to)
+    if ((await count())[1]) break
+    if (await where('button', 'Cancel')) await press('button', 'Cancel')
+  }
+  ok((await count())[1] === 1, 'two pins wired by taps')
+
+  await tapPin((await pins(a.id)).at(-1)!)
+  await tap(await bare())
+  ok(await corners() > 0, 'no corner added while drawing')
+  await shot(`${size}-drawing`)
+  await press('button', 'Undo corner')
+  ok(await corners() === 0, 'Undo corner left the corner')
+  await press('button', 'Cancel')
+  ok(!(await where('button', 'Undo corner')) && (await count())[1] === 1, 'Cancel did not drop the wire being drawn')
+
+  // Long press on a part and on the empty canvas.
+  const before = (await project()).nodes[0]
+  await hold(await nodeAt(a.id), 800)
+  ok(!!(await where('[role=menuitem]', 'Rotate')), 'long-press on a part opens no menu')
+  const low = await js<number>(`Math.min(...[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(e => e.getBoundingClientRect().height))`)
+  ok(low >= 43.5, `menu rows are ${low} px`)
+  await shot(`${size}-long-press`)
+  const held = (await project()).nodes[0]
+  ok(held.x === before.x && held.y === before.y, 'long-press moved the part')
+  await key('Escape')
+  await sleep(400)
+  await hold(await bare(), 800)
+  ok(!!(await where('[role=menuitem]', 'Add note')), 'long-press on empty canvas opens no menu')
+  await key('Escape')
+  await sleep(400)
+
+  // A jittery tap selects and does not nudge; the selection bar rotates.
+  const from0 = await nodeAt(a.id)
+  await drag(from0, { x: from0.x, y: from0.y + 60 })
+  ok((await project()).nodes[0].y !== before.y, 'a 60 px drag did not move the part')
+  await press('button[aria-label="Undo (Ctrl+Z)"]')
+  await sleep(500)
+  // Tapping empty canvas first: the part must end up selected by the tap alone.
+  await tap(await bare())
+  const at = await nodeAt(a.id)
+  await drag(at, { x: at.x + 5, y: at.y + 3 }, 3)
+  ok((await selectedIds()).join() === a.id, 'tap did not select the part')
+  ok(JSON.stringify((await project()).nodes[0]) === JSON.stringify(before), 'a 5 px slip moved the part')
+  await shot(`${size}-selection-bar`)
+  const clash = await js<boolean>(`(() => {
+    const a = document.querySelector('[role=toolbar]').getBoundingClientRect(), b = document.querySelector('button[title^="Zoom out"]').parentElement.getBoundingClientRect()
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  })()`)
+  ok(!clash, 'the selection bar covers the zoom bar')
+  await toolbar('Rotate')
+  ok((await project()).nodes[0].rotation === 90, 'the selection bar did not rotate')
+  await toolbar('Edit')
+  await sleep(400)
+  ok(!!(await where('[data-slot=sheet-content] input')), 'Edit did not open the selection panel')
+  await shot(`${size}-panel-selection`)
+  await closePanel()
+  await press('button', 'Fit')
+  await sleep(500)
+
+  // A pinch with one finger on a part: the part stays, the view zooms, nothing to undo.
+  const v0 = await view(), stay = JSON.stringify(await project())
+  const n = await nodeAt(a.id), p = await bare()
+  const mid = mix(n, p, 0.5)
+  await pinch(n, mix(mid, n, 2.6), p, mix(mid, p, 2.6))
+  const v1 = await view()
+  ok(v1.zoom / v0.zoom > 1.5, `pinch on a part zoomed ${v0.zoom} -> ${v1.zoom}`)
+  ok(JSON.stringify(await project()) === stay, 'pinch on a part changed the project')
+  await press('button', 'Fit')
+  await sleep(500)
+
+  // Before arming: the armed overlay covers the bare canvas.
+  const q = await bare()
+  await rail('Parts')
+  await press('[data-slot=sheet-content] button', 'Swerve')
+  await sleep(500)
+  ok(!(await where('[data-slot=sheet-content]')), 'arming a zone leaves the panel open')
+  ok(!!(await where('button', 'Cancel')), 'no Cancel button while a zone is armed')
+  await touch('touchStart', q)
+  for (let i = 1; i <= 8; i++) { await sleep(16); await touch('touchMove', mix(q, { x: q.x - 120, y: q.y + 90 }, i / 8)) }
+  await shot(`${size}-zone`)
+  await touch('touchEnd')
+  await sleep(600)
+  const zone = (await project()).zones?.[0]
+  ok(!!zone && zone.w > 2 && zone.h > 2, `zone drawn with one finger: ${zone?.w}x${zone?.h}`)
+  await js(`document.activeElement?.blur()`)
+  await sleep(300)
+
+  // Multi-select: tap two parts, delete, undo.
+  await press('nav button[aria-label="Multi-select"]')
+  // A box over the whole canvas, then one part taken out and put back by taps.
+  const still = await view()
+  const c = await js<{ l: number; t: number; r: number; b: number }>(`(() => { const r = document.querySelector('.vue-flow__pane').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } })()`)
+  await drag({ x: c.l + 3, y: c.t + 3 }, { x: c.r - 3, y: c.b - 3 })
+  ok(JSON.stringify(await view()) === JSON.stringify(still), 'multi-select: the box drag moved the view')
+  ok((await selectedIds()).length === 2, `multi-select box: ${(await selectedIds()).length} of 2 parts`)
+  await tap(await nodeAt(a.id))
+  ok((await selectedIds()).join() === b.id, 'multi-select: a tap did not take the part out')
+  await tap(await nodeAt(a.id))
+  ok((await selectedIds()).length === 2, `multi-select: ${(await selectedIds()).length} of 2 parts`)
+  await shot(`${size}-multi-select`)
+  await press('nav button[aria-label="Multi-select"]')
+  ok((await selectedIds()).length === 2, 'turning multi-select off lost the selection')
+  await toolbar('Delete')
+  ok((await count())[0] === 0, 'multi-select delete')
+  await press('button[aria-label="Undo (Ctrl+Z)"]')
+  ok((await count())[0] === 2, 'undo after delete')
+
+  // A dense header: one tap, several pins.
+  await fresh()
+  await rail('Parts')
+  await press('[data-slot=sheet-content] button[draggable]', 'PDP 2.0')
+  await sleep(500)
+  await press('button', 'Fit')
+  await sleep(500)
+  const [pdp] = (await project()).nodes
+  const crowded = async () => {
+    const all = await pins(pdp.id)
+    return all.find(h => all.some(o => o !== h && Math.hypot(o.x - h.x, o.y - h.y) < 18))
+  }
+  let h = await crowded()
+  for (let i = 0; i < 6 && !h; i++) {
+    await press('button[aria-label="Zoom out"]')
+    h = await crowded()
+  }
+  await tap(h!)
+  const rows = await js<number[]>(`[...document.querySelectorAll('[role=listbox] [role=option]')].map(e => e.getBoundingClientRect().height)`)
+  ok(rows.length > 1 && rows.every(r => r >= 43.5), `pin chooser rows: ${rows.join()}`)
+  await shot(`${size}-pin-chooser`)
+  await tap({ x: width - 20, y: height - 90 })
+  ok(!(await where('[role=listbox]')) && !(await where('button', 'Cancel')), 'a tap outside did not just close the pin chooser')
+  await tap(h!)
+  await press('[role=listbox] [role=option]')
+  ok(!!(await where('button', 'Cancel')), 'picking a pin from the list did not start a wire')
+  await press('button', 'Cancel')
+}
+
+/** "Fit" shows every part of the largest example on the smallest phone. */
+async function fit() {
+  await screen(640, 320)
+  await fresh()
+  await menu('Examples', 'Systemcore competition robot')
+  await sleep(2500)
+  await press('button', 'Fit')
+  await sleep(800)
+  const cut = await js<number>(`(() => {
+    const m = document.querySelector('.vue-flow').getBoundingClientRect()
+    return [...document.querySelectorAll('.vue-flow__node, .sim-zone')].filter(e => { const r = e.getBoundingClientRect(); return r.left < m.left - 1 || r.right > m.right + 1 || r.top < m.top - 1 || r.bottom > m.bottom + 1 }).length
+  })()`)
+  check(!cut, `640x320 fit: ${cut} parts or zones are cut (zoom ${(await view()).zoom})`)
+  await shot('640x320-fit')
+}
+
+async function mouse() {
+  await screen(1440, 900, false)
+  await fresh()
+  const at = (p: P, type: string, more: object = {}) => send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1, ...more })
+  const click = async (p: P) => {
+    await at(p, 'mouseMoved', { button: 'none' })
+    await at(p, 'mousePressed', { buttons: 1 })
+    await at(p, 'mouseReleased')
+    await sleep(350)
+  }
+  const chord = async (k: string, code: number, modifiers = 0) => {
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, windowsVirtualKeyCode: code, modifiers })
+    await sleep(350)
+  }
+  for (const part of ['12V battery', 'Main breaker']) await click(await until(() => where('button[draggable=true]', part), part))
+  const nodes = async () => (await project()).nodes
+  check((await nodes()).length === 2, 'mouse: two parts placed')
+  await click(await until(() => where('button', 'Fit'), 'Fit'))
+  await sleep(500)
+  const [a, b] = await nodes()
+  const from = (await pins(a.id))[0]!
+  for (const to of await pins(b.id)) {
+    await click(from)
+    await click(to)
+    check(!(await where('[role=listbox] [role=option]')), 'mouse: a pin chooser opened')
+    if ((await project()).wires.length) break
+    await key('Escape')
+  }
+  check((await project()).wires.length === 1, 'mouse: wire by two clicks')
+  await click(await nodeAt(b.id))
+  check(!(await where('[role=toolbar]')), 'mouse: the touch selection bar is shown')
+  await chord('r', 82)
+  check((await nodes())[1].rotation === 90, 'mouse: R did not rotate')
+  await chord('Delete', 46)
+  check((await nodes()).length === 1, 'mouse: Delete')
+  await chord('z', 90, 2)
+  check((await nodes()).length === 2, 'mouse: Ctrl+Z')
+  await shot('1440x900-mouse')
+}
+
 async function desktop() {
   await screen(1440, 900, false)
   await fresh()
@@ -484,11 +720,15 @@ try {
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads })
 
   const step = async (name: string, fn: () => Promise<void>) => {
-    try { await fn() } catch (e) { failures.push(`${name}: ${(e as Error).message}`); await shot(`fail-${name}`) }
+    if (process.env.ONLY && !name.startsWith(process.env.ONLY)) return
+    try { await fn() } catch (e) { failures.push(`${name}: ${(e as Error).message}${process.env.STACK ? (e as Error).stack : ''}`); await shot(`fail-${name}`) }
   }
   if (!process.env.SKIP_SPIKE) for (const [w, h] of [[852, 350], [667, 330]] as const) await step(`spike ${w}x${h}`, () => spike(w, h))
   for (const [w, h] of [[640, 320], [667, 330], [852, 350], [915, 370]] as const) await step(`layout ${w}x${h}`, () => layout(w, h))
   await step('rotation', rotation)
+  for (const [w, h] of [[667, 330], [915, 370]] as const) await step(`editing ${w}x${h}`, () => editing(w, h))
+  await step('fit', fit)
+  await step('mouse', mouse)
   await step('desktop', desktop)
 }
 finally {
