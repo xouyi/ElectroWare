@@ -435,6 +435,10 @@ async function layout(width: number, height: number) {
   for (const full of ['Guide', 'Connections']) {
     await menu(full)
     await view1(`${size}-${full.toLowerCase()}`)
+    if (full === 'Connections') for (const tab of ['Power', 'CAN', 'Cut list']) {
+      await press('[role=tab]', tab)
+      await view1(`${size}-tab-${tab.toLowerCase().replace(' ', '-')}`)
+    }
     // The guide's list must keep room between its header and buttons.
     if (full === 'Guide') check(await js<number>(`document.querySelector('[data-current]').parentElement.parentElement.clientHeight`) >= 120, `${size} guide: the list is squeezed away`)
     await press('button[aria-label="Back to the canvas"]')
@@ -1105,6 +1109,12 @@ async function desktop() {
   await js(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('Open example: Swerve')).click()`)
   await sleep(2000)
   await shot('1440x900-desktop')
+  await js(`[...document.querySelectorAll('header button')].find(b => b.textContent.trim() === 'Connections').click()`)
+  for (const tab of ['Power', 'CAN', 'Cut list']) {
+    const at = await until(() => where('[role=tab]', tab), tab)
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+    await view1(`1440x900-tab-${tab.toLowerCase().replace(' ', '-')}`)
+  }
 }
 
 try {
