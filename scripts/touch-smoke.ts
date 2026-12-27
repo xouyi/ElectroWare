@@ -816,6 +816,13 @@ async function editing(width: number, height: number) {
     if (part === '12V battery') await shot(`${size}-panel-parts`)
     const small = await js<string[]>(`[...document.querySelectorAll('[data-slot=sheet-content] :is(button, input)')].filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim() || e.getAttribute('aria-label'))`)
     ok(!small.length, `parts panel: controls under 44 px: ${small.join(', ')}`)
+    if (part === '12V battery') {
+      // The templates sit below the fold: show them and the CIM tile once, then scroll back.
+      for (const [name, sel] of [['templates', '[data-templates]'], ['cim', 'button[title^="CIM"]']]) {
+        await js(`document.querySelector('[data-slot=sheet-content] ${sel}').scrollIntoView({ block: 'center' })`)
+        await shot(`${size}-panel-${name}`)
+      }
+    }
     await press('[data-slot=sheet-content] button[draggable]', part)
     await sleep(500)
     ok(!(await where('[data-slot=sheet-content]')), 'the parts panel stays open after picking a part')

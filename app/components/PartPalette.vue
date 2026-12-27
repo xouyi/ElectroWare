@@ -2,9 +2,11 @@
 import { useVueFlow } from '@vue-flow/core'
 import { PALETTE_GROUPS, catalog, paletteGroup } from '../../shared/catalog'
 import type { DeviceDef } from '../../shared/catalog'
+import type { Clip } from '../../shared/group'
 import { freeSpot } from '../../shared/project'
+import { templates } from '../../shared/templates'
 
-const { addNode, project } = useProject()
+const { addNode, paste, project } = useProject()
 const { armed, armZone, armNote } = useDraw()
 const { vueFlowRef, screenToFlowCoordinate } = useVueFlow('sim')
 const query = ref('')
@@ -15,8 +17,11 @@ const { touch } = useDevice()
 const titles = (): Record<(typeof PALETTE_GROUPS)[number], string> =>
   ({ power: L('Güç', 'Power'), control: L('Kontrol', 'Control'), motor: L('Motor', 'Motors'), sensor: L('Sensör', 'Sensors'), connection: L('Bağlantı', 'Connectors') })
 
+const search = computed(() => query.value.trim().toLocaleLowerCase('tr'))
+const readyGroups = computed(() => templates(uiLang.value).filter(t => !search.value || t.name.toLocaleLowerCase('tr').includes(search.value)))
+
 const groups = computed(() => {
-  const q = query.value.trim().toLocaleLowerCase('tr')
+  const q = search.value
   const all = Object.values(catalog).filter(d => !q || [d.name, d.abbr, d.shortName].some(t => t?.toLocaleLowerCase('tr').includes(q)))
   return PALETTE_GROUPS.map(id => ({ id, title: titles()[id], items: all.filter(d => paletteGroup(d) === id) })).filter(g => g.items.length)
 })
@@ -26,11 +31,23 @@ function onDragStart(e: DragEvent, id: string) {
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'
 }
 
-/** Keyboard and click alternative to dragging: drops the part near the middle of the visible canvas, beside the parts already there. */
-function addAtCenter(d: DeviceDef) {
+/** The cell at the middle of the visible canvas. */
+function centerCell() {
   const r = vueFlowRef.value?.getBoundingClientRect()
   const p = r ? screenToFlowCoordinate({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
-  const at = freeSpot(project.value, d.id, Math.round(p.x / 16 - d.width / 2), Math.round(p.y / 16 - d.height / 2))
+  return { x: p.x / 16, y: p.y / 16 }
+}
+
+/** Pasted like a copied selection: one undo step, left selected, clear of the parts already there. */
+function addTemplate(c: Clip) {
+  paste(JSON.stringify(c), centerCell())
+  emit('picked')
+}
+
+/** Keyboard and click alternative to dragging: drops the part near the middle of the visible canvas, beside the parts already there. */
+function addAtCenter(d: DeviceDef) {
+  const c = centerCell()
+  const at = freeSpot(project.value, d.id, Math.round(c.x - d.width / 2), Math.round(c.y - d.height / 2))
   addNode(d.id, at.x, at.y)
   emit('picked')
 }
@@ -68,6 +85,21 @@ function addAtCenter(d: DeviceDef) {
           </button>
         </div>
       </section>
+      <section v-if="readyGroups.length" data-templates class="flex flex-col gap-1">
+        <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{{ L('Hazır gruplar', 'Templates') }}</h3>
+        <div class="grid grid-cols-2 gap-1">
+          <button
+            v-for="t in readyGroups"
+            :key="t.id"
+            type="button"
+            class="flex min-w-0 items-center gap-1 border border-border bg-card p-1.5 text-left hover:border-outline hover:bg-accent"
+            :title="t.clip.nodes.map(n => catalog[n.device]!.shortName ?? catalog[n.device]!.name).join(' + ')"
+            @click="addTemplate(t.clip)"
+          >
+            <span class="line-clamp-2 min-h-8 text-xs leading-4">{{ t.name }}</span>
+          </button>
+        </div>
+      </section>
       <section v-for="g in groups" :key="g.id" class="flex flex-col gap-1">
         <h3 class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{{ g.title }}</h3>
         <div class="grid grid-cols-2 gap-1">
@@ -90,7 +122,7 @@ function addAtCenter(d: DeviceDef) {
           </button>
         </div>
       </section>
-      <p v-if="!groups.length" class="text-sm text-muted-foreground">{{ L('Eşleşen parça yok.', 'No matching part.') }}</p>
+      <p v-if="!groups.length && !readyGroups.length" class="text-sm text-muted-foreground">{{ L('Eşleşen parça yok.', 'No matching part.') }}</p>
     </div>
   </div>
 </template>

@@ -12,6 +12,9 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Canvas**: drag parts from the palette, click pin to pin, add corners, reshape wires, subsystem zones and notes,
   undo/redo, right-click menu on everything, keyboard shortcuts (press `?`). Paired wiring (off by default, `P` or
   Settings) also draws the matching − / CANL wire.
+- **Templates**: a swerve module, the power core, a PhotonVision set or radio with PoE, wired among themselves, from
+  one click in the palette.
+- **Brushed motors**: a CIM runs from a SPARK MAX (outputs A and B) or a Talon FXS (any two outputs).
 - **Multi-select**: Shift+click or Shift+drag, copy/paste (also between tabs), duplicate, align and distribute, so one
   swerve module becomes four.
 - **Virtual wires**: net-label style. Tick *Virtual wire* on a wire (or right-click it), or right-click a zone or a
@@ -138,6 +141,9 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Tuval**: parçayı soldan sürükle, uçtan uca tıkla, köşe ekle, alan ve not çiz. Her şeyde sağ tık menüsü var,
   kısayollar için `?`. "Çift kablo" kapalı başlar; `P` ile ya da Ayarlar'dan açınca + kablosunun yanında − (CANH'ın
   yanında CANL) de çizilir.
+- **Hazır gruplar**: swerve modülü, güç çekirdeği, PhotonVision seti ya da radyo + PoE, kendi aralarındaki kablolarıyla
+  parça listesinden tek tıkla gelir.
+- **Fırçalı motor**: CIM, SPARK MAX (A ve B çıkışı) ya da Talon FXS (herhangi iki çıkış) ile sürülür.
 - **Sanal kablo**: kabloyu seçip *Sanal kablo*'yu işaretle ya da bir alana/seçime sağ tıklayıp dışarı çıkan kabloları
   sanal yap. Yol çizilmez; iki uçta karşı ucu söyleyen birer etiket durur (üzerine gel: kesik çizgi, çift tıkla: oraya
   git). Elektriksel olarak aynı kablodur.
@@ -193,6 +199,7 @@ of these manufacturers or by *FIRST*.
 | SPARK Flex (`spark_flex.webp`) | REV Robotics product photo (REV-11-2159) | Vendor photo, wire stubs removed |
 | NEO Brushless Motor V1.1 (`neo.webp`) | REV Robotics dimensions and product photo | Own illustration |
 | NEO 550 (`neo_550.webp`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
+| CIM Motor (`cim.webp`) | AndyMark product page (size, mounting) | Own illustration |
 | NEO Vortex (`neo_vortex.webp`) | REV Robotics STEP model (Vortex + SPARK Flex) | Render from vendor CAD |
 | CANcoder (`cancoder.webp`) | CTRE CANcoder User's Guide (outline drawing and housing photo) | Illustration based on the vendor photo |
 | Pigeon 2.0 (`pigeon2.webp`) | CTRE Pigeon 2.0 User's Guide (drawing and product photo) | Illustration based on the vendor photo |
