@@ -8,15 +8,15 @@ import { competitionRobot, virtualRobot } from '../../shared/engine/guideSchemat
 import { systemcoreRobot } from '../../shared/engine/systemcoreFixtures'
 import { bomCsv } from '../../shared/bom'
 import { emptyProject } from '../../shared/project'
-import { ago } from '../../shared/recent'
 import type { Pt } from '../../shared/route'
 import type { Project } from '../../shared/project'
 import { sheetProjects } from '../../shared/sheets'
 import type { Sheet } from '../../shared/sheets'
 import { wireLabels } from '../../shared/labels'
 import type { WireLabel } from '../../shared/labels'
+import type { Actions } from '../components/SimActions.vue'
 
-const { project, canUndo, canRedo, undo, redo, runValidation, renameProject, newProject, importJson, exportJson, recents, openRecent, removeRecent, keepCurrent } = useProject()
+const { project, runValidation, renameProject, newProject, importJson, exportJson, openRecent, keepCurrent } = useProject()
 const canvas = ref<{ focusNode: (id: string) => void; fitView: () => void; spliceMid: (id: string, pair?: boolean) => void; routes: Map<string, Pt[]> }>()
 const fileInput = ref<HTMLInputElement>()
 const confirmNew = ref(false)
@@ -37,12 +37,10 @@ const registryOpen = ref(false)
 const drawing = shallowRef<{ sheet: Sheet; key: number; done: (image: string) => void; fail: (e: unknown) => void }>()
 const { open: guideOpen } = useGuide()
 const { unit } = useSettings()
-// Below lg only the guide is offered. Printing narrows the page: that must not swap the views mid-print.
-const lg = window.matchMedia('(min-width: 64rem)')
-const wide = ref(lg.matches)
-const onWidth = () => { if (!window.matchMedia('print').matches) wide.value = lg.matches }
-onMounted(() => lg.addEventListener('change', onWidth))
-onUnmounted(() => lg.removeEventListener('change', onWidth))
+// A phone held upright gets the guide only; held sideways, the compact editor.
+const { compact, landscape } = useDevice()
+// The phone layouts reach under the notch and pad themselves with the safe-area insets.
+useHead({ meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }] })
 const { incoming, manualLink, answer, dismiss, copyLink, kept } = useShare(() => canvas.value?.fitView())
 
 const onRename = (e: Event) => {
@@ -132,10 +130,33 @@ function ask(load: () => void) {
   confirmNew.value = true
 }
 const askNew = (start: () => Project) => ask(() => newProject(start))
+
+const EXAMPLES = { swerve, competition, systemcore, virtual }
+const actions: Actions = {
+  newProject: () => askNew(blank),
+  openFile: () => fileInput.value?.click(),
+  saveProject,
+  share: copyLink,
+  openRecent: id => ask(() => openRecent(id)),
+  example: name => askNew(EXAMPLES[name]),
+  image: (format, light) => run(() => exportDiagram(format, project.value.name, light)),
+  print,
+  printSheets,
+  printLabels,
+  saveBom,
+  // A phone shows one of the two, full screen.
+  guide: () => { registryOpen.value = false; guideOpen.value = true },
+  connections: () => { guideOpen.value = false; registryOpen.value = true },
+}
 </script>
 
 <template>
-  <MobileGuide v-if="!wide" class="print:hidden" />
+  <MobileGuide v-if="compact && !landscape" class="print:hidden" />
+
+  <CompactShell v-else-if="compact" v-model:registry="registryOpen" class="print:hidden" @rename="onRename" @focus="canvas?.focusNode($event)" @splice="(id, pair) => canvas?.spliceMid(id, pair)" @print="print">
+    <template #actions><SimActions :actions="actions" compact /></template>
+    <SimCanvas ref="canvas" slim />
+  </CompactShell>
 
   <div v-else class="flex h-dvh flex-col print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
@@ -154,77 +175,14 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
         @change="onRename"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
-      <div class="flex items-center gap-1">
-        <ElfButton variant="ghost" size="icon" :disabled="!canUndo" :title="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" :aria-label="L('Geri Al (Ctrl+Z)', 'Undo (Ctrl+Z)')" @click="undo">
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-        </ElfButton>
-        <ElfButton variant="ghost" size="icon" :disabled="!canRedo" :title="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" :aria-label="L('Yinele (Ctrl+Y)', 'Redo (Ctrl+Y)')" @click="redo">
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
-        </ElfButton>
-      </div>
+      <UndoRedo />
       <div class="flex items-center gap-2">
         <ElfButton size="sm" @click="runValidation">{{ L('Doğrula', 'Check') }}</ElfButton>
         <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" :aria-pressed="guideOpen" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
         <ElfButton :variant="registryOpen ? 'default' : 'outline'" size="sm" :aria-pressed="registryOpen" @click="registryOpen = !registryOpen">{{ L('Bağlantılar', 'Connections') }}</ElfButton>
       </div>
       <div class="ml-auto flex items-center gap-2">
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Dosya', 'File') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="max-h-[80dvh] w-64">
-            <ElfDropdownMenuItem @select="askNew(blank)">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="fileInput?.click()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="saveProject">{{ L('Kaydet: Proje (JSON)', 'Save: Project (JSON)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="copyLink">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
-            <template v-if="recents.length">
-              <ElfDropdownMenuSeparator />
-              <ElfDropdownMenuLabel>{{ L('Son projeler', 'Recent projects') }}</ElfDropdownMenuLabel>
-              <div v-for="r in recents" :key="r.id" class="flex items-stretch">
-                <ElfDropdownMenuItem class="min-w-0 flex-1 flex-col items-start gap-0" :title="r.name" @select="ask(() => openRecent(r.id))">
-                  <span class="w-full truncate">{{ r.name }}</span>
-                  <span class="text-xs text-muted-foreground">{{ L(`${r.project.nodes.length} parça`, `${r.project.nodes.length} ${r.project.nodes.length === 1 ? 'part' : 'parts'}`) }} · {{ ago(r.savedAt, Date.now(), uiLang) }}</span>
-                </ElfDropdownMenuItem>
-                <ElfDropdownMenuItem class="shrink-0 justify-center text-muted-foreground" :title="L('Listeden sil', 'Remove from the list')" :aria-label="L(`Listeden sil: ${r.name}`, `Remove from the list: ${r.name}`)" @select.prevent="removeRecent(r.id)">
-                  <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                </ElfDropdownMenuItem>
-              </div>
-            </template>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Örnekler', 'Examples') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-64">
-            <ElfDropdownMenuItem @select="askNew(swerve)">{{ L('Swerve şasi', 'Swerve chassis') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(competition)">{{ L('Systemcore yarışma robotu', 'Systemcore competition robot') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(systemcore)">{{ L('Systemcore robotu (2027)', 'Systemcore robot (2027)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="askNew(virtual)">{{ L('Sanal kablolu robot', 'Virtual-wire robot') }}</ElfDropdownMenuItem>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <ElfDropdownMenu>
-          <ElfDropdownMenuTrigger as-child>
-            <ElfButton variant="outline" size="sm">{{ L('Dışa aktar', 'Export') }}</ElfButton>
-          </ElfDropdownMenuTrigger>
-          <ElfDropdownMenuContent align="end" class="w-64">
-            <ElfDropdownMenuLabel>{{ L('Resim', 'Picture') }}</ElfDropdownMenuLabel>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name))">PNG</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name))">SVG</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('png', project.name, true))">{{ L('PNG (açık zemin)', 'PNG (light background)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="run(() => exportDiagram('svg', project.name, true))">{{ L('SVG (açık zemin)', 'SVG (light background)') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuLabel>{{ L('Yazdır / PDF', 'Print / PDF') }}</ElfDropdownMenuLabel>
-            <ElfDropdownMenuItem @select="print">{{ L('Şema ve rehber', 'Diagram and guide') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem @select="printSheets">{{ L('Alt sistem sayfaları', 'Subsystem sheets') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuItem :disabled="!project.wires.length" @select="printLabels">{{ L('Kablo etiketleri', 'Wire labels') }}</ElfDropdownMenuItem>
-            <ElfDropdownMenuSeparator />
-            <ElfDropdownMenuItem @select="saveBom">{{ L('Malzeme listesi (CSV)', 'Parts list (CSV)') }}</ElfDropdownMenuItem>
-          </ElfDropdownMenuContent>
-        </ElfDropdownMenu>
-        <SettingsDialog />
-        <ThemeToggle />
-        <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" :aria-label="L('Proje dosyası seç', 'Choose a project file')" @change="onFile">
+        <SimActions :actions="actions" />
       </div>
     </header>
     <div class="grid min-h-0 flex-1" :class="guideOpen ? 'grid-cols-[16rem_1fr_26rem]' : 'grid-cols-[16rem_1fr_20rem]'">
@@ -252,6 +210,8 @@ const askNew = (start: () => Project) => ask(() => newProject(start))
       </aside>
     </div>
   </div>
+
+  <input ref="fileInput" type="file" accept="application/json,.json" class="hidden" :aria-label="L('Proje dosyası seç', 'Choose a project file')" @change="onFile">
 
   <SheetPages v-if="sheets" v-bind="sheets" :routes="routes()" />
   <LabelPages v-else-if="labels" :labels="labels" :name="project.name" />

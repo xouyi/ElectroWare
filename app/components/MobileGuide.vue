@@ -11,7 +11,7 @@ const lang = uiLang
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col overflow-hidden">
+  <div class="safe-area flex h-dvh flex-col overflow-hidden">
     <header class="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1">
       <BrandMark />
       <div class="flex min-w-0 flex-1 flex-col leading-tight">
@@ -26,6 +26,7 @@ const lang = uiLang
       </ElfButton>
       <ThemeToggle class="size-11" />
     </header>
+    <p class="shrink-0 border-b border-border bg-muted px-3 py-1.5 text-center text-xs">{{ L('Düzenlemek için telefonu yan çevir.', 'Turn the phone sideways to edit.') }}</p>
 
     <template v-if="project.nodes.length">
       <!-- The canvas fills its parent: the size lives on this box. -->
@@ -33,12 +34,11 @@ const lang = uiLang
         <SimCanvas readonly />
       </div>
       <GuidePanel touch class="min-h-0 flex-1" />
-      <p class="shrink-0 border-t border-border px-3 py-1.5 text-center text-xs text-muted-foreground">{{ L('Devreyi düzenlemek için bilgisayardan aç.', 'To edit the circuit, open it on a computer.') }}</p>
     </template>
     <ElfEmpty v-else class="min-h-0 flex-1">
       <ElfEmptyHeader>
         <ElfEmptyTitle>{{ L('Henüz proje yok', 'No project yet') }}</ElfEmptyTitle>
-        <ElfEmptyDescription>{{ L('Bilgisayarda devreyi çiz, "Dosya → Paylaş"a bas ve bağlantıyı bu telefonda aç: kurulum rehberi burada görünür. Devreyi düzenlemek için bilgisayardan aç.', 'Draw the circuit on a computer, press “File → Share” and open the link on this phone: the build guide appears here. To edit the circuit, open it on a computer.') }}</ElfEmptyDescription>
+        <ElfEmptyDescription>{{ L('Telefonu yan çevirip devreyi burada çiz; ya da bilgisayarda çizip "Dosya → Paylaş" bağlantısını bu telefonda aç: kurulum rehberi burada görünür.', 'Turn the phone sideways and draw the circuit here; or draw it on a computer and open the “File → Share” link on this phone: the build guide appears here.') }}</ElfEmptyDescription>
       </ElfEmptyHeader>
     </ElfEmpty>
   </div>

@@ -36,7 +36,8 @@ import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
 // Read only (the phone's guide thumbnail): nothing on it can be touched or typed at; it only follows the guide.
-const props = defineProps<{ readonly?: boolean }>()
+// `slim` (a phone): no legend, minimap or shortcuts, and finger-sized view controls.
+const props = defineProps<{ readonly?: boolean; slim?: boolean }>()
 const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate, isolation, bright, exitIsolation, toggleIsolation, toggleIsolated } = useProject()
 const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
 const { armed, editing, virtualMode } = useDraw()
@@ -1170,7 +1171,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           <Background variant="dots" :gap="CELL" :size="1.5" :offset="0.75" color="var(--color-grid-dot)" />
           <Background id="major" variant="dots" :gap="CELL * 5" :size="2.5" :offset="1.25" color="var(--color-grid-dot-major)" />
           <MiniMap
-            v-if="!readonly"
+            v-if="!readonly && !slim"
             pannable
             zoomable
             node-color="var(--elf-input)"
@@ -1210,26 +1211,27 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           </button>
         </div>
         <!-- What the default wire colours mean. -->
-        <ul v-if="!readonly" data-export-skip data-overlay class="pointer-events-none absolute top-2 left-2 z-10 flex flex-wrap gap-x-4 gap-y-1 border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground">
+        <ul v-if="!readonly && !slim" data-export-skip data-overlay class="pointer-events-none absolute top-2 left-2 z-10 flex flex-wrap gap-x-4 gap-y-1 border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground">
           <li v-for="g in LEGEND" :key="g.text" class="flex items-center gap-1.5">
             <span class="flex flex-col gap-px"><i v-for="c in g.colors" :key="c" class="block h-[3px] w-6 outline outline-1 outline-border" :style="{ background: `var(--color-wire-${c})` }" /></span>
             {{ g.text }}
           </li>
         </ul>
         <!-- View controls: zoom, fit, zoom to the selection and the shortcut list. -->
-        <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs">
+        <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-2 left-2 z-10 flex items-center border border-border bg-background text-xs" :class="slim && '[&>button]:h-11 [&>button]:min-w-11'">
           <button type="button" class="px-2 py-1 hover:bg-accent" :title="L('Uzaklaş (−)', 'Zoom out (−)')" :aria-label="L('Uzaklaş', 'Zoom out')" @click="zoomOut({ duration: 150 })">−</button>
           <span class="w-11 text-center font-mono tabular-nums" aria-live="polite" :aria-label="L('Yakınlık', 'Zoom level')">{{ Math.round(viewport.zoom * 100) }}%</span>
           <button type="button" class="px-2 py-1 hover:bg-accent" :title="L('Yakınlaş (+)', 'Zoom in (+)')" :aria-label="L('Yakınlaş', 'Zoom in')" @click="zoomIn({ duration: 150 })">+</button>
           <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" :title="L('Hepsini sığdır (F)', 'Fit everything (F)')" @click="fitAll">{{ L('Sığdır', 'Fit') }}</button>
           <button
+            v-if="!slim"
             type="button"
             class="border-l border-border px-2 py-1 hover:bg-accent disabled:opacity-40"
             :title="L('Seçili öğeye yakınlaş', 'Zoom to the selection')"
             :disabled="!selection.nodeId && !selection.wireId && !selection.nodeIds?.length"
             @click="zoomToSelection"
           >{{ L('Seçime git', 'Go to selection') }}</button>
-          <ElfPopover v-model:open="keysOpen">
+          <ElfPopover v-if="!slim" v-model:open="keysOpen">
             <ElfPopoverTrigger as-child>
               <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" :title="L('Kısayollar (?)', 'Shortcuts (?)')">{{ L('Kısayollar', 'Shortcuts') }}</button>
             </ElfPopoverTrigger>
@@ -1245,7 +1247,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           </ElfPopover>
         </div>
         <!-- The modes that are on (or can be turned on), stacked above the view controls. -->
-        <div v-if="!readonly" data-export-skip data-overlay class="absolute bottom-11 left-2 z-10 flex flex-col items-start gap-1 text-xs">
+        <div v-if="!readonly" data-export-skip data-overlay class="absolute left-2 z-10 flex flex-col items-start gap-1 text-xs" :class="slim ? 'bottom-15 [&>button]:min-h-11' : 'bottom-11'">
           <button
             v-if="isolation"
             type="button"
@@ -1262,10 +1264,15 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           >{{ virtualMode ? L('Sanal kablo: açık (V)', 'Virtual wire: on (V)') : L('Sanal kablo (V)', 'Virtual wire (V)') }}</button>
         </div>
         <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
-        <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-          <div data-overlay class="pointer-events-auto w-full max-w-sm border border-border bg-background/95 p-4 text-sm text-foreground">
+        <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" :class="slim ? 'justify-end! p-2' : 'p-6'">
+          <div data-overlay class="pointer-events-auto max-h-full w-full max-w-sm overflow-y-auto border border-border bg-background/95 p-4 text-sm text-foreground">
             <h2 class="mb-2 font-semibold">{{ L('Tuval boş', 'The canvas is empty') }}</h2>
-            <ol class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
+            <ol v-if="slim" class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
+              <li>{{ L('Soldaki "Parça" düğmesine dokun, sonra bir parça seç.', 'Tap “Parts” on the left, then pick a part.') }}</li>
+              <li>{{ L('Kablo için bir uca dokun, sonra hedef uca dokun.', 'For a wire, tap a pin, then tap the target pin.') }}</li>
+              <li>{{ L('Bitince üstteki "Doğrula" ile devreyi denetle.', 'When done, press “Check” above to verify the circuit.') }}</li>
+            </ol>
+            <ol v-else class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
               <li>{{ L('Soldaki listeden bir parçaya tıkla ya da onu tuvale sürükle.', 'Click a part in the list on the left, or drag it onto the canvas.') }}</li>
               <li>{{ L('Kablo için bir uca tıkla, köşe istediğin yerlere tıkla, sonra hedef uca tıkla.', 'For a wire, click a pin, click where you want corners, then click the target pin.') }}</li>
               <li>{{ L('Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle; Ctrl+C / Ctrl+V ile kopyala.', 'For several parts Shift+click or Shift+drag on empty canvas; copy with Ctrl+C / Ctrl+V.') }}</li>

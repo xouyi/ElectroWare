@@ -58,6 +58,11 @@ html[data-theme] {
   }
 }
 
+/* A phone's notch and home bar (the viewport covers them: see sim.vue). */
+.safe-area {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 /* Vue Flow defaults (white minimap, rounded handles, shadows) replaced with nova tokens. */
 .vue-flow__node {
   cursor: grab;

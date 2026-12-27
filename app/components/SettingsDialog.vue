@@ -5,11 +5,14 @@ const { unit } = useSettings()
 // Local bindings: a template cannot assign to an auto-imported ref.
 const lang = uiLang
 const pairedWires = paired
+// The phone opens it from its menu, without the button.
+defineProps<{ hideTrigger?: boolean }>()
+const open = defineModel<boolean>('open')
 </script>
 
 <template>
-  <ElfDialog>
-    <ElfDialogTrigger as-child>
+  <ElfDialog v-model:open="open">
+    <ElfDialogTrigger v-if="!hideTrigger" as-child>
       <ElfButton variant="outline" size="sm">{{ L('Ayarlar', 'Settings') }}</ElfButton>
     </ElfDialogTrigger>
     <ElfDialogContent :show-close-button="false" class="max-h-[90dvh] overflow-y-auto sm:max-w-md">

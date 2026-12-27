@@ -3,8 +3,8 @@ import { downloadUrl, slug } from '../utils/exportDiagram'
 import { guideMarkdown, stepLines, usedSources, wireLine } from '../../shared/guide'
 import { currentItem, hasFocus } from '../../shared/guideFocus'
 
-// `touch` is the phone view: finger-sized targets, and no print, download or close.
-const props = defineProps<{ touch?: boolean }>()
+// `touch` is the phone view: finger-sized targets, and no print, download or close. `tools` brings print and download back.
+const props = defineProps<{ touch?: boolean; tools?: boolean }>()
 const emit = defineEmits<{ print: [] }>()
 const { project } = useProject()
 const { open, printGuide, index, steps, done, toggle, current, setCurrent, step: move, ordinal } = useGuide()
@@ -41,7 +41,7 @@ function printNow() {
 
 <template>
   <section class="flex min-h-0 flex-col" :aria-label="L('Kurulum rehberi', 'Build guide')">
-    <div class="flex items-center gap-2 border-b border-border p-3 whitespace-nowrap">
+    <div class="flex items-center gap-2 border-b border-border whitespace-nowrap" :class="tools ? 'px-3' : 'p-3'">
       <h2 class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Kurulum rehberi', 'Build guide') }}</h2>
       <template v-if="real">
         <ElfPopover v-model:open="jumpOpen">
@@ -121,12 +121,13 @@ function printNow() {
       </details>
     </div>
 
-    <div class="flex flex-col gap-2 border-t border-border p-3">
-      <div v-if="real" class="flex gap-2">
-        <ElfButton variant="outline" size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n <= 1" :title="L('Önceki madde (←)', 'Previous item (←)')" @click="move(-1)">{{ L('Önceki', 'Previous') }}</ElfButton>
-        <ElfButton size="sm" class="flex-1" :class="touch && 'h-12 text-base'" :disabled="ordinal.n >= ordinal.total && (!current || done.has(current.id))" :title="L('Sonraki madde (→)', 'Next item (→)')" @click="move(1)">{{ L('Sonraki', 'Next') }}</ElfButton>
+    <!-- `tools` is a low, wide screen: one row, or the list has no height left. -->
+    <div class="flex gap-2 border-t border-border" :class="tools ? 'flex-wrap items-center p-1.5' : 'flex-col p-3'">
+      <div v-if="real" class="flex flex-1 gap-2">
+        <ElfButton variant="outline" size="sm" class="flex-1" :class="touch && (tools ? 'h-11' : 'h-12 text-base')" :disabled="ordinal.n <= 1" :title="L('Önceki madde (←)', 'Previous item (←)')" @click="move(-1)">{{ L('Önceki', 'Previous') }}</ElfButton>
+        <ElfButton size="sm" class="flex-1" :class="touch && (tools ? 'h-11' : 'h-12 text-base')" :disabled="ordinal.n >= ordinal.total && (!current || done.has(current.id))" :title="L('Sonraki madde (→)', 'Next item (→)')" @click="move(1)">{{ L('Sonraki', 'Next') }}</ElfButton>
       </div>
-      <div v-if="!touch && real" class="flex items-center gap-2">
+      <div v-if="(!touch || tools) && real" class="flex flex-wrap items-center gap-2" :class="touch && '[&_button:not([role=switch])]:h-11'">
         <label class="flex items-center gap-2 text-xs text-muted-foreground"><ElfSwitch v-model="printGuide" size="sm" />{{ L('Yazdırmaya ekle', 'Include in print') }}</label>
         <ElfButton variant="outline" size="sm" class="ml-auto" @click="printNow">{{ L('Yazdır', 'Print') }}</ElfButton>
         <ElfButton variant="outline" size="sm" @click="download">{{ L('Rehberi indir (.md)', 'Download guide (.md)') }}</ElfButton>
