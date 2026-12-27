@@ -6,6 +6,9 @@ import type { Actions } from './SimActions.vue'
 
 defineProps<{ actions: Actions; compact?: boolean }>()
 const { project, recents, removeRecent } = useProject()
+const { touch } = useDevice()
+// Where useShare opens the system share sheet instead of copying.
+const sheet = computed(() => touch.value && typeof navigator.share === 'function')
 </script>
 
 <template>
@@ -18,7 +21,7 @@ const { project, recents, removeRecent } = useProject()
       <ElfDropdownMenuItem @select="actions.newProject()">{{ L('Yeni proje', 'New project') }}</ElfDropdownMenuItem>
       <ElfDropdownMenuItem @select="actions.openFile()">{{ L('Aç…', 'Open…') }}</ElfDropdownMenuItem>
       <ElfDropdownMenuItem @select="actions.saveProject()">{{ L('Kaydet: Proje (JSON)', 'Save: Project (JSON)') }}</ElfDropdownMenuItem>
-      <ElfDropdownMenuItem @select="actions.share()">{{ L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
+      <ElfDropdownMenuItem @select="actions.share()">{{ sheet ? L('Paylaş', 'Share') : L('Paylaş (bağlantıyı kopyala)', 'Share (copy link)') }}</ElfDropdownMenuItem>
       <template v-if="recents.length">
         <ElfDropdownMenuSeparator />
         <ElfDropdownMenuLabel>{{ L('Son projeler', 'Recent projects') }}</ElfDropdownMenuLabel>

@@ -10,6 +10,7 @@ export function useShare(opened: () => void) {
   const incoming = ref<Project>()
   /** Whether the own project stays in the recent list when the linked one opens. */
   const kept = ref(true)
+  const { touch } = useDevice()
   /** The link, shown for copying by hand when the clipboard refuses. */
   const manualLink = ref('')
 
@@ -50,6 +51,11 @@ export function useShare(opened: () => void) {
 
   async function copyLink() {
     const link = `${location.origin}${location.pathname}${SHARE_PARAM}${await encodeShare(project.value)}`
+    // A phone or tablet hands the link to its own share sheet; closing the sheet is not a failure.
+    if (touch.value && typeof navigator.share === 'function') {
+      try { await navigator.share({ title: project.value.name, url: link }); return }
+      catch (e) { if ((e as Error).name === 'AbortError') return }
+    }
     try { await navigator.clipboard.writeText(link) } catch { manualLink.value = link; return }
     if (link.length > SHARE_WARN) toast(L(`Bağlantı kopyalandı ama çok uzun (${link.length} karakter): bazı uygulamalar keser. "Dosya → Proje (JSON)" ile dosyayı göndermek daha güvenli.`, `Link copied, but it is very long (${link.length} characters): some apps cut it off. Sending the file with “File → Project (JSON)” is safer.`), { duration: 10_000 })
     else toast(L(`Bağlantı kopyalandı (${link.length} karakter).`, `Link copied (${link.length} characters).`))
