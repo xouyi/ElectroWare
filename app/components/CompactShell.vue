@@ -16,6 +16,21 @@ function reveal(e: FocusEvent) {
   const el = e.target as HTMLElement
   if (el.matches('input, textarea')) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 300)
 }
+// Hides the browser's address bar where the browser allows it (not iPhone Safari; an installed app has no bar).
+const { touch } = useDevice()
+const canFullscreen = document.fullscreenEnabled && !window.matchMedia('(display-mode: standalone)').matches
+const fullscreen = ref(!!document.fullscreenElement)
+const syncFullscreen = () => { fullscreen.value = !!document.fullscreenElement }
+onMounted(() => document.addEventListener('fullscreenchange', syncFullscreen))
+onUnmounted(() => document.removeEventListener('fullscreenchange', syncFullscreen))
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen()
+  else document.documentElement.requestFullscreen().catch(() => {})
+}
+// A browser only goes full screen from a touch, so the first one does it. Once: leaving full screen is respected.
+function autoFullscreen() {
+  if (canFullscreen && touch.value && !document.fullscreenElement) toggleFullscreen()
+}
 const errors = computed(() => findings.value?.filter(f => f.severity === 'error').length ?? 0)
 const RAIL = computed<{ id: Panel; label: string; title: string; icon: string }[]>(() => [
   { id: 'parts', label: L('Parça', 'Parts'), title: L('Parçalar', 'Parts'), icon: 'M12 5v14M5 12h14' },
@@ -50,7 +65,7 @@ function focusPanel(e: Event) {
 </script>
 
 <template>
-  <div class="safe-area flex h-dvh flex-col overflow-hidden">
+  <div class="safe-area flex h-dvh flex-col overflow-hidden" @pointerup.capture.once="autoFullscreen">
     <header class="flex h-11 shrink-0 items-center gap-1 border-b border-border pl-2.5">
       <BrandMark />
       <ElfInput
@@ -63,6 +78,18 @@ function focusPanel(e: Event) {
       />
       <UndoRedo class="[&_button]:size-11" />
       <ElfButton class="h-11" @click="check">{{ L('Doğrula', 'Check') }}</ElfButton>
+      <ElfButton
+        v-if="canFullscreen"
+        variant="ghost"
+        size="icon"
+        class="size-11"
+        :title="fullscreen ? L('Tam ekrandan çık', 'Exit full screen') : L('Tam ekran', 'Full screen')"
+        :aria-label="fullscreen ? L('Tam ekrandan çık', 'Exit full screen') : L('Tam ekran', 'Full screen')"
+        :aria-pressed="fullscreen"
+        @click="toggleFullscreen"
+      >
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="fullscreen ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'" /></svg>
+      </ElfButton>
       <slot name="actions" />
     </header>
     <div class="relative flex min-h-0 flex-1">
