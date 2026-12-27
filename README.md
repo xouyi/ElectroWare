@@ -68,14 +68,17 @@ The open project is saved as you work, and the last 8 are listed under **File �
 browser's `localStorage` only: clearing site data removes them, and another browser or computer does not see them.
 Empty projects and untouched examples are not listed. For a real backup use **File → Project (JSON)**.
 
-## Sharing and the phone guide
+## Sharing and phones
 
 **File → Share** copies a link that carries the whole project in the URL fragment (`#p=...`), so nothing is sent to a
 server. Opening it asks first; the project already in that browser stays under Recent projects. Very large projects make long links
 that some apps cut; send the JSON file instead.
 
-On screens narrower than 1024 px the app shows the build guide read-only: open a share link on a phone and work through
-the steps next to the robot. Editing needs a computer.
+On a touch screen Share opens the system share sheet instead of copying.
+
+A phone held **sideways** runs the whole editor by touch: tap a pin and then another to wire, pinch to zoom, press and
+hold for the menu. Held **upright** it shows the build guide read-only: open a share link and work through the steps next
+to the robot. Added to the home screen, the app opens the simulator full screen; on Android it then stays in landscape.
 
 ## Layers
 
@@ -147,8 +150,10 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
   dosyasını indir.
 - **Dosya**: yeni proje, aç, proje (JSON), paylaş, son projeler. **Örnekler**: hazır robotlar. **Dışa aktar**: PNG/SVG, yazdır, malzeme listesi (CSV).
-- **Paylaşım**: "Dosya → Paylaş" tüm projeyi bağlantının içine koyar. Bağlantıyı telefonda açınca (1024 pikselden dar
-  ekran) kurulum rehberi salt okunur görünür.
+- **Paylaşım**: "Dosya → Paylaş" tüm projeyi bağlantının içine koyar; dokunmatik ekranda sistemin paylaşım menüsü açılır.
+- **Telefon**: **yan** tutunca editörün tamamı parmakla çalışır (uca dokunup hedef uca dokunarak kablo, iki parmakla
+  yakınlaştırma, basılı tutunca menü). **Dik** tutunca kurulum rehberi salt okunur görünür. Ana ekrana eklenirse
+  simülatör tam ekran açılır; Android'de yatay kalır.
 
 Çalıştırmak için: `bun install`, sonra `bun run dev`. Yeni parça eklemek için yukarıdaki "Adding a part" bölümüne bak.
 Bu bir çalışma ve planlama aracıdır; son söz güncel oyun kılavuzunun ve teknik kontrol görevlilerinindir.
