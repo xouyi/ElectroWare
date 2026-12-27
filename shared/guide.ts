@@ -432,7 +432,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     L('Her kanalda önce kırmızı +, sonra aynı kanalın siyah − kablosunu bağla.', 'On each channel connect the red + first, then the black − of the same channel.'))
 
   add('motors', L('Motor faz kabloları', 'Motor phase wires'), wireItems('motors', wiresOf('motors')),
-    L('A, B, C fazlarını sürücüde ve motorda aynı sırayla bağla.', 'Connect phases A, B, C in the same order on the controller and the motor.'))
+    L('Fazları sürücüde ve motorda aynı harfe bağla; fırçalı motorun iki ucu iki çıkışa gider.', 'Connect each phase to the same letter; a brushed motor’s two leads take two outputs.'))
 
   const vrms = nodesWhere(d => d.role === 'regulator' || d.role === 'sub_pd' || d.role === 'converter')
   const hasVrm = vrms.some(n => roleOf(n.id) === 'regulator'), hasMpm = vrms.some(n => roleOf(n.id) === 'sub_pd')

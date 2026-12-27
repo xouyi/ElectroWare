@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useVueFlow } from '@vue-flow/core'
-import { PALETTE_GROUPS, catalog, paletteGroup } from '../../shared/catalog'
+import { PALETTE_GROUPS, catalog, paletteGroup, shortOf } from '../../shared/catalog'
 import type { DeviceDef } from '../../shared/catalog'
 import type { Clip } from '../../shared/group'
 import { freeSpot } from '../../shared/project'
@@ -39,6 +39,12 @@ function centerCell() {
 }
 
 /** Pasted like a copied selection: one undo step, left selected, clear of the parts already there. */
+// "2 × Kraken X60 + CANcoder": what a tap will place.
+function contents(c: Clip) {
+  const counts = new Map<string, number>()
+  for (const n of c.nodes) counts.set(shortOf(catalog[n.device])!, (counts.get(shortOf(catalog[n.device])!) ?? 0) + 1)
+  return [...counts].map(([name, n]) => n > 1 ? `${n} × ${name}` : name).join(' + ')
+}
 function addTemplate(c: Clip) {
   paste(JSON.stringify(c), centerCell())
   emit('picked')
@@ -92,11 +98,11 @@ function addAtCenter(d: DeviceDef) {
             v-for="t in readyGroups"
             :key="t.id"
             type="button"
-            class="flex min-w-0 items-center gap-1 border border-border bg-card p-1.5 text-left hover:border-outline hover:bg-accent"
-            :title="t.clip.nodes.map(n => catalog[n.device]!.shortName ?? catalog[n.device]!.name).join(' + ')"
+            class="flex min-w-0 flex-col gap-0.5 border border-border bg-card p-1.5 text-left hover:border-outline hover:bg-accent"
             @click="addTemplate(t.clip)"
           >
-            <span class="line-clamp-2 min-h-8 text-xs leading-4">{{ t.name }}</span>
+            <span class="truncate text-xs leading-4">{{ t.name }}</span>
+            <span class="line-clamp-2 text-[10px] leading-3 text-muted-foreground">{{ contents(t.clip) }}</span>
           </button>
         </div>
       </section>
