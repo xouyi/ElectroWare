@@ -21,6 +21,12 @@ export interface RegistryRow {
   links: { wireId: string; pin: string; to: string }[]
 }
 
+/** A feed's channel as printed: "CH7", or "12V/2A" for a regulator output. */
+export function channelName(group: string): string {
+  const channel = /^ch(\d+)$/.exec(group)
+  return channel ? `CH${Number(channel[1])}` : group.replace(/^out_/, '').replace('_', '/').toUpperCase()
+}
+
 /** A row per part, in canvas order; splice connectors are wiring, not parts, and appear only as the far end of a wire. */
 export function registry(p: Project, lang: Lang = 'tr'): RegistryRow[] {
   const L = translator(lang)
@@ -29,9 +35,8 @@ export function registry(p: Project, lang: Lang = 'tr'): RegistryRow[] {
   return p.nodes.filter(n => catalog[n.device] && paletteGroup(catalog[n.device]!) !== 'connection').map((n) => {
     const def = catalog[n.device]!
     const feed = feeds.find(f => f.loadNodeIds.includes(n.id))
-    const channel = feed && /^ch(\d+)$/.exec(feed.slot.group)
     const power = !feed ? '' : [
-      `${names.get(feed.sourceNodeId)} ${channel ? `CH${Number(channel[1])}` : feed.slot.group.replace(/^out_/, '').replace('_', '/').toUpperCase()}`,
+      `${names.get(feed.sourceNodeId)} ${channelName(feed.slot.group)}`,
       feed.amps === undefined ? L('sigortasız', 'no fuse') : `${feed.amps} A`,
     ].join(' · ')
     const links = p.wires.flatMap((w) => {
