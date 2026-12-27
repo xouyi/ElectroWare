@@ -9,6 +9,7 @@ const props = defineProps<{ zoneDrag: ZoneDrag | null }>()
 const CELL = 16
 const { project, selection, moveNote, resizeNote, setNoteText, discardNote, toggle, bright } = useProject()
 const { editing } = useDraw()
+const { touch } = useDevice()
 const { screenToFlowCoordinate, viewport } = useVueFlow('sim')
 
 // Text keeps a readable size when the view is zoomed out (1 = no change): at least ~10px on screen, up to 4x.
@@ -125,7 +126,7 @@ function finish(n: Note, e: Event, keep: boolean) {
       :style="{ width: 'calc(100% / var(--k))', height: 'calc(100% / var(--k))', transformOrigin: 'left top', transform: 'scale(var(--k))' }"
     >
       <span v-if="n.text" class="sim-note-line">{{ n.text }}</span>
-      <span v-else data-export-skip class="sim-note-line text-muted-foreground">{{ L('Not yazmak için çift tıkla', 'Double-click to write a note') }}</span>
+      <span v-else data-export-skip class="sim-note-line text-muted-foreground">{{ touch ? L('Not yazmak için çift dokun', 'Double-tap to write a note') : L('Not yazmak için çift tıkla', 'Double-click to write a note') }}</span>
     </div>
     </div>
   </div>

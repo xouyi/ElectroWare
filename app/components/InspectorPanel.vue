@@ -12,6 +12,7 @@ import { LED_AMPS } from '../../shared/engine/rules/power'
 import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/splice'
 
 const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
+const { touch } = useDevice()
 
 const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, setVirtual, align, distribute, copySelection, duplicate, isolateSelection } = useProject()
 const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
@@ -309,13 +310,13 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
           />
         </div>
       </div>
-      <p class="text-xs text-muted-foreground">{{ L('Çift tıklayarak tuvalde yaz, sürükleyerek taşı, sağ alt köşeden boyutlandır.', 'Double-click to write on the canvas, drag to move, resize from the bottom right corner.') }}</p>
+      <p class="text-xs text-muted-foreground">{{ touch ? L('Çift dokunarak tuvalde yaz, sürükleyerek taşı, sağ alt köşeden boyutlandır.', 'Double-tap to write on the canvas, drag to move, resize from the bottom right corner.') : L('Çift tıklayarak tuvalde yaz, sürükleyerek taşı, sağ alt köşeden boyutlandır.', 'Double-click to write on the canvas, drag to move, resize from the bottom right corner.') }}</p>
       <ElfButton variant="destructive" size="sm" class="self-start" @click="deleteSelection">{{ L('Notu sil', 'Delete note') }}</ElfButton>
     </template>
 
     <template v-else-if="group">
       <div class="font-semibold">{{ groupCounts(group) }} {{ L('seçili', 'selected') }}</div>
-      <p class="text-xs text-muted-foreground">{{ L('Seçili bir parçayı sürükleyince hepsi birlikte taşınır; aralarındaki kablolar da gelir. Oklarla bir kare kaydır.', 'Drag any selected part to move them all, wires between them included. Arrow keys nudge by one square.') }}</p>
+      <p class="text-xs text-muted-foreground">{{ L('Seçili bir parçayı sürükleyince hepsi birlikte taşınır; aralarındaki kablolar da gelir.', 'Drag any selected part to move them all, wires between them included.') }}{{ touch ? '' : L(' Oklarla bir kare kaydır.', ' Arrow keys nudge by one square.') }}</p>
       <div class="flex flex-col gap-1">
         <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Hizala', 'Align') }}</div>
         <div class="grid grid-cols-3 gap-1">
@@ -342,7 +343,7 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
         <div class="text-xs text-muted-foreground">{{ L('Proje', 'Project') }}</div>
         <div class="font-semibold">{{ project.name }}</div>
       </div>
-      <p class="text-xs text-muted-foreground">{{ L('Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç. Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle.', 'Select a part, wire, zone or note to edit it. For several parts Shift+click, or Shift+drag on empty canvas.') }}</p>
+      <p class="text-xs text-muted-foreground">{{ touch ? L('Ayrıntılarını düzenlemek için bir parçaya, kabloya, alana ya da nota dokun. Birden çok parça için soldaki "Çoklu"yu aç.', 'Tap a part, wire, zone or note to edit it. For several parts turn on “Multi” on the left.') : L('Ayrıntılarını düzenlemek için bir parça, kablo, alan ya da not seç. Birden çok parça için Shift ile tıkla ya da boş yerde Shift ile sürükle.', 'Select a part, wire, zone or note to edit it. For several parts Shift+click, or Shift+drag on empty canvas.') }}</p>
     </template>
   </div>
 </template>

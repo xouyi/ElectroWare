@@ -40,7 +40,7 @@ const { unit } = useSettings()
 // A phone held upright gets the guide only; held sideways, the compact editor.
 const { compact, landscape } = useDevice()
 // The phone layouts reach under the notch and pad themselves with the safe-area insets.
-useHead({ meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }] })
+useHead({ meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' }] })
 const { incoming, manualLink, answer, dismiss, copyLink, kept } = useShare(() => canvas.value?.fitView())
 
 const onRename = (e: Event) => {

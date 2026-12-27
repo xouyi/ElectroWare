@@ -95,10 +95,10 @@ const cut = () => { if (copySelection()) deleteSelection() }
   <!-- Focus stays where the action leaves it: no return to the canvas, the field an action opens takes it. -->
   <ElfContextMenuContent v-if="t" class="w-56" @close-auto-focus="released">
     <template v-if="t.kind === 'node'">
-      <ElfContextMenuItem @select="copySelection()">{{ L('Kopyala', 'Copy') }}<ElfContextMenuShortcut>Ctrl+C</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem @select="cut">{{ L('Kes', 'Cut') }}<ElfContextMenuShortcut>Ctrl+X</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem @select="duplicate()">{{ L('Çoğalt', 'Duplicate') }}<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem v-if="count === 1" @select="rotateNode(t.id)">{{ L('Döndür', 'Rotate') }}<ElfContextMenuShortcut>R</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="copySelection()">{{ L('Kopyala', 'Copy') }}<ElfContextMenuShortcut class="sim-key">Ctrl+C</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="cut">{{ L('Kes', 'Cut') }}<ElfContextMenuShortcut class="sim-key">Ctrl+X</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="duplicate()">{{ L('Çoğalt', 'Duplicate') }}<ElfContextMenuShortcut class="sim-key">Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem v-if="count === 1" @select="rotateNode(t.id)">{{ L('Döndür', 'Rotate') }}<ElfContextMenuShortcut class="sim-key">R</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuSub v-if="count > 1">
         <ElfContextMenuSubTrigger>{{ L('Hizala', 'Align') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
@@ -108,12 +108,12 @@ const cut = () => { if (copySelection()) deleteSelection() }
           <ElfContextMenuItem v-if="count > 2" @select="distribute('y')">{{ L('Dikey eşit aralık', 'Space evenly, vertical') }}</ElfContextMenuItem>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem v-if="!guideOpen" @select="isolateSelection()">{{ L('İzole et', 'Isolate') }}<ElfContextMenuShortcut>I</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem v-if="!guideOpen" @select="isolateSelection()">{{ L('İzole et', 'Isolate') }}<ElfContextMenuShortcut class="sim-key">I</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuItem @select="enclose">{{ L('Alan içine al', 'Put in a zone') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => !w.virtual)" @select="setOutgoingVirtual(group, true)">{{ L('Dışarı çıkan kabloları sanal yap', 'Make outgoing wires virtual') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => w.virtual)" @select="setOutgoingVirtual(group, false)">{{ L('Dışarı çıkan kabloları normal yap', 'Make outgoing wires normal') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut class="sim-key">Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'wire' && wire">
@@ -148,7 +148,7 @@ const cut = () => { if (copySelection()) deleteSelection() }
         <ElfContextMenuItem @select="branch">{{ L('Buradan kablo çek', 'Run a wire from here') }}</ElfContextMenuItem>
       </template>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut class="sim-key">Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'zone' && zone">
@@ -163,12 +163,12 @@ const cut = () => { if (copySelection()) deleteSelection() }
           </ElfContextMenuRadioGroup>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem v-if="!guideOpen" @select="isolateSelection()">{{ L('İzole et', 'Isolate') }}<ElfContextMenuShortcut>I</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem v-if="!guideOpen" @select="isolateSelection()">{{ L('İzole et', 'Isolate') }}<ElfContextMenuShortcut class="sim-key">I</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuItem @select="pick(nodesInZone(project, zone.id), notesInZone(project, zone.id))">{{ L('İçindekileri seç', 'Select contents') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => !w.virtual)" @select="setOutgoingVirtual(group, true)">{{ L('Dışarı çıkan kabloları sanal yap', 'Make outgoing wires virtual') }}</ElfContextMenuItem>
       <ElfContextMenuItem v-if="outgoing.some(w => w.virtual)" @select="setOutgoingVirtual(group, false)">{{ L('Dışarı çıkan kabloları normal yap', 'Make outgoing wires normal') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut class="sim-key">Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'note' && note">
@@ -183,13 +183,13 @@ const cut = () => { if (copySelection()) deleteSelection() }
           </ElfContextMenuRadioGroup>
         </ElfContextMenuSubContent>
       </ElfContextMenuSub>
-      <ElfContextMenuItem @select="duplicate()">{{ L('Çoğalt', 'Duplicate') }}<ElfContextMenuShortcut>Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="duplicate()">{{ L('Çoğalt', 'Duplicate') }}<ElfContextMenuShortcut class="sim-key">Ctrl+D</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut>Delete</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem variant="destructive" @select="deleteSelection()">{{ L('Sil', 'Delete') }}<ElfContextMenuShortcut class="sim-key">Delete</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
 
     <template v-else-if="t.kind === 'canvas'">
-      <ElfContextMenuItem :disabled="!canPaste()" @select="paste(undefined, cellOf(at))">{{ L('Yapıştır', 'Paste') }}<ElfContextMenuShortcut>Ctrl+V</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem :disabled="!canPaste()" @select="paste(undefined, cellOf(at))">{{ L('Yapıştır', 'Paste') }}<ElfContextMenuShortcut class="sim-key">Ctrl+V</ElfContextMenuShortcut></ElfContextMenuItem>
       <ElfContextMenuSub>
         <ElfContextMenuSubTrigger>{{ L('Alan ekle', 'Add zone') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
@@ -200,8 +200,8 @@ const cut = () => { if (copySelection()) deleteSelection() }
       </ElfContextMenuSub>
       <ElfContextMenuItem @select="newNote">{{ L('Not ekle', 'Add note') }}</ElfContextMenuItem>
       <ElfContextMenuSeparator />
-      <ElfContextMenuItem :disabled="!project.nodes.length" @select="selectAll">{{ L('Tümünü seç', 'Select all') }}<ElfContextMenuShortcut>Ctrl+A</ElfContextMenuShortcut></ElfContextMenuItem>
-      <ElfContextMenuItem @select="emit('fit')">{{ L('Sığdır', 'Fit') }}<ElfContextMenuShortcut>F</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem :disabled="!project.nodes.length" @select="selectAll">{{ L('Tümünü seç', 'Select all') }}<ElfContextMenuShortcut class="sim-key">Ctrl+A</ElfContextMenuShortcut></ElfContextMenuItem>
+      <ElfContextMenuItem @select="emit('fit')">{{ L('Sığdır', 'Fit') }}<ElfContextMenuShortcut class="sim-key">F</ElfContextMenuShortcut></ElfContextMenuItem>
     </template>
   </ElfContextMenuContent>
 </template>
