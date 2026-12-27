@@ -8,6 +8,9 @@ const { addNode, project } = useProject()
 const { armed, armZone, armNote } = useDraw()
 const { vueFlowRef, screenToFlowCoordinate } = useVueFlow('sim')
 const query = ref('')
+// A part was added or a zone or note armed.
+const emit = defineEmits<{ picked: [] }>()
+const { touch } = useDevice()
 
 const titles = (): Record<(typeof PALETTE_GROUPS)[number], string> =>
   ({ power: L('Güç', 'Power'), control: L('Kontrol', 'Control'), motor: L('Motor', 'Motors'), sensor: L('Sensör', 'Sensors'), connection: L('Bağlantı', 'Connectors') })
@@ -29,6 +32,7 @@ function addAtCenter(d: DeviceDef) {
   const p = r ? screenToFlowCoordinate({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
   const at = freeSpot(project.value, d.id, Math.round(p.x / 16 - d.width / 2), Math.round(p.y / 16 - d.height / 2))
   addNode(d.id, at.x, at.y)
+  emit('picked')
 }
 </script>
 
@@ -71,9 +75,9 @@ function addAtCenter(d: DeviceDef) {
             v-for="d in g.items"
             :key="d.id"
             type="button"
-            draggable="true"
+            :draggable="!touch"
             class="relative flex cursor-grab flex-col gap-1 border border-border bg-card p-1.5 text-left hover:border-outline hover:bg-accent active:cursor-grabbing"
-            :title="L(`${d.name} — tıkla ya da tuvale sürükle`, `${d.name} — click or drag to the canvas`)"
+            :title="touch ? d.name : L(`${d.name} — tıkla ya da tuvale sürükle`, `${d.name} — click or drag to the canvas`)"
             @dragstart="onDragStart($event, d.id)"
             @click="addAtCenter(d)"
           >

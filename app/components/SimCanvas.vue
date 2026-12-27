@@ -9,6 +9,7 @@ import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '..
 import type { PortRef } from '../../shared/project'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { connected } from '../../shared/connected'
+import { pinsInReach } from '../../shared/pinReach'
 import { TAG_MIN_ZOOM, chipSummaries, layoutTags, tagLength, tagText } from '../../shared/virtual'
 import type { Tag, TagEnd } from '../../shared/virtual'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
@@ -32,6 +33,7 @@ import type { WireData } from './WireBody.vue'
 import NoteLayer from './NoteLayer.vue'
 import ZoneLayer from './ZoneLayer.vue'
 import SimMenu from './SimMenu.vue'
+import SelectionBar from './SelectionBar.vue'
 import type { ZoneDrag } from './ZoneLayer.vue'
 
 const CELL = 16
@@ -39,8 +41,14 @@ const CELL = 16
 // `slim` (a phone): no legend, minimap or shortcuts, and finger-sized view controls.
 const props = defineProps<{ readonly?: boolean; slim?: boolean }>()
 const { project, selection, findings, splice, addNode, addZone, addNote, moveNode, rotateNode, gesture, deleteSelection, connect, undo, redo, newProject, picked, pick, toggle, nudge, moveGroup, reconnect, cancelGesture, copySelection, paste, duplicate, isolation, bright, exitIsolation, toggleIsolation, toggleIsolated } = useProject()
-const { screenToFlowCoordinate, setCenter, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
-const { armed, editing, virtualMode } = useDraw()
+const { screenToFlowCoordinate, setCenter, setViewport, findNode, fitView, fitBounds, zoomIn, zoomOut, viewport } = useVueFlow('sim')
+const { armed, editing, virtualMode, multiSelect, panel } = useDraw()
+// A coarse pointer: larger reach, long-press for the menu, buttons where there would be keys.
+const { touch } = useDevice()
+provide('sim-touch', touch)
+// Multi-select mode (the compact shell's rail): a tap on a part adds it, a drag on empty canvas draws the box.
+const multi = computed(() => !!props.slim && multiSelect.value)
+const MIN_ZOOM = computed(() => (props.slim ? 0.1 : 0.2)), MAX_ZOOM = 4
 const { unit } = useSettings()
 const { open: guideOpen, steps: guideSteps, index: guideIndex, current: guideCurrent, done: guideDone, focusTick, step: guideStep } = useGuide()
 
@@ -273,9 +281,8 @@ function onConnect(c: Connection) {
 }
 
 // Drawing a wire by clicks: click a pin, click the canvas for each corner (half-cell grid), click a pin to finish.
-// The pin nearest the cursor (within SNAP px on screen) is taken when it is compatible. Esc or right-click cancels,
+// The pin nearest the cursor (within pinReach on screen) is taken when it is compatible. Esc or right-click cancels,
 // Backspace drops the last corner. Dragging from pin to pin still makes an automatically routed wire.
-const SNAP = 12
 // `steps` counts the points each click added (a click may add an elbow plus the corner), so Backspace undoes a whole click.
 // `wire` is a wire under the pointer that a click would splice and end on (ok: it takes this wire kind and a WAGO fits);
 // `style` is the colour and gauge a branch from a splice keeps. `moving`: not a new wire but that end of an existing one
@@ -323,23 +330,35 @@ function inHand() {
   const id = drawing.value?.moving?.id
   return id ? { ...project.value, wires: project.value.wires.filter(w => w.id !== id) } : project.value
 }
+/** Pins within reach of a flow point, nearest first; `under` is the event target, for the finger-on-a-part rule. */
+function pinsAt(at: Pt, under?: EventTarget | null) {
+  const id = (under as Element | null)?.closest?.('.vue-flow__node')?.getAttribute('data-id')
+  const b = touch.value && id ? boxes.value.find(x => x.id === id) : undefined
+  return pinsInReach(allPins.value, at, viewport.value.zoom, touch.value, b && { x: b.x + b.w / 2, y: b.y + b.h / 2 })
+}
 /**
- * Nearest compatible pin within SNAP screen px of the flow point as `target` (the nearest pin of any kind as `near`).
+ * Nearest compatible pin in reach of the flow point as `target` (the nearest pin of any kind as `near`).
  * Distance decides, not the element under the pointer: enlarged neighbouring pins overlap, and the one drawn on top is
  * not always the one the user aims at. The pin under the pointer counts only when no pin centre is in reach (a big pin
  * at high zoom).
  */
-function pinNear(from: PortRef, at: Pt, under?: PortRef): { target?: PortRef; near?: PortRef } {
-  const r = SNAP / viewport.value.zoom
-  const ranked = allPins.value.map(q => ({ ...q, d: Math.hypot(q.x - at.x, q.y - at.y) })).filter(q => q.d <= r).sort((a, b) => a.d - b.d)
+function pinNear(from: PortRef, at: Pt, under?: PortRef, el?: EventTarget | null): { target?: PortRef; near?: PortRef } {
+  const ranked = pinsAt(at, el)
   const ok = ranked.find(q => fits(from, q.ref))?.ref ?? (!ranked.length && under && fits(from, under) ? under : undefined)
   return { target: ok, near: ranked[0]?.ref ?? under }
 }
-/** Nearest pin within SNAP screen px of a flow point to start a wire from: a free one before a full neighbour. */
-function pinAt(at: Pt): PortRef | undefined {
-  const r = SNAP / viewport.value.zoom
-  const ranked = allPins.value.map(q => ({ ref: q.ref, d: Math.hypot(q.x - at.x, q.y - at.y) })).filter(q => q.d <= r).sort((a, b) => a.d - b.d)
+/** Nearest pin in reach of a flow point to start a wire from: a free one before a full neighbour. */
+function pinAt(at: Pt, el?: EventTarget | null): PortRef | undefined {
+  const ranked = pinsAt(at, el)
   return (ranked.find(q => !portFull(project.value, q.ref)) ?? ranked[0])?.ref
+}
+// A finger covers several pins of a dense header: with more than one in reach the tap asks which.
+const pinChooser = ref<{ x: number; y: number; refs: PortRef[]; pick: (ref: PortRef) => void } | null>(null)
+function choosePin(e: MouseEvent, refs: PortRef[], done: (ref: PortRef) => void) {
+  if (!touch.value || refs.length < 2) return false
+  const r = root.value!.getBoundingClientRect()
+  pinChooser.value = { x: e.clientX - r.left + 8, y: e.clientY - r.top + 8, refs, pick: (ref) => { pinChooser.value = null; done(ref) } }
+  return true
 }
 /** Why a click on `to` would not finish the wire, in the words the tag shows. */
 function refusal(from: PortRef, to: PortRef): string {
@@ -354,8 +373,11 @@ const onOverlay = (e: Event) => !!(e.target as Element | null)?.closest?.('[data
 const onTag = (e: Event) => !!(e.target as Element | null)?.closest?.('[data-tag] rect')
 function onPointerDownCapture(e: PointerEvent) {
   // A drag whose stop never came must not swallow later undo steps.
+  // A second finger is a pinch (see onTouchStart), never a press of its own.
+  if (!e.isPrimary) { e.stopPropagation(); return }
   dragNode = undefined
   gesture(false)
+  swallowClick = false
   if (onOverlay(e)) { pressedPin = undefined; down = undefined; return }
   down = { x: e.clientX, y: e.clientY }
   modPress = false
@@ -366,6 +388,15 @@ function onPointerDownCapture(e: PointerEvent) {
   }
   const t = e.target as Element | null
   const nodeId = t?.closest?.('.vue-flow__node')?.getAttribute('data-id') ?? undefined
+  // A press outside the pin list only closes it.
+  if (pinChooser.value) { pinChooser.value = null; swallowClick = true }
+  if (multi.value && !drawing.value && e.button === 0) {
+    pressedPin = undefined
+    // The release toggles the part; the drag stop must not select it alone.
+    if (nodeId) { modPress = true; toggleOnTap(nodeId, e) }
+    else if (!t?.closest?.('.sim-note, .sim-zone, .sim-zone-head')) startBox(e)
+    return
+  }
   if (!drawing.value && e.button === 0 && mod(e)) {
     pressedPin = undefined
     if (nodeId) {
@@ -378,12 +409,25 @@ function onPointerDownCapture(e: PointerEvent) {
   }
   // A plain press on a part outside the group lets the group go first, so only that part is dragged.
   if (nodeId && e.button === 0 && selection.value.nodeIds && !groupIds.value.has(nodeId)) selection.value = {}
-  pressedPin = drawing.value || onTag(e) ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
+  pressedPin = drawing.value || onTag(e) ? undefined : pinAt(flowAt(e), e.target) ?? handleAt(e.target)
   // A press near a pin (not on it) belongs to the wire: cancelling the pointerdown suppresses the mouse events Vue Flow
   // starts a part drag from, so the click that follows starts the wire and the part stays put.
   if (pressedPin && !handleAt(e.target) && e.button === 0) e.preventDefault()
   // While drawing, a pin press must not start Vue Flow's own drag connection.
   if (drawing.value && handleAt(e.target)) e.stopPropagation()
+}
+/** Toggles on release, not on click: the browser gives no click for a tap that follows a box drag. */
+function toggleOnTap(id: string, from: PointerEvent) {
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== from.pointerId) return
+    window.removeEventListener('pointerup', end, true)
+    window.removeEventListener('pointercancel', end, true)
+    if (e.type === 'pointercancel' || cancelled || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 8) return
+    if (isolation.value) toggleIsolated(id)
+    else toggle([id])
+  }
+  window.addEventListener('pointerup', end, true)
+  window.addEventListener('pointercancel', end, true)
 }
 function onClickCapture(e: MouseEvent) {
   if (swallowClick || cancelled) {
@@ -392,30 +436,45 @@ function onClickCapture(e: MouseEvent) {
     e.preventDefault()
     return
   }
-  if (onOverlay(e) || (!drawing.value && (mod(e) || onTag(e)))) return
+  if (onOverlay(e)) return
+  // Multi-select: parts were toggled on release; the click must not select one alone.
+  if (multi.value && !drawing.value && (e.target as Element | null)?.closest?.('.vue-flow__node')) {
+    e.stopPropagation()
+    return
+  }
+  if (!drawing.value && (mod(e) || onTag(e))) return
   // A press near a pin tolerates a slightly longer slip than a plain click.
   if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > (pressedPin ? 10 : 4)) return
   const h = handleAt(e.target)
   const d = drawing.value
   if (!d) {
     // The pin found at the press wins, so a slip of a few px before release still starts the wire from it.
-    const from = pressedPin ?? pinAt(flowAt(e)) ?? h
+    const from = pressedPin ?? pinAt(flowAt(e), e.target) ?? h
     if (!from) return
     e.stopPropagation()
     e.preventDefault()
     hoverPin.value = null
-    drawing.value = { from, corners: [], steps: [], cursor: flowAt(e), client: { x: e.clientX, y: e.clientY } }
+    const at = flowAt(e), client = { x: e.clientX, y: e.clientY }
+    const start = (ref: PortRef) => { drawing.value = { from: ref, corners: [], steps: [], cursor: at, client } }
+    const free = pinsAt(at, e.target).map(q => q.ref).filter(q => !portFull(project.value, q))
+    if (!choosePin(e, free, start)) start(from)
     return
   }
   e.stopPropagation()
   e.preventDefault()
   const at = flowAt(e)
-  const { target } = pinNear(d.from, at, h)
+  // No hover with a finger: the tap itself aims the preview, the target and the wire to splice.
+  if (touch.value) aim(e)
+  const { target } = pinNear(d.from, at, h, e.target)
   const virtual = virtualMode.value
   const corners = virtual ? [] : d.corners.map((p): [number, number] => [p.x / CELL, p.y / CELL])
-  if (target) {
-    connect(d.from, target, corners, d.style, virtual)
+  const finish = (ref: PortRef) => {
+    connect(d.from, ref, corners, d.style, virtual)
     drawing.value = null
+  }
+  if (choosePin(e, pinsAt(at, e.target).map(q => q.ref).filter(q => fits(d.from, q)), finish)) return
+  if (target) {
+    finish(target)
     return
   }
   // Ending on a wire: splice it with a WAGO and end the new wire on the connector (one undo step). A refused wire does nothing.
@@ -431,21 +490,31 @@ function onClickCapture(e: MouseEvent) {
   d.corners.push(...(el ? [el] : []), c)
   d.steps.push(el ? 2 : 1)
 }
+/** Takes back the last corner click (Backspace, or the banner's button). */
+function undoCorner() {
+  drawing.value?.corners.splice(-(drawing.value.steps.pop() ?? 1))
+}
 // Where Ctrl+V pastes: the pointer, while it is over the canvas (flow px).
 let pointer: Pt | undefined
 function onPointerMove(e: PointerEvent) {
   pointer = onOverlay(e) ? undefined : flowAt(e)
   if (onOverlay(e)) { hoverPin.value = null; return }
   const d = drawing.value
+  // A finger moving the view must not drag the preview along: it stays at the last tap.
+  if (d && !d.moving && touch.value) return
   if (!d) {
     if (linking) followLink(e)
     const q = e.buttons || onTag(e) ? undefined : pinAt(flowAt(e)) ?? handleAt(e.target)
     if (q?.[0] !== hoverPin.value?.[0] || q?.[1] !== hoverPin.value?.[1]) hoverPin.value = q ?? null
     return
   }
+  aim(e)
+}
+function aim(e: MouseEvent) {
+  const d = drawing.value!
   d.cursor = flowAt(e)
   d.client = { x: e.clientX, y: e.clientY }
-  const { target, near } = pinNear(d.from, d.cursor, handleAt(e.target))
+  const { target, near } = pinNear(d.from, d.cursor, handleAt(e.target), e.target)
   if (d.target?.[0] !== target?.[0] || d.target?.[1] !== target?.[1]) d.target = target
   d.near = near
   // A wire under the pointer, with no pin in reach, can be ended on.
@@ -707,10 +776,17 @@ const release = () => {
 /** Right-click or Esc mid-drag: everything goes back to where the drag started, with no undo step. */
 function cancelDrag() {
   if (cancelled) return
-  cancelled = true
+  abortPress()
   drawing.value = null
-  box.value = null
   armCancel()
+}
+/** Calls off what the pointer is doing; a wire being drawn and an armed zone or note stay. */
+function abortPress() {
+  cancelled = true
+  box.value = null
+  anchor = undefined
+  rubber.value = null
+  if (drawing.value?.moving) drawing.value = null
   // Zone, note and wire-shape drags.
   window.dispatchEvent(new Event(CANCEL_DRAG))
   cancelGesture()
@@ -724,6 +800,83 @@ function onMouseDown(e: MouseEvent) {
   e.preventDefault()
   e.stopPropagation()
   cancelDrag()
+}
+// Fingers. A second finger ends whatever the first one had begun and pinches the view; a finger held still opens the
+// context menu; a part follows only after TOUCH_SLOP px, so a tap selects without nudging it.
+const TOUCH_SLOP = 8, LONG_PRESS = 500
+let finger: { x: number; y: number; node: boolean; moved: boolean } | undefined
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+let pinch: { d: number; zoom: number; at: Pt } | undefined
+// The events made below to end Vue Flow's own gestures pass through these handlers untouched.
+let faking = false
+const fingers = (e: TouchEvent) => [...e.touches].filter(t => root.value!.contains(t.target as Element) && !(t.target as Element).closest('[data-overlay]'))
+function endGestures(touches: Touch[]) {
+  faking = true
+  for (const t of touches) t.target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, changedTouches: [t] }))
+  faking = false
+}
+const spread = ([a, b]: Touch[]) => ({ d: Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY), mid: { clientX: (a!.clientX + b!.clientX) / 2, clientY: (a!.clientY + b!.clientY) / 2 } })
+function onTouchStart(e: TouchEvent) {
+  if (faking) return
+  const on = fingers(e)
+  if (on.length < 2) {
+    const t = on[0]
+    if (!t || pinch) return
+    finger = { x: t.clientX, y: t.clientY, node: !!(t.target as Element).closest('.vue-flow__node'), moved: false }
+    clearTimeout(pressTimer)
+    if (!drawing.value && !armed.value) pressTimer = setTimeout(() => longPress(t), LONG_PRESS)
+    return
+  }
+  e.stopPropagation()
+  e.preventDefault()
+  clearTimeout(pressTimer)
+  if (!pinch) {
+    abortPress()
+    endGestures(on.filter(t => ![...e.changedTouches].some(c => c.identifier === t.identifier)))
+  }
+  const { d, mid } = spread(on)
+  pinch = { d, zoom: viewport.value.zoom, at: flowAt(mid) }
+}
+function onTouchMove(e: TouchEvent) {
+  if (pinch) {
+    e.stopPropagation()
+    e.preventDefault()
+    const on = fingers(e)
+    if (on.length < 2) return
+    const { d, mid } = spread(on)
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM.value, pinch.zoom * d / pinch.d))
+    const r = root.value!.getBoundingClientRect()
+    lastUserMove = Date.now()
+    setViewport({ x: mid.clientX - r.left - pinch.at.x * zoom, y: mid.clientY - r.top - pinch.at.y * zoom, zoom })
+    return
+  }
+  const t = e.changedTouches[0]!
+  if (!finger || finger.moved) return
+  if (Math.hypot(t.clientX - finger.x, t.clientY - finger.y) < TOUCH_SLOP) {
+    if (finger.node) e.stopPropagation()
+    return
+  }
+  finger.moved = true
+  clearTimeout(pressTimer)
+}
+function onTouchEnd(e: TouchEvent) {
+  if (faking) return
+  clearTimeout(pressTimer)
+  if (!pinch) return
+  e.stopPropagation()
+  if (!fingers(e).length) pinch = undefined
+}
+/** The same menu as a right-click at that point: the drag the press may have begun is called off first. */
+function longPress(t: Touch) {
+  if (!root.value) return
+  abortPress()
+  endGestures([t])
+  held = false
+  cancelled = false
+  pressedPin = undefined
+  // The release must not count as a tap.
+  swallowClick = true
+  t.target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY, button: 2 }))
 }
 // No menu for the right-click that cancels, whenever the browser fires it.
 function onMenuWhileHeld(e: MouseEvent) {
@@ -807,6 +960,11 @@ function onKey(e: KeyboardEvent) {
     chooser.value = null
     return
   }
+  if (pinChooser.value && e.key === 'Escape') {
+    e.preventDefault()
+    pinChooser.value = null
+    return
+  }
   if (armed.value && e.key === 'Escape') {
     e.preventDefault()
     armed.value = null
@@ -815,7 +973,7 @@ function onKey(e: KeyboardEvent) {
   if (drawing.value && (e.key === 'Escape' || e.key === 'Backspace')) {
     e.preventDefault()
     if (e.key === 'Escape' || !drawing.value.corners.length) drawing.value = null
-    else drawing.value.corners.splice(-(drawing.value.steps.pop() ?? 1))
+    else undoCorner()
     return
   }
   const mod = e.ctrlKey || e.metaKey
@@ -985,7 +1143,8 @@ function armCancel() {
   rubber.value = null
   armed.value = null
 }
-watch(armed, (a) => { if (a) drawing.value = null; else rubber.value = null })
+watch(armed, (a) => { if (a) { drawing.value = null; pinChooser.value = null } else rubber.value = null })
+watch(drawing, (d) => { if (!d) pinChooser.value = null })
 // The overlay covers the canvas, so the wheel is handed on to the canvas underneath to keep zooming possible.
 function armWheel(e: WheelEvent) {
   e.preventDefault()
@@ -1004,7 +1163,8 @@ function fitRects(r: { x: number; y: number; w: number; h: number }[], padding: 
 function fitAll() {
   const r = [...boxes.value, ...[...tags.value.values()].flat().map(t => t.rect), ...[...(project.value.zones ?? []), ...(project.value.notes ?? [])].map(z => ({ x: z.x * CELL, y: z.y * CELL, w: z.w * CELL, h: z.h * CELL }))]
   if (!r.length) return fitView({ padding: 0.05, duration: 300 })
-  fitRects(r, 0.05)
+  // A phone fits far out, where zone name tabs stand taller than the zone's edge: more room around.
+  fitRects(r, props.slim ? 0.1 : 0.05)
 }
 /** Zooms to the selected part, or to the two parts a selected wire joins. */
 function zoomToSelection() {
@@ -1081,6 +1241,10 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         @dragover.prevent
         @drop.prevent="onDrop"
         @pointerdown.capture="onPointerDownCapture"
+        @touchstart.capture="onTouchStart"
+        @touchmove.capture="onTouchMove"
+        @touchend.capture="onTouchEnd"
+        @touchcancel.capture="onTouchEnd"
         @click.capture="onClickCapture"
         @contextmenu.capture="onContextMenuCapture"
         @pointermove="onPointerMove"
@@ -1101,13 +1265,14 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           :connect-on-click="false"
           snap-to-grid
           :node-drag-threshold="0"
+          :pan-on-drag="!multi"
           :snap-grid="[CELL, CELL]"
           :delete-key-code="null"
           :selection-key-code="null"
           :multi-selection-key-code="null"
           :zoom-on-double-click="false"
-          :min-zoom="0.2"
-          :max-zoom="4"
+          :min-zoom="MIN_ZOOM"
+          :max-zoom="MAX_ZOOM"
           :default-viewport="{ x: 40, y: 40, zoom: 1 }"
           fit-view-on-init
           class="bg-card"
@@ -1121,7 +1286,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           @node-drag-stop="onDragStop"
           @node-click="({ node, event }) => !mod(event as MouseEvent) && select({ nodeId: node.id })"
           @edge-click="onEdgeClick"
-          @pane-click="select({})"
+          @pane-click="multi || select({})"
         >
           <template #zoom-pane>
             <ZoneLayer @drag="zoneDrag = $event" />
@@ -1195,7 +1360,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           @click.stop
           @mouseleave="chooser.peek = undefined"
         >
-          <div class="px-2 pb-1 text-muted-foreground">{{ L(`Burada ${chooserRows.length} kablo var · Esc: kapat`, `${chooserRows.length} wires here · Esc: close`) }}</div>
+          <div class="px-2 pb-1 text-muted-foreground">{{ touch ? L(`Burada ${chooserRows.length} kablo var · dışarı dokun: kapat`, `${chooserRows.length} wires here · tap outside to close`) : L(`Burada ${chooserRows.length} kablo var · Esc: kapat`, `${chooserRows.length} wires here · Esc: close`) }}</div>
           <button
             v-for="w in chooserRows"
             :key="w.id"
@@ -1209,6 +1374,25 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             <span class="min-w-0 truncate">{{ w.from }} → {{ w.to }}</span>
             <span class="ml-auto shrink-0 font-mono text-muted-foreground">{{ w.awg }} AWG</span>
           </button>
+        </div>
+        <!-- Pins under one finger: pick the one meant. -->
+        <div
+          v-if="pinChooser"
+          data-export-skip
+          data-overlay
+          role="listbox"
+          :aria-label="L('Buradaki uçlar', 'Pins here')"
+          class="absolute z-30 max-h-[calc(100%-0.5rem)] w-max max-w-[min(20rem,100%)] overflow-y-auto border border-border bg-background text-xs"
+          :style="{ left: `min(${pinChooser.x}px, 100% - 15rem)`, top: `max(4px, min(${pinChooser.y}px, 100% - ${pinChooser.refs.length * 2.75}rem - 4px))` }"
+        >
+          <button
+            v-for="p in pinChooser.refs"
+            :key="p.join()"
+            type="button"
+            role="option"
+            class="flex min-h-11 w-full min-w-40 items-center px-3 text-left hover:bg-accent"
+            @click="pinChooser.pick(p)"
+          >{{ portName(project, p, uiLang) }}</button>
         </div>
         <!-- What the default wire colours mean. -->
         <ul v-if="!readonly && !slim" data-export-skip data-overlay class="pointer-events-none absolute top-2 left-2 z-10 flex flex-wrap gap-x-4 gap-y-1 border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground">
@@ -1231,7 +1415,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             :disabled="!selection.nodeId && !selection.wireId && !selection.nodeIds?.length"
             @click="zoomToSelection"
           >{{ L('Seçime git', 'Go to selection') }}</button>
-          <ElfPopover v-if="!slim" v-model:open="keysOpen">
+          <ElfPopover v-if="!slim && !touch" v-model:open="keysOpen">
             <ElfPopoverTrigger as-child>
               <button type="button" class="border-l border-border px-2 py-1 hover:bg-accent" :title="L('Kısayollar (?)', 'Shortcuts (?)')">{{ L('Kısayollar', 'Shortcuts') }}</button>
             </ElfPopoverTrigger>
@@ -1253,7 +1437,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             type="button"
             class="border border-primary bg-background px-2 py-1 hover:bg-accent"
             @click="exitIsolation"
-          >{{ L(`İzole: ${isolation.size} parça — Kapat (Esc)`, `Isolated: ${isolation.size} ${isolation.size === 1 ? 'part' : 'parts'} — Exit (Esc)`) }}</button>
+          >{{ L(`İzole: ${isolation.size} parça — Kapat`, `Isolated: ${isolation.size} ${isolation.size === 1 ? 'part' : 'parts'} — Exit`) }}{{ touch ? '' : ' (Esc)' }}</button>
           <button
             type="button"
             class="border px-2 py-1"
@@ -1261,7 +1445,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             :aria-pressed="virtualMode"
             :title="L('Açıkken çizdiğin kablolar sanal olur (V)', 'While on, the wires you draw are virtual (V)')"
             @click="virtualMode = !virtualMode"
-          >{{ virtualMode ? L('Sanal kablo: açık (V)', 'Virtual wire: on (V)') : L('Sanal kablo (V)', 'Virtual wire (V)') }}</button>
+          >{{ virtualMode ? L('Sanal kablo: açık', 'Virtual wire: on') : L('Sanal kablo', 'Virtual wire') }}{{ touch ? '' : ' (V)' }}</button>
         </div>
         <!-- Empty canvas: how to start. Outside the flow pane, so exports never see it. -->
         <div v-if="!readonly && !project.nodes.length && !armed" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" :class="slim ? 'justify-end! p-2' : 'p-6'">
@@ -1270,6 +1454,12 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
             <ol v-if="slim" class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
               <li>{{ L('Soldaki "Parça" düğmesine dokun, sonra bir parça seç.', 'Tap “Parts” on the left, then pick a part.') }}</li>
               <li>{{ L('Kablo için bir uca dokun, sonra hedef uca dokun.', 'For a wire, tap a pin, then tap the target pin.') }}</li>
+              <li>{{ L('Bitince üstteki "Doğrula" ile devreyi denetle.', 'When done, press “Check” above to verify the circuit.') }}</li>
+            </ol>
+            <ol v-else-if="touch" class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
+              <li>{{ L('Soldaki listeden bir parçaya dokun.', 'Tap a part in the list on the left.') }}</li>
+              <li>{{ L('Kablo için bir uca dokun, köşe istediğin yerlere dokun, sonra hedef uca dokun.', 'For a wire, tap a pin, tap where you want corners, then tap the target pin.') }}</li>
+              <li>{{ L('Menü için parçaya ya da boş yere basılı tut.', 'Press and hold a part or empty canvas for the menu.') }}</li>
               <li>{{ L('Bitince üstteki "Doğrula" ile devreyi denetle.', 'When done, press “Check” above to verify the circuit.') }}</li>
             </ol>
             <ol v-else class="mb-3 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
@@ -1293,7 +1483,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         >{{ drawTag.text }}</div>
         <div
           v-if="armed"
-          class="absolute inset-0 z-10 cursor-crosshair"
+          class="absolute inset-0 z-10 cursor-crosshair touch-none"
           aria-hidden="true"
           @pointerdown.prevent="armDown"
           @pointermove="armMove"
@@ -1302,21 +1492,31 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           @contextmenu.prevent.stop="armCancel"
           @wheel="armWheel"
         />
-        <div v-if="armed" class="pointer-events-none absolute top-2 left-1/2 z-20 w-max -translate-x-1/2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
-          {{ armed.kind === 'zone' ? L('Alanı çizmek için tuvalde sürükle', 'Drag on the canvas to draw the zone') : L('Notu çizmek için tuvalde sürükle', 'Drag on the canvas to draw the note') }} · {{ L('Esc: vazgeç', 'Esc: cancel') }}
+        <div v-if="armed" data-overlay class="pointer-events-none absolute top-2 left-1/2 z-20 flex w-max max-w-[96%] -translate-x-1/2 items-center gap-2 border border-primary bg-background px-2 py-1 text-xs text-foreground">
+          {{ armed.kind === 'zone' ? L('Alanı çizmek için tuvalde sürükle', 'Drag on the canvas to draw the zone') : L('Notu çizmek için tuvalde sürükle', 'Drag on the canvas to draw the note') }}{{ touch ? '' : L(' · Esc: vazgeç', ' · Esc: cancel') }}
+          <button v-if="touch" type="button" class="pointer-events-auto min-h-11 border border-border px-3 hover:bg-accent" @click="armCancel">{{ L('İptal', 'Cancel') }}</button>
         </div>
-        <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max max-w-[90%] -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground">
-          {{ drawing.moving ? L('Bir uca ya da ek yapmak için bir kabloya bırak · Esc ya da sağ tık iptal', 'Drop on a pin, or on a wire to splice · Esc or right-click cancels') : drawingVirtual ? L('Sanal kablo: hedef uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal', 'Virtual wire: click the target pin (or a wire to splice) · Esc or right-click cancels') : L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}
-          <!-- A button, not only text: the one wiring option that matters while drawing. -->
-          <div v-if="!drawing.moving" data-overlay class="mt-1 flex flex-wrap justify-center gap-1">
+        <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground" :class="touch ? 'max-w-[98%] text-center' : 'max-w-[90%]'">
+          <template v-if="touch">{{ drawing.moving ? L('Bir uca ya da kabloya bırak', 'Drop on a pin or a wire') : drawingVirtual ? L('Hedef uca dokun', 'Tap the target pin') : L('Köşe için boş yere, bitirmek için uca dokun', 'Tap empty canvas for a corner, a pin to finish') }}</template>
+          <template v-else>{{ drawing.moving ? L('Bir uca ya da ek yapmak için bir kabloya bırak · Esc ya da sağ tık iptal', 'Drop on a pin, or on a wire to splice · Esc or right-click cancels') : drawingVirtual ? L('Sanal kablo: hedef uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal', 'Virtual wire: click the target pin (or a wire to splice) · Esc or right-click cancels') : L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}</template>
+          <!-- Buttons, not only text: the wiring options, and on touch what Esc and Backspace do. -->
+          <div v-if="!drawing.moving" data-overlay class="mt-1 flex flex-wrap justify-center gap-1" :class="touch && '[&>button]:min-h-11'">
             <button type="button" class="pointer-events-auto border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
-              {{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}
+              <template v-if="touch">{{ paired ? L('Çift: açık', 'Paired: on') : L('Çift: kapalı', 'Paired: off') }}</template>
+              <template v-else>{{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}</template>
             </button>
             <button type="button" class="pointer-events-auto border px-2 py-0.5" :class="virtualMode ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'" :aria-pressed="virtualMode" @pointerdown.stop @click.stop="virtualMode = !virtualMode">
-              {{ virtualMode ? L('Sanal kablo: açık — V ile kapat', 'Virtual wire: on — press V to turn off') : L('Sanal kablo: kapalı — V ile aç', 'Virtual wire: off — press V to turn on') }}
+              <template v-if="touch">{{ virtualMode ? L('Sanal: açık', 'Virtual: on') : L('Sanal: kapalı', 'Virtual: off') }}</template>
+              <template v-else>{{ virtualMode ? L('Sanal kablo: açık — V ile kapat', 'Virtual wire: on — press V to turn off') : L('Sanal kablo: kapalı — V ile aç', 'Virtual wire: off — press V to turn on') }}</template>
             </button>
+            <template v-if="touch">
+              <button type="button" class="pointer-events-auto border border-border px-2 hover:bg-accent disabled:opacity-40" :disabled="!drawing.corners.length" @click="undoCorner">{{ L('Köşeyi geri al', 'Undo corner') }}</button>
+              <button type="button" class="pointer-events-auto border border-border px-3 hover:bg-accent" @click="drawing = null">{{ L('İptal', 'Cancel') }}</button>
+            </template>
           </div>
+          <button v-else-if="touch" data-overlay type="button" class="pointer-events-auto mt-1 min-h-11 border border-border px-3 hover:bg-accent" @click="drawing = null">{{ L('İptal', 'Cancel') }}</button>
         </div>
+        <SelectionBar v-if="!readonly && touch && !drawing && !armed && !pinChooser" :slim="slim" />
       </div>
     </ElfContextMenuTrigger>
     <SimMenu :target="menuTarget" @branch="onBranch" @fit="fitAll" />

@@ -5,8 +5,17 @@ const registry = defineModel<boolean>('registry', { required: true })
 const { project, findings, runValidation } = useProject()
 const { open: guideOpen } = useGuide()
 
-type Panel = 'parts' | 'selection' | 'findings'
-const panel = ref<Panel | null>(null)
+const { panel, multiSelect, armed } = useDraw()
+type Panel = NonNullable<typeof panel.value>
+// Arming a zone or note is for drawing on the canvas: the panel gets out of its way.
+watch(armed, (a) => { if (a) panel.value = null })
+onMounted(() => { panel.value = null })
+onUnmounted(() => { multiSelect.value = false })
+// A field under the on-screen keyboard is brought back into view once the panel has shrunk.
+function reveal(e: FocusEvent) {
+  const el = e.target as HTMLElement
+  if (el.matches('input, textarea')) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 300)
+}
 const errors = computed(() => findings.value?.filter(f => f.severity === 'error').length ?? 0)
 const RAIL = computed<{ id: Panel; label: string; title: string; icon: string }[]>(() => [
   { id: 'parts', label: L('Parça', 'Parts'), title: L('Parçalar', 'Parts'), icon: 'M12 5v14M5 12h14' },
@@ -73,6 +82,17 @@ function focusPanel(e: Event) {
           {{ r.label }}
           <span v-if="r.id === 'findings' && errors" class="absolute right-0.5 top-0.5 bg-destructive px-1 font-mono text-[10px] leading-4 text-destructive-foreground">{{ errors }}</span>
         </button>
+        <button
+          type="button"
+          class="flex h-14 flex-col items-center justify-center gap-0.5 text-[10px]"
+          :class="multiSelect ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'"
+          :aria-label="L('Çoklu seçim', 'Multi-select')"
+          :aria-pressed="multiSelect"
+          @click="multiSelect = !multiSelect"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10v10H4zM18 9h2v11H9v-2M6.5 9l2 2 3-4" /></svg>
+          {{ L('Çoklu', 'Multi') }}
+        </button>
       </nav>
       <main class="relative min-h-0 min-w-0 flex-1" :aria-label="L('Tuval', 'Canvas')">
         <slot />
@@ -93,8 +113,9 @@ function focusPanel(e: Event) {
         side="left"
         :show-close-button="false"
         :aria-describedby="undefined"
-        class="safe-area w-[min(20rem,60vw)] gap-0 overflow-hidden p-0 sm:max-w-none sm:p-0"
+        class="sim-panel safe-area h-dvh w-[min(20rem,60vw)] gap-0 overflow-hidden p-0 sm:max-w-none sm:p-0"
         @open-auto-focus="focusPanel"
+        @focusin="reveal"
       >
         <div class="flex shrink-0 items-center justify-between border-b border-border pl-3">
           <ElfSheetTitle class="text-xs font-semibold uppercase text-muted-foreground">{{ title }}</ElfSheetTitle>
@@ -103,7 +124,7 @@ function focusPanel(e: Event) {
           </ElfSheetClose>
         </div>
         <!-- The palette scrolls inside itself; its own heading repeats the one above. -->
-        <PartPalette v-if="panel === 'parts'" class="min-h-0 flex-1 p-3 [&>h2]:hidden" />
+        <PartPalette v-if="panel === 'parts'" @picked="panel = null" class="min-h-0 flex-1 p-3 [&>h2]:hidden" />
         <div v-else class="min-h-0 flex-1 overflow-y-auto p-3">
           <InspectorPanel v-if="panel === 'selection'" @splice="splice" />
           <FindingsPanel v-else-if="panel === 'findings'" @focus="focus" />

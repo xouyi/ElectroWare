@@ -22,12 +22,17 @@ const armed = ref<Arm | null>(null)
 const editing = ref<{ kind: 'zone' | 'note'; id: string } | null>(null)
 // Sticky mode: wires drawn from now on are virtual. Not saved; a reload turns it off.
 const virtualMode = ref(false)
+// The compact shell: which rail panel is open, and whether taps add to the selection (the Shift of a phone).
+const panel = ref<'parts' | 'selection' | 'findings' | null>(null)
+const multiSelect = ref(false)
 
 export function useDraw() {
   return {
     armed,
     editing,
     virtualMode,
+    panel,
+    multiSelect,
     armZone: (name: string, color: ZoneColor) => { armed.value = { kind: 'zone', name, color } },
     armNote: () => { armed.value = { kind: 'note' } },
   }

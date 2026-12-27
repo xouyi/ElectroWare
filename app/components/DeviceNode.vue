@@ -25,6 +25,8 @@ const draw = inject<Ref<{ from: PortRef; target?: PortRef } | null>>('sim-draw',
 const hover = inject<Ref<PortRef | null>>('sim-hover', ref(null))
 
 const CELL = 16
+// No hover with a finger: a selected part shows every pin's name, the quiet ones too.
+const touch = inject<Ref<boolean>>('sim-touch', ref(false))
 const PIN_COLOR: Record<PortKind, string> = {
   power_pos: 'var(--color-wire-red)',
   power_neg: 'var(--color-wire-black)',
@@ -258,7 +260,7 @@ const portPositions = computed(() => pins.value.map(x => (x.p.x > center.value.x
 
     <span
       v-for="pin in pins"
-      v-show="(showLabels && !pin.port.quietLabel) || (hover?.[0] === id && hover[1] === pin.port.id)"
+      v-show="(showLabels && (!pin.port.quietLabel || (touch && selected))) || (hover?.[0] === id && hover[1] === pin.port.id)"
       :key="`t${pin.port.id}`"
       class="pointer-events-none absolute bg-background/80 px-px font-mono text-[7px] leading-none whitespace-nowrap text-foreground"
       :style="{ left: `${pin.label.cx}px`, top: `${pin.label.cy}px`, transform: `translate(-50%, -50%)${pin.label.vertical ? ' rotate(-90deg)' : ''}` }"
