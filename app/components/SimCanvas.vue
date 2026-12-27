@@ -46,6 +46,8 @@ const { armed, editing, virtualMode, multiSelect, panel } = useDraw()
 // A coarse pointer: larger reach, long-press for the menu, buttons where there would be keys.
 const { touch } = useDevice()
 provide('sim-touch', touch)
+// A finger on a phone: the canvas is too short for the drawing banner's sentence.
+const tight = computed(() => !!props.slim && touch.value)
 // Multi-select mode (the compact shell's rail): a tap on a part adds it, a drag on empty canvas draws the box.
 const multi = computed(() => !!props.slim && multiSelect.value)
 const MIN_ZOOM = computed(() => (props.slim ? 0.1 : 0.2)), MAX_ZOOM = 4
@@ -1496,11 +1498,12 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
           {{ armed.kind === 'zone' ? L('Alanı çizmek için tuvalde sürükle', 'Drag on the canvas to draw the zone') : L('Notu çizmek için tuvalde sürükle', 'Drag on the canvas to draw the note') }}{{ touch ? '' : L(' · Esc: vazgeç', ' · Esc: cancel') }}
           <button v-if="touch" type="button" class="pointer-events-auto min-h-11 border border-border px-3 hover:bg-accent" @click="armCancel">{{ L('İptal', 'Cancel') }}</button>
         </div>
-        <div v-if="drawing" class="pointer-events-none absolute top-2 left-1/2 w-max -translate-x-1/2 border border-border bg-background/90 px-2 py-1 text-xs text-foreground" :class="touch ? 'max-w-[98%] text-center' : 'max-w-[90%]'">
-          <template v-if="touch">{{ drawing.moving ? L('Bir uca ya da kabloya bırak', 'Drop on a pin or a wire') : drawingVirtual ? L('Hedef uca dokun', 'Tap the target pin') : L('Köşe için boş yere, bitirmek için uca dokun', 'Tap empty canvas for a corner, a pin to finish') }}</template>
+        <div v-if="drawing" class="pointer-events-none absolute left-1/2 w-max -translate-x-1/2 border border-border bg-background/90 text-xs text-foreground" :class="[tight ? 'top-1' : 'top-2 px-2 py-1', touch ? 'max-w-[98%] text-center' : 'max-w-[90%]']">
+          <template v-if="tight" />
+          <template v-else-if="touch">{{ drawing.moving ? L('Bir uca ya da kabloya bırak', 'Drop on a pin or a wire') : drawingVirtual ? L('Hedef uca dokun', 'Tap the target pin') : L('Köşe için boş yere, bitirmek için uca dokun', 'Tap empty canvas for a corner, a pin to finish') }}</template>
           <template v-else>{{ drawing.moving ? L('Bir uca ya da ek yapmak için bir kabloya bırak · Esc ya da sağ tık iptal', 'Drop on a pin, or on a wire to splice · Esc or right-click cancels') : drawingVirtual ? L('Sanal kablo: hedef uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal', 'Virtual wire: click the target pin (or a wire to splice) · Esc or right-click cancels') : L('Köşe için boş alana, bitirmek için bir uca (ya da ek yapmak için bir kabloya) tıkla · Esc ya da sağ tık iptal · Backspace son köşeyi siler', 'Click empty canvas for a corner, a pin to finish (or a wire to splice) · Esc or right-click cancels · Backspace removes the last corner') }}</template>
           <!-- Buttons, not only text: the wiring options, and on touch what Esc and Backspace do. -->
-          <div v-if="!drawing.moving" data-overlay class="mt-1 flex flex-wrap justify-center gap-1" :class="touch && '[&>button]:min-h-11'">
+          <div v-if="!drawing.moving" data-overlay class="flex justify-center gap-1" :class="[touch && '[&>button]:min-h-11', tight ? 'whitespace-nowrap' : 'mt-1 flex-wrap']">
             <button type="button" class="pointer-events-auto border border-border px-2 py-0.5 hover:bg-accent" :aria-pressed="paired" @pointerdown.stop @click.stop="togglePaired">
               <template v-if="touch">{{ paired ? L('Çift: açık', 'Paired: on') : L('Çift: kapalı', 'Paired: off') }}</template>
               <template v-else>{{ paired ? L('Çift kablo: açık — P ile kapat', 'Paired wires: on — press P to turn off') : L('Çift kablo: kapalı — P ile aç', 'Paired wires: off — press P to turn on') }}</template>
@@ -1514,7 +1517,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
               <button type="button" class="pointer-events-auto border border-border px-3 hover:bg-accent" @click="drawing = null">{{ L('İptal', 'Cancel') }}</button>
             </template>
           </div>
-          <button v-else-if="touch" data-overlay type="button" class="pointer-events-auto mt-1 min-h-11 border border-border px-3 hover:bg-accent" @click="drawing = null">{{ L('İptal', 'Cancel') }}</button>
+          <button v-else-if="touch" data-overlay type="button" class="pointer-events-auto min-h-11 border border-border px-3 hover:bg-accent" :class="!tight && 'mt-1'" @click="drawing = null">{{ L('İptal', 'Cancel') }}</button>
         </div>
         <SelectionBar v-if="!readonly && touch && !drawing && !armed && !pinChooser" :slim="slim" />
       </div>
