@@ -158,7 +158,7 @@ const actions: Actions = {
     <SimCanvas ref="canvas" slim />
   </CompactShell>
 
-  <div v-else class="flex h-dvh flex-col print:hidden">
+  <div v-else class="safe-area flex h-dvh flex-col print:hidden">
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
       <span class="flex items-center gap-2">
         <BrandMark />
