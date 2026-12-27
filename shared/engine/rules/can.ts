@@ -48,7 +48,7 @@ const NOT_DEVICES = new Set<DeviceDef['role']>(['controller', 'can_bridge', 'jun
  * the controller's USB or has a CAN wire. A controller bus exists once a wire touches its CAN ports, or with no wire when a CAN device sits on no CANivore bus (so that device is reported).
  * A CAN-wired CANivore off the USB still gets the per-bus checks; `usbHost` reports the lead.
  */
-function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes']; devices: Project['nodes'] } {
+export function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes']; devices: Project['nodes'] } {
   const role = (id: string) => defOf(p, id)?.role
   const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
   const bus = (r: string, pair = canPairs(defOf(p, r))[0]!): Bus => {
@@ -101,7 +101,7 @@ const swapped: Rule = (ctx) => {
 }
 
 /** Node-to-node links on one H net (a wire through a junction links the junction, not the parts beyond it). */
-function hEdges({ project: p, nets }: Ctx, hNet: number) {
+export function hEdges({ project: p, nets }: Ctx, hNet: number) {
   const edges = new Map<string, Set<string>>()
   for (const w of p.wires) {
     if (nets.of(w.from) !== hNet) continue
@@ -179,7 +179,7 @@ const star: Rule = ctx => buses(ctx).list.flatMap((b) => {
 })
 
 /** Same device type and id on one bus. A device on no bus clashes with every bus (it may be wired to any of them). */
-const duplicateIds: Rule = (ctx) => {
+export const duplicateIds: Rule = (ctx) => {
   const { L } = ctx
   const { project: p } = ctx
   const { list } = buses(ctx)
@@ -196,7 +196,7 @@ const duplicateIds: Rule = (ctx) => {
 }
 
 /** Every device on a bus needs its own CAN id; a new part has none (real devices ship as id 0). */
-const unsetIds: Rule = (ctx) => {
+export const unsetIds: Rule = (ctx) => {
   const { L } = ctx
   const { list, devices } = buses(ctx)
   const p = ctx.project
