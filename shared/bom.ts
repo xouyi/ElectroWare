@@ -99,6 +99,12 @@ export function csvCell(v: string | number, lang: Lang = 'tr'): string {
   return (lang === 'en' ? /[,"\r\n]/ : /[;"\r\n]/).test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
+/** Rows as a CSV file Excel opens as is: UTF-8 with BOM, CRLF line ends, `;` for Turkish and `,` for English. */
+export function toCsv(rows: (string | number)[][], lang: Lang = 'tr'): string {
+  // A text that is already a formatted number ("0,7" / "0.7") is written as it is, not through the formula defusing.
+  return `\uFEFF${rows.map(r => r.map(c => (typeof c === 'string' && /^\d+([.,]\d+)?$/.test(c) ? c : csvCell(c, lang))).join(lang === 'en' ? ',' : ';')).join('\r\n')}\r\n`
+}
+
 /** Group lengths (cm or in, whole) and totals (m or ft, one decimal) in the unit the user picked. */
 export function lengthUnits(unit: LengthUnit, lang: Lang = 'tr') {
   return unit === 'metric'
@@ -142,6 +148,5 @@ export function bomCsv(p: Project, routes: ReadonlyMap<string, Pt[]>, unit: Leng
   rows.push([L('Kablolar', 'Wires')], [L('Renk', 'Colour'), 'AWG', L('Adet', 'Qty'), L(`Toplam uzunluk (${u.group})`, `Total length (${u.group})`)], ...t.groups.map(g => [g.color, g.awg, g.count, u.groupOf(g.mm)]), [])
   rows.push([L('Toplam kablo', 'Total wire')], ['AWG', L(`Toplam uzunluk (${u.total})`, `Total length (${u.total})`)], ...t.perAwg.map(a => [a.awg, u.totalOf(a.mm)]), [L('Toplam', 'Total'), u.totalOf(t.totalMm)], [])
   rows.push([lengthNote(unit, lang)])
-  // Totals arrive pre-formatted ("0,7" / "0.7"): written as they are, not through the number path.
-  return `\uFEFF${rows.map(r => r.map(c => (typeof c === 'string' && /^\d+([.,]\d+)?$/.test(c) ? c : csvCell(c, lang))).join(lang === 'en' ? ',' : ';')).join('\r\n')}\r\n`
+  return toCsv(rows, lang)
 }
