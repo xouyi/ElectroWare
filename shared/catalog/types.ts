@@ -20,6 +20,8 @@ export interface PortDef {
   awg?: [number, number]
   /** Wires this terminal accepts; default 1. */
   maxWires?: number
+  /** A stud or screw terminal that takes a ring terminal. */
+  stud?: boolean
 }
 
 export interface SlotDef {
@@ -76,6 +78,8 @@ export interface DeviceDef {
   supply?: [number, number]
   /** Draws little enough to run from a controller's sensor supply pin (LaserCAN: 40 mA), though it is not a header sensor. */
   headerPower?: boolean
+  /** Steady current in amps, only where the vendor states one. */
+  draw?: number
   /** Current rating in amps of a junction (WAGO); a breaker above it on the circuit gets a warning. */
   maxAmps?: number
 }

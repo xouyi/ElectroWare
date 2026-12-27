@@ -23,13 +23,13 @@ export const talonFxs: DeviceDef = {
   // Any pair: https://api.ctr-electronics.com/phoenix6/latest/csharp/api/CTRE.Phoenix6.Signals.BrushedMotorWiringValue.html
   brushedOutputs: ['a', 'b', 'c'],
   ports: [
-    { id: 'can_h', label: 'H', kind: 'can_h', x: 0.4, y: 1.9, maxWires: 2 },
-    { id: 'can_l', label: 'L', kind: 'can_l', x: 0.4, y: 3.1, maxWires: 2 },
-    { id: 'neg', label: 'V-', kind: 'power_neg', x: 2, y: 1.2 },
-    { id: 'pos', label: 'V+', kind: 'power_pos', x: 2, y: 3.8 },
-    { id: 'a', label: 'A', kind: 'motor_phase', x: 7, y: 1.2, awg: [12, 12] },
-    { id: 'b', label: 'B', kind: 'motor_phase', x: 7, y: 2.5, awg: [12, 12] },
-    { id: 'c', label: 'C', kind: 'motor_phase', x: 7, y: 3.8, awg: [12, 12] },
+    { id: 'can_h', label: 'H', kind: 'can_h', stud: true, x: 0.4, y: 1.9, maxWires: 2 },
+    { id: 'can_l', label: 'L', kind: 'can_l', stud: true, x: 0.4, y: 3.1, maxWires: 2 },
+    { id: 'neg', label: 'V-', kind: 'power_neg', stud: true, x: 2, y: 1.2 },
+    { id: 'pos', label: 'V+', kind: 'power_pos', stud: true, x: 2, y: 3.8 },
+    { id: 'a', label: 'A', kind: 'motor_phase', stud: true, x: 7, y: 1.2, awg: [12, 12] },
+    { id: 'b', label: 'B', kind: 'motor_phase', stud: true, x: 7, y: 2.5, awg: [12, 12] },
+    { id: 'c', label: 'C', kind: 'motor_phase', stud: true, x: 7, y: 3.8, awg: [12, 12] },
     { id: 'jst', label: 'JST', kind: 'signal', x: 9.5, y: 2.5 },
   ],
 }

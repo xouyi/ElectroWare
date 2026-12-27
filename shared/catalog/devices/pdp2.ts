@@ -51,8 +51,8 @@ export const pdp2: DeviceDef = {
   role: 'pd',
   ports: [
     ...Array.from({ length: 24 }, (_, n) => channel(n)).flat(),
-    { id: 'main_pos', label: '+', kind: 'power_pos', x: 9.5, y: 27.6, awg: [4, 6] },
-    { id: 'main_neg', label: '-', kind: 'power_neg', x: 3.5, y: 26.8, awg: [4, 6] },
+    { id: 'main_pos', label: '+', kind: 'power_pos', stud: true, x: 9.5, y: 27.6, awg: [4, 6] },
+    { id: 'main_neg', label: '-', kind: 'power_neg', stud: true, x: 3.5, y: 26.8, awg: [4, 6] },
   ],
   slots,
   internal: [['main_neg', ...slots.map(s => `${s.group}_neg`)]],

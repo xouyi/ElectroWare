@@ -27,12 +27,12 @@ export const krakenX44: DeviceDef = {
   integratedMotor: true,
   // Port x/y measured from public/devices/kraken_x44.webp.
   ports: [
-    { id: 'neg', label: 'V-', kind: 'power_neg', x: 1.5, y: 4.55, awg: [10, 10] },
-    { id: 'pos', label: 'V+', kind: 'power_pos', x: 4.5, y: 4.55, awg: [10, 10] },
-    { id: 'can_h_1', label: 'CANH', kind: 'can_h', x: 2.02, y: 5.3 },
-    { id: 'can_l_1', label: 'CANL', kind: 'can_l', x: 3.57, y: 5.3 },
-    { id: 'can_h_2', label: 'CANH', kind: 'can_h', x: 2.38, y: 5.3 },
-    { id: 'can_l_2', label: 'CANL', kind: 'can_l', x: 3.93, y: 5.3 },
+    { id: 'neg', label: 'V-', kind: 'power_neg', stud: true, x: 1.5, y: 4.55, awg: [10, 10] },
+    { id: 'pos', label: 'V+', kind: 'power_pos', stud: true, x: 4.5, y: 4.55, awg: [10, 10] },
+    { id: 'can_h_1', label: 'CANH', kind: 'can_h', stud: true, x: 2.02, y: 5.3 },
+    { id: 'can_l_1', label: 'CANL', kind: 'can_l', stud: true, x: 3.57, y: 5.3 },
+    { id: 'can_h_2', label: 'CANH', kind: 'can_h', stud: true, x: 2.38, y: 5.3 },
+    { id: 'can_l_2', label: 'CANL', kind: 'can_l', stud: true, x: 3.93, y: 5.3 },
   ],
   internal: [
     ['can_h_1', 'can_h_2'],

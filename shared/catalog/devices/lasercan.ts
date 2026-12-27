@@ -22,6 +22,7 @@ export const lasercan: DeviceDef = {
   role: 'can_device',
   supply: [4.5, 16],
   headerPower: true,
+  draw: 0.04, // 40 mA, grapplerobotics.au
   ports: [
     { id: 'can_l_1', label: 'CANL', kind: 'can_l', x: 0.3, y: 1.2 },
     { id: 'can_h_1', label: 'CANH', kind: 'can_h', x: 0.3, y: 1.9 },
