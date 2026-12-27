@@ -42,6 +42,9 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   core power and control page, and an electrical checklist to tick by pen. The page footer needs Chrome or Edge 131+.
 - **Connections**: a table of every part with its CAN ID, the channel and fuse that feed it, and where each of its
   wires goes; search it, click a part to find it on the canvas. A legend on the canvas names the wire colours.
+  - **Power** tab: each fed channel with its fuse, thinnest wire, parts and known steady draw.
+  - **CAN** tab: each bus as a chain with IDs, termination and branches.
+  - **Cut list** tab: every wire with its cut length, totals per gauge and colour, WAGOs and ring terminals (CSV).
 - **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
   channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.

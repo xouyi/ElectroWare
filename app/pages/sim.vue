@@ -60,6 +60,8 @@ function save(text: string, type: string, name: string) {
 }
 const saveProject = () => save(exportJson(), 'application/json', `${slug(project.value.name)}.json`)
 const routes = () => canvas.value?.routes ?? new Map<string, Pt[]>()
+// The cut list sits beside the canvas, not inside it.
+provide('canvas-routes', routes)
 const saveBom = () => save(bomCsv(project.value, routes(), unit.value, uiLang.value), 'text/csv;charset=utf-8', L(`${slug(project.value.name)}-malzeme-listesi.csv`, `${slug(project.value.name)}-parts-list.csv`))
 
 const print = () => run(async () => {

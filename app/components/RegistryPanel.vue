@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// The "connections" tab: every part, what feeds it and where each of its wires goes (see shared/registry.ts).
+// The "Connections" overlay: the connection table (shared/registry.ts) and the power, CAN and cut-list tables.
 import { registry } from '../../shared/registry'
 
 const emit = defineEmits<{ focus: [id: string] }>()
 const { project } = useProject()
 const query = ref('')
+const tab = ref('connections')
+const TABS = computed(() => [['connections', L('Bağlantılar', 'Connections')], ['power', L('Güç', 'Power')], ['can', 'CAN'], ['cut', L('Kesim listesi', 'Cut list')]] as const)
 const rows = computed(() => registry(project.value, uiLang.value))
 const shown = computed(() => {
   const q = query.value.trim().toLocaleLowerCase(uiLang.value)
@@ -14,15 +16,28 @@ const shown = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col bg-background text-sm">
-    <div class="flex shrink-0 items-center gap-3 border-b border-border p-3">
-      <h2 class="font-semibold">{{ L('Bağlantı tablosu', 'Connections') }}</h2>
-      <ElfInput v-model="query" class="h-8 max-w-64" :placeholder="L('Parça, pin ya da kanal ara…', 'Search a part, pin or channel…')" :aria-label="L('Tabloda ara', 'Search the table')" />
-      <span class="text-xs text-muted-foreground">{{ L(`${shown.length} parça`, `${shown.length} ${shown.length === 1 ? 'part' : 'parts'}`) }}</span>
+  <ElfTabs v-model="tab" class="flex h-full flex-col gap-0 bg-background text-sm">
+    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
+      <ElfTabsList class="pointer-coarse:h-12" :aria-label="L('Tablolar', 'Tables')">
+        <ElfTabsTrigger v-for="[id, label] in TABS" :key="id" :value="id" class="pointer-coarse:min-h-11">{{ label }}</ElfTabsTrigger>
+      </ElfTabsList>
+      <template v-if="tab === 'connections'">
+        <ElfInput v-model="query" class="h-8 w-44 pointer-coarse:h-11 lg:w-64" :placeholder="L('Parça, pin ya da kanal ara…', 'Search a part, pin or channel…')" :aria-label="L('Tabloda ara', 'Search the table')" />
+        <span class="text-xs text-muted-foreground">{{ L(`${shown.length} parça`, `${shown.length} ${shown.length === 1 ? 'part' : 'parts'}`) }}</span>
+      </template>
     </div>
-    <p v-if="!rows.length" class="p-3 text-muted-foreground">{{ L('Tuvalde parça yok.', 'No parts on the canvas.') }}</p>
-    <div v-else class="min-h-0 flex-1 overflow-auto">
-      <table class="w-full border-collapse text-left">
+    <ElfTabsContent value="power" class="min-h-0 overflow-auto">
+      <PowerTable @focus="emit('focus', $event)" />
+    </ElfTabsContent>
+    <ElfTabsContent value="can" class="min-h-0 overflow-auto">
+      <CanTable @focus="emit('focus', $event)" />
+    </ElfTabsContent>
+    <ElfTabsContent value="cut" class="min-h-0 overflow-auto">
+      <CutListTable @focus="emit('focus', $event)" />
+    </ElfTabsContent>
+    <ElfTabsContent value="connections" class="min-h-0 overflow-auto">
+      <p v-if="!rows.length" class="p-3 text-muted-foreground">{{ L('Tuvalde parça yok.', 'No parts on the canvas.') }}</p>
+      <table v-else class="w-full border-collapse text-left">
         <thead class="sticky top-0 bg-background text-xs uppercase text-muted-foreground">
           <tr>
             <th class="border-b border-border px-3 py-2 font-semibold">{{ L('Parça', 'Part') }}</th>
@@ -50,6 +65,6 @@ const shown = computed(() => {
           </tr>
         </tbody>
       </table>
-    </div>
-  </div>
+    </ElfTabsContent>
+  </ElfTabs>
 </template>
