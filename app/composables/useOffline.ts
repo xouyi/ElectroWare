@@ -32,7 +32,7 @@ async function start(sw: ServiceWorkerContainer) {
   const watchWorker = (worker: ServiceWorker | null) => worker?.addEventListener('statechange', () => {
     if (worker.state !== 'installed') return
     if (reg.active) offer(worker)
-    else toast.success(L('İnternetsiz kullanıma hazır', 'Ready to use offline'), { description: L('ElectroWare bu cihazda artık bağlantı olmadan da açılır.', 'ElectroWare now opens on this device without a connection.') })
+    else toast.success(L('İnternetsiz kullanıma hazır', 'Ready to use offline'), { id: 'offline-ready', description: L('ElectroWare bu cihazda artık bağlantı olmadan da açılır.', 'ElectroWare now opens on this device without a connection.') })
   })
   if (reg.waiting && reg.active) offer(reg.waiting)
   watchWorker(reg.installing)
