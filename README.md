@@ -70,6 +70,13 @@ The open project is saved as you work, and the last 8 are listed under **File �
 browser's `localStorage` only: clearing site data removes them, and another browser or computer does not see them.
 Empty projects and untouched examples are not listed. For a real backup use **File → Project (JSON)**.
 
+## Without a connection
+
+Open the simulator once with a connection; a message says when it is ready. From then on it opens offline in that browser
+(about 3 MB: the app and the part pictures, not the landing page's videos). On an iPhone or iPad the home screen app
+keeps its own copy: after adding it, open it once from its icon while online. A newer version is announced and loads
+when you press Reload. `modules/offline/` writes the service worker (`sw.js`) during a build; `bun run dev` has none.
+
 ## Sharing and phones
 
 **File → Share** copies a link that carries the whole project in the URL fragment (`#p=...`), so nothing is sent to a
@@ -157,6 +164,9 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Telefon**: **yan** tutunca editörün tamamı parmakla çalışır (uca dokunup hedef uca dokunarak kablo, iki parmakla
   yakınlaştırma, basılı tutunca menü). **Dik** tutunca kurulum rehberi salt okunur görünür. Ana ekrana eklenirse
   simülatör tam ekran açılır; Android'de yatay kalır.
+- **İnternetsiz**: simülatörü bağlantı varken bir kez aç; hazır olunca haber verir, sonra o tarayıcıda bağlantı olmadan da
+  açılır. iPhone ve iPad'de ana ekrana ekledikten sonra simgesinden bir kez internetliyken aç. Yeni sürüm çıkınca "Yenile"
+  düğmesi gelir.
 
 Çalıştırmak için: `bun install`, sonra `bun run dev`. Yeni parça eklemek için yukarıdaki "Adding a part" bölümüne bak.
 Bu bir çalışma ve planlama aracıdır; son söz güncel oyun kılavuzunun ve teknik kontrol görevlilerinindir.

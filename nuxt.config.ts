@@ -59,6 +59,9 @@ export default defineNuxtConfig({
 
   elfui: { theme: 'nova', themes: ['nova', 'seaelf'], persist: 'localStorage', locale: 'tr' },
 
+  // Nuxt's own check for a newer build; the service worker (modules/offline) does that, and works without a connection.
+  experimental: { appManifest: false },
+
   vite: { plugins: [tailwindcss()] },
 
   typescript: {
