@@ -33,7 +33,9 @@ const sheets = shallowRef<{ source: Project; pages: Sheet[]; images: string[] }>
 // The wire labels while they are printed.
 const labels = shallowRef<WireLabel[]>()
 const preparing = ref(false)
-const registryOpen = ref(false)
+// The table laid over the canvas.
+const table = ref<'connections' | 'battery'>()
+const toggleTable = (name: 'connections' | 'battery') => { table.value = table.value === name ? undefined : name }
 const drawing = shallowRef<{ sheet: Sheet; key: number; done: (image: string) => void; fail: (e: unknown) => void }>()
 const { open: guideOpen } = useGuide()
 const { unit } = useSettings()
@@ -41,6 +43,7 @@ const { unit } = useSettings()
 const { compact, landscape } = useDevice()
 // The phone layouts reach under the notch and pad themselves with the safe-area insets.
 useHead({ meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' }] })
+useOffline()
 const { incoming, manualLink, answer, dismiss, copyLink, kept } = useShare(() => canvas.value?.fitView())
 
 const onRename = (e: Event) => {
@@ -145,21 +148,22 @@ const actions: Actions = {
   printLabels,
   saveBom,
   // A phone shows one of the two, full screen.
-  guide: () => { registryOpen.value = false; guideOpen.value = true },
-  connections: () => { guideOpen.value = false; registryOpen.value = true },
+  guide: () => { table.value = undefined; guideOpen.value = true },
+  connections: () => { guideOpen.value = false; table.value = 'connections' },
+  battery: () => { guideOpen.value = false; table.value = 'battery' },
 }
 </script>
 
 <template>
   <MobileGuide v-if="compact && !landscape" class="print:hidden" />
 
-  <CompactShell v-else-if="compact" v-model:registry="registryOpen" class="print:hidden" @rename="onRename" @focus="canvas?.focusNode($event)" @splice="(id, pair) => canvas?.spliceMid(id, pair)" @print="print">
+  <CompactShell v-else-if="compact" v-model:table="table" :routes="routes()" class="print:hidden" @rename="onRename" @focus="canvas?.focusNode($event)" @splice="(id, pair) => canvas?.spliceMid(id, pair)" @print="print">
     <template #actions><SimActions :actions="actions" compact /></template>
     <SimCanvas ref="canvas" slim />
   </CompactShell>
 
   <div v-else class="safe-area flex h-dvh flex-col print:hidden">
-    <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
+    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 xl:gap-3 xl:px-4">
       <span class="flex items-center gap-2">
         <BrandMark />
         <span class="flex flex-col leading-none">
@@ -169,19 +173,20 @@ const actions: Actions = {
       </span>
       <ElfInput
         :model-value="project.name"
-        class="h-8 w-44 xl:w-56"
+        class="h-8 w-44 min-w-20 shrink xl:w-56"
         maxlength="60"
         :aria-label="L('Proje adı', 'Project name')"
         @change="onRename"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
-      <UndoRedo />
-      <div class="flex items-center gap-2">
+      <UndoRedo class="shrink-0" />
+      <div class="flex shrink-0 items-center gap-1 xl:gap-2">
         <ElfButton size="sm" @click="runValidation">{{ L('Doğrula', 'Check') }}</ElfButton>
         <ElfButton :variant="guideOpen ? 'default' : 'outline'" size="sm" :aria-pressed="guideOpen" @click="guideOpen = !guideOpen">{{ L('Rehber', 'Guide') }}</ElfButton>
-        <ElfButton :variant="registryOpen ? 'default' : 'outline'" size="sm" :aria-pressed="registryOpen" @click="registryOpen = !registryOpen">{{ L('Bağlantılar', 'Connections') }}</ElfButton>
+        <ElfButton :variant="table === 'connections' ? 'default' : 'outline'" size="sm" :aria-pressed="table === 'connections'" @click="toggleTable('connections')">{{ L('Bağlantılar', 'Connections') }}</ElfButton>
+        <ElfButton :variant="table === 'battery' ? 'default' : 'outline'" size="sm" :aria-pressed="table === 'battery'" @click="toggleTable('battery')">{{ L('Akü', 'Battery') }}</ElfButton>
       </div>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-1 xl:gap-2">
         <SimActions :actions="actions" />
       </div>
     </header>
@@ -192,7 +197,8 @@ const actions: Actions = {
       <main class="relative min-h-0" :aria-label="L('Tuval', 'Canvas')">
         <SimCanvas ref="canvas" />
         <!-- Laid over the canvas, which stays mounted beneath it. -->
-        <RegistryPanel v-if="registryOpen" class="absolute inset-0 z-20" @focus="registryOpen = false; canvas?.focusNode($event)" />
+        <RegistryPanel v-if="table === 'connections'" class="absolute inset-0 z-20" @focus="table = undefined; canvas?.focusNode($event)" />
+        <PowerPanel v-else-if="table === 'battery'" :routes="routes()" class="absolute inset-0 z-20" @focus="table = undefined; canvas?.focusNode($event)" />
       </main>
       <aside v-if="guideOpen" class="flex min-h-0 flex-col border-l border-border">
         <GuidePanel class="min-h-0 flex-1" @print="print" />

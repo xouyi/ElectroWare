@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import type { Pt } from '../../shared/route'
+
 // The editor on a phone held sideways: a top bar, a rail that opens one panel at a time, and the canvas (the slot).
 const emit = defineEmits<{ rename: [e: Event]; focus: [nodeId: string]; splice: [wireId: string, pair: boolean]; print: [] }>()
-const registry = defineModel<boolean>('registry', { required: true })
+/** The table laid over the canvas, if any. */
+const table = defineModel<'connections' | 'battery' | undefined>('table', { required: true })
+defineProps<{ routes: ReadonlyMap<string, Pt[]> }>()
 const { project, findings, runValidation } = useProject()
 const { open: guideOpen } = useGuide()
 
@@ -38,7 +42,7 @@ const RAIL = computed<{ id: Panel; label: string; title: string; icon: string }[
   { id: 'findings', label: L('Bulgu', 'Issues'), title: L('Bulgular', 'Findings'), icon: 'M12 4 2 20h20zM12 10v4M12 17v.5' },
 ])
 const title = computed(() => RAIL.value.find(r => r.id === panel.value)?.title)
-const full = computed(() => guideOpen.value || registry.value)
+const full = computed(() => guideOpen.value || !!table.value)
 
 function check() {
   runValidation()
@@ -46,7 +50,7 @@ function check() {
 }
 function focus(id: string) {
   panel.value = null
-  registry.value = false
+  table.value = undefined
   emit('focus', id)
 }
 function splice(id: string, pair: boolean) {
@@ -55,7 +59,7 @@ function splice(id: string, pair: boolean) {
 }
 function back() {
   guideOpen.value = false
-  registry.value = false
+  table.value = undefined
 }
 // Focus on the panel itself: focusing its first field would raise the on-screen keyboard.
 function focusPanel(e: Event) {
@@ -131,6 +135,7 @@ function focusPanel(e: Event) {
           {{ L('Geri', 'Back') }}
         </button>
         <GuidePanel v-if="guideOpen" touch tools class="min-w-0 flex-1" @print="emit('print')" />
+        <PowerPanel v-else-if="table === 'battery'" :routes="routes" class="min-w-0 flex-1" @focus="focus" />
         <RegistryPanel v-else class="min-w-0 flex-1" @focus="focus" />
       </div>
     </div>

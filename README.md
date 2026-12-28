@@ -1,6 +1,6 @@
 # ElectroWare
 
-Draw your FRC robot's electrical system in the browser, check it against the 2026 game manual and follow a step-by-step
+Draw your FRC robot's electrical system in the browser, check it against the 2026 game manual or the rules announced for 2027, and follow a step-by-step
 build guide on your phone next to the robot. No login, no server. English and Turkish.
 
 [Türkçe](#türkçe)
@@ -30,8 +30,10 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5, Orange Pi 5 or
   Jetson Orin Nano, USB camera), pneumatics (one compressor on a PCM or PH, its pressure switch or analog sensor, one valve coil per channel, 12 V / 24 V
   match; R505, R621, R715, R806, R812) and servos (power only from roboRIO PWM, a Servo Hub or a Servo Power Module; R506, R712), plus good-practice advice. One click fits suggested fuses.
-  Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
-  yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
+- **Season**: each project is checked for 2026 or 2027 (the switch above the findings; new projects start in 2026). 2027 is a preview of
+  what FIRST has announced: Systemcore as the only controller, at most 18 motors, and the newly approved parts. Announced changes a
+  drawing cannot show (no relays, no original Talon or Victor SP…) are listed there and on the printed checklist. Rules
+  taken over from 2026 keep their number, marked `(2026)`, until the 2027 manual comes out on 2027-01-09.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
   Markdown download.
 - **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), all under **Export**; the project (JSON) under **File**.
@@ -40,6 +42,9 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   core power and control page, and an electrical checklist to tick by pen. The page footer needs Chrome or Edge 131+.
 - **Connections**: a table of every part with its CAN ID, the channel and fuse that feed it, and where each of its
   wires goes; search it, click a part to find it on the canvas. A legend on the canvas names the wire colours.
+- **Battery**: enter each motor's supply current limit and see the estimated battery voltage, whether the robot browns
+  out (below 6.75 V), and the wires that lose the most. It takes every running motor at its limit at once; breaker,
+  connector and motor phase losses are not included.
 - **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
   channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
@@ -69,6 +74,13 @@ The open project is saved as you work, and the last 8 are listed under **File �
 browser's `localStorage` only: clearing site data removes them, and another browser or computer does not see them.
 Empty projects and untouched examples are not listed. For a real backup use **File → Project (JSON)**.
 
+## Without a connection
+
+Open the simulator once with a connection; a message says when it is ready. From then on it opens offline in that browser
+(about 3 MB: the app and the part pictures, not the landing page's videos). On an iPhone or iPad the home screen app
+keeps its own copy: after adding it, open it once from its icon while online. A newer version is announced and loads
+when you press Reload. `modules/offline/` writes the service worker (`sw.js`) during a build; `bun run dev` has none.
+
 ## Sharing and phones
 
 **File → Share** copies a link that carries the whole project in the URL fragment (`#p=...`), so nothing is sent to a
@@ -88,7 +100,7 @@ Dependencies point one way: app -> engine -> catalog.
 - `shared/catalog/` — pure device data. One file per device in `devices/`: size in grid cells, ports (kind,
   position, accepted AWG range), fuse slots, internal connections, printed labels. `types.ts` documents every field.
 - `shared/engine/` — pure TypeScript validation. `nets.ts` builds electrical nets from wires and internal
-  connections, `power.ts` traces each power distribution channel to its loads, `rules/` holds the power and CAN
+  connections, `power.ts` traces each power distribution channel to its loads, `estimate.ts` estimates battery sag and wire loss, `rules/` holds the power and CAN
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
 - `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
   `routeAll.ts` with the layout metrics, `wireEdit.ts`, `splice.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
@@ -113,7 +125,7 @@ One new file plus one image; the tests pick it up by themselves.
      `can_h…` / `can_l…`;
    - `description` (what it is) and `hint` (how it is wired) in Turkish, plus `descriptionEn` and `hintEn`, at most
      240 characters each;
-   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalFrom` (a controller of a later season),
+   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalFrom` / `legalUntil` (seasons), `brushed`,
      `slots` (fused channels), `internal`
      (connected terminals), `supply` (volts), `canTermination`.
 
@@ -146,8 +158,12 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
   gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5, Orange Pi 5 ya da
   Jetson Orin Nano ve USB kamera. Pnömatikte (PCM ya da REV PH, kompresör, basınç şalteri, valfler) ve
-  servolarda (roboRIO PWM, Servo Hub, Servo Power Module) kim neyi besleyebilir, onu da denetler. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir. **Systemcore**'lu robotlar için 2027
-  önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
+  servolarda (roboRIO PWM, Servo Hub, Servo Power Module) kim neyi besleyebilir, onu da denetler. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir.
+- **Sezon**: her proje 2026 ya da 2027'ye göre denetlenir (bulguların üstündeki düğmeler). 2027, FIRST'ün duyurduklarının
+  önizlemesidir: tek yasal kontrolcü Systemcore, en çok 18 motor, yeni onaylanan parçalar. Kesin kılavuz 9 Ocak 2027'de.
+- **Akü**: her motorun besleme akım sınırını gir; tahmini akü gerilimini, robotun brownout yaşayıp yaşamayacağını
+  (6,75 V altı) ve en çok kaybettiren kabloları gösterir. Çalışan bütün motorları aynı anda sınırda sayar; sigorta,
+  konnektör ve motor fazı kayıpları dahil değildir.
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
   dosyasını indir.
@@ -156,6 +172,9 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **Telefon**: **yan** tutunca editörün tamamı parmakla çalışır (uca dokunup hedef uca dokunarak kablo, iki parmakla
   yakınlaştırma, basılı tutunca menü). **Dik** tutunca kurulum rehberi salt okunur görünür. Ana ekrana eklenirse
   simülatör tam ekran açılır; Android'de yatay kalır.
+- **İnternetsiz**: simülatörü bağlantı varken bir kez aç; hazır olunca haber verir, sonra o tarayıcıda bağlantı olmadan da
+  açılır. iPhone ve iPad'de ana ekrana ekledikten sonra simgesinden bir kez internetliyken aç. Yeni sürüm çıkınca "Yenile"
+  düğmesi gelir.
 
 Çalıştırmak için: `bun install`, sonra `bun run dev`. Yeni parça eklemek için yukarıdaki "Adding a part" bölümüne bak.
 Bu bir çalışma ve planlama aracıdır; son söz güncel oyun kılavuzunun ve teknik kontrol görevlilerinindir.
@@ -181,17 +200,20 @@ of these manufacturers or by *FIRST*.
 | 120A Main Circuit Breaker (`main_breaker.webp`) | Bussmann Series 180 datasheet | Own illustration |
 | REV Power Distribution Hub (`pdh.webp`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
 | CTRE Power Distribution Panel 2.0 (`pdp2.webp`) | CTR Electronics product page photos | Own illustration |
+| Thrifty PowerHub (`thrifty_powerhub.webp`) | The Thrifty Bot TTB-0375 drawing and product photo | Own illustration |
 | REV Mini Power Module (`mpm.webp`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
 | CTRE Voltage Regulator Module (`vrm.webp`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
 | roboRIO 2.0 (`roborio.webp`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
 | Limelight Systemcore (`systemcore.webp`) | Limelight Vision STEP model (`SYSTEMCORE_SIMPLIFIED_STEP`) | Render from vendor CAD, logos removed |
 | Vivid-Hosting VH-109 Radio (`radio.webp`) | Vivid-Hosting STEP model | Render from vendor CAD |
+| Vivid-Hosting VH-109 Radio V2 (`radio_v2.webp`) | WestCoast Products renders | Own illustration |
 | WCP PoE Injector Cable (`poe_injector.webp`) | None (no drawing published) | Own illustration |
 | Robot Signal Light (`rsl.webp`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
 | CTRE CANivore (`canivore.webp`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
 | Kraken X60 (`kraken_x60.webp`) | WestCoast Products rear-end render | Vendor render, markings removed |
 | Kraken X44 (`kraken_x44.webp`) | WestCoast Products wiring-page render | Vendor render |
 | SPARK MAX (`spark_max.webp`) | REV Robotics power connection figure | Vendor figure, text removed |
+| SPARK Lite (`spark_lite.webp`) | REV Robotics REV-11-3350 drawing | Own illustration |
 | SPARK Flex (`spark_flex.webp`) | REV Robotics product photo (REV-11-2159) | Vendor photo, wire stubs removed |
 | NEO Brushless Motor V1.1 (`neo.webp`) | REV Robotics dimensions and product photo | Own illustration |
 | NEO 550 (`neo_550.webp`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
@@ -219,6 +241,8 @@ of these manufacturers or by *FIRST*.
 | REV Color Sensor V3 (`rev_color_v3.webp`) | REV datasheet | Own illustration |
 | CTRE Talon FXS (`talon_fxs.webp`) | CTR Electronics Talon FXS User's Guide | Own illustration |
 | CTRE Minion (`minion.webp`) | Published body size | Own illustration |
+| AndyMark Koors40 CAN (`koors40_can.webp`) | AndyMark product photo | Own illustration |
+| CIM Motor (`cim.webp`) | CIM motor drawing (dimensions) | Own illustration |
 | CTRE Pneumatics Control Module (`pcm.webp`) | WPILib 2017 control system photo, CTRE PCM User's Guide | Own illustration |
 | REV Pneumatic Hub (`ph.webp`) | WPILib Pneumatic Hub wiring diagram | Own illustration |
 | VIAIR 90C Compressor (`compressor.webp`) | Published body size | Own illustration |

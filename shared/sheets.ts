@@ -4,6 +4,8 @@ import { wireTotals } from './bom'
 import { AIR_ROLES, catalog, paletteGroup, shortOf } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
+import { isNewController } from './engine/rules/can'
+import { manualChecks2027 } from './engine/rules/season'
 import { validate } from './engine/validate'
 import { buildGuide, wireLine } from './guide'
 import { translator } from './i18n'
@@ -158,7 +160,7 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
 
   // Rule numbers only where shared/engine/rules has the same check; a Systemcore's controller and radio values are previews.
   const controllers = p.nodes.filter(n => roleOf(n) === 'controller')
-  const preview = controllers.some(n => catalog[n.device]!.legalFrom !== undefined)
+  const preview = p.ruleset === '2027' || controllers.some(n => isNewController(catalog[n.device]))
   const rule = (text: string, ...ids: string[]) => (ids.length ? `${text} (${ids.join(', ')})` : text)
   const inspection = [
     L('Akü sabitlenmiş, SB50 fişi tam oturmuş', 'Battery secured and SB50 seated'),
@@ -189,6 +191,7 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
     { title: L('Sensörler', 'Sensors'), items: sensors },
     { title: L('LED şeridi', 'LED strip'), items: leds },
     { title: L('Genel kontrol', 'General inspection'), items: inspection },
+    { title: L('2027 önizlemesi: gözle bakılacaklar', '2027 preview: check by eye'), items: p.ruleset === '2027' ? manualChecks2027(L) : [] },
     { title: L('Otomatik denetim', 'Automatic check'), items: [result] },
   ].filter(g => g.items.length)
 }

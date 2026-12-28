@@ -81,3 +81,9 @@ test('servo wires get their own guide step', () => {
   expect(buildGuide(hubRobot()).find(s => s.id === 'servos')!.wireIds.length).toBe(6)
   expect(buildGuide(spmRobot()).find(s => s.id === 'servos')!.wireIds.length).toBe(5)
 })
+
+test('a 2027 project that still has a roboRIO is told about the headers a roboRIO has', () => {
+  const text = (p: Project) => validate({ ...p, ruleset: '2027' }).map(f => f.message).join('\n')
+  expect(text(cut(spmRobot(), 'spm', 'in0'))).toContain('roboRIO PWM')
+  expect(text(add(baseRobot(), 's1', 'servo', 100))).toContain('roboRIO PWM')
+})

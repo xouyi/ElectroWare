@@ -15,6 +15,7 @@ export function systemcoreRobot(lang: Lang = 'tr'): Project {
   let p: Project = {
     ...emptyProject(lang),
     name: L('Systemcore robotu (2027 önizlemesi)', 'Systemcore robot (2027 preview)'),
+    ruleset: '2027',
     nodes: [
       node('sc', 'systemcore', 10, 8),
       node('enc', 'through_bore_encoder', 0, 24, { label: L('Kol enkoderi', 'Arm encoder') }),

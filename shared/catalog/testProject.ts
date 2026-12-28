@@ -22,16 +22,30 @@ function wire(p: Project, a: PortRef, b: PortRef, paired = false): Project {
   return next
 }
 
+/** roboRIO -> a WAGO per CAN line -> `end`, with the single CAN pair of `id` on the WAGOs' third port. */
+function spliced(p: Project, id: string, end: string): Project {
+  p = { ...p, nodes: [...p.nodes, node('wh', 'wago', 70, 60), node('wl', 'wago', 76, 60)] }
+  const endPort = p.nodes.find(n => n.id === end)!.device === 'can_terminator' ? '' : '_1'
+  for (const [s, w] of [['h', 'wh'], ['l', 'wl']] as const) {
+    p = wire(p, ['rio', `can_${s}`], [w, 'p1'])
+    p = wire(p, [w, 'p2'], [end, `can_${s}${endPort}`])
+    p = wire(p, [w, 'p3'], [id, `can_${s}`])
+  }
+  return p
+}
+
 /** Battery, breaker, PD (a PDH unless `pd` says otherwise), controller, radio and RSL, with CAN from the controller to the terminated PDH. Validates clean. */
-export function baseRobot(skipCan = false, controller = 'roborio', pd = 'pdh'): Project {
-  const pdCan = catalog[pd]!.ports.some(x => x.kind === 'can_h')
+export function baseRobot(skipCan = false, controller = 'roborio', pd = 'pdh', radio = 'radio'): Project {
+  // A PD with two CAN pairs ends the chain itself; one with a single pair (Thrifty PowerHub) is spliced in.
+  const pdCan = catalog[pd]!.ports.some(x => x.id === 'can_h_1')
+  const pdSplice = !pdCan && catalog[pd]!.ports.some(x => x.id === 'can_h')
   let p: Project = {
     ...emptyProject(),
     name: 'Deneme robotu',
     nodes: [
       node('bat', 'battery', 0, 60), node('brk', 'main_breaker', 30, 58),
-      node('pdh', pd, 50, 20, { ...(pdCan ? { termination: true, canId: 1 } : {}), slots: { ch20: 10, ch21: 10 } }),
-      node('rio', controller, 10, 0), node('radio', 'radio', 10, 24), node('rsl', 'rsl', 30, 26),
+      node('pdh', pd, 50, 20, { ...(pdCan ? { termination: true } : {}), ...(pdCan || pdSplice ? { canId: 1 } : {}), slots: { ch20: 10, ch21: 10 } }),
+      node('rio', controller, 10, 0), node('radio', radio, 10, 24), node('rsl', 'rsl', 30, 26),
     ],
   }
   p = wire(p, ['bat', 'pos'], ['brk', 'batt'])
@@ -44,6 +58,10 @@ export function baseRobot(skipCan = false, controller = 'roborio', pd = 'pdh'): 
   p = wire(p, ['rio', 'rsl_gnd'], ['rsl', 'n'])
   p = wire(p, ['rsl', 'la'], ['rsl', 'lb'])
   if (!skipCan && pdCan) for (const s of ['h', 'l']) p = wire(p, ['rio', catalog[controller]!.ports.find(x => x.kind === `can_${s}`)!.id], ['pdh', `can_${s}_1`])
+  if (!skipCan && pdSplice) {
+    p = { ...p, nodes: [...p.nodes, node('term', 'can_terminator', 90, 40)] }
+    p = spliced(p, 'pdh', 'term')
+  }
   return p
 }
 
@@ -85,6 +103,8 @@ function onCan(p: Project, d: DeviceDef, id: string): Project {
     p = wire(p, [id, h1!.id], ['pdh', 'can_h_1'])
     return wire(p, [id, l1!.id], ['pdh', 'can_l_1'])
   }
+  // A single pair without a terminator hangs off a splice: the PDH keeps the end of the chain.
+  if (!d.canTermination && d.role === 'motor_controller') return spliced(p, id, 'pdh')
   // End of the chain: roboRIO -> PDH (termination off) -> device.
   for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
   p = wire(p, ['pdh', 'can_h_2'], [id, h1!.id])
@@ -155,6 +175,7 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
   const d = catalog[deviceId]!
   if (deviceId in IN_BASE) return baseRobot()
   if (d.role === 'pd') return baseRobot(false, 'roborio', deviceId)
+  if (d.role === 'radio') return baseRobot(false, 'roborio', 'pdh', deviceId)
   if (d.role === 'controller') return baseRobot(false, deviceId)
   if (d.role === 'junction') return throughJunction(d)
   const hasCan = portsOf(d, 'can_h').length > 0
@@ -166,7 +187,9 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
     p = { ...p, nodes: [...p.nodes, node('ctl', c.id, 100, 10, { canId: 11 })] }
     p = powered(p, c, 'ctl')
     p = onCan(p, c, 'ctl')
-    for (const ph of portsOf(d, 'motor_phase')) p = wire(p, ['ctl', ph.id], [DUT, ph.id])
+    // The leads of a brushed motor go to A and B of a three-phase controller.
+    const outs: Record<string, string> = c.brushed ? {} : { m_pos: 'a', m_neg: 'b' }
+    for (const ph of portsOf(d, 'motor_phase')) p = wire(p, ['ctl', outs[ph.id] ?? ph.id], [DUT, ph.id])
     if (d.ports.some(x => x.id === 'jst') && c.ports.some(x => x.id === 'jst')) p = wire(p, ['ctl', 'jst'], [DUT, 'jst'])
     return suggestFuses(p)
   }
@@ -178,7 +201,7 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
   p = powered(p, d, DUT)
   if (hasCan) p = onCan(p, d, DUT)
   if (d.integratedMotor !== true && d.role === 'motor_controller') {
-    const motor = d.id === 'talon_fxs' ? 'minion' : controller === 'spark_flex' || d.id === 'spark_flex' ? 'neo_vortex' : 'neo'
+    const motor = d.brushed ? 'cim' : d.id === 'talon_fxs' ? 'minion' : controller === 'spark_flex' || d.id === 'spark_flex' ? 'neo_vortex' : 'neo'
     p = { ...p, nodes: [...p.nodes, node('mot', motor, 100, 10)] }
     for (const ph of portsOf(d, 'motor_phase')) p = wire(p, [DUT, ph.id], ['mot', ph.id])
     if (motor === 'minion') p = wire(p, [DUT, 'jst'], ['mot', 'jst'])

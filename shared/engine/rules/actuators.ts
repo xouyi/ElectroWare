@@ -155,7 +155,7 @@ const servos: Rule = ({ project: p, nets, L }) => byRole(p, 'servo').flatMap(({ 
   const name = nameOf(p, id)
   if (!servoSupply(p, nets, id).length) {
     // A Systemcore has no 6 V pins, so there the header is no option.
-    const rio = isPreview(p) ? '' : L('roboRIO PWM başlığından, ', 'a roboRIO PWM header, ')
+    const rio = controllerName(p) === 'Systemcore' ? '' : L('roboRIO PWM başlığından, ', 'a roboRIO PWM header, ')
     return [finding('error', 'R506', L(`${name} 6V ucu yalnız ${rio}Servo Hub'dan ya da Servo Power Module'den beslenebilir.`, `The 6V lead of ${name} may be fed only from ${rio}a Servo Hub or a Servo Power Module.`), [id])]
   }
   const plugged = headersOf(p, nets, id).some(h => joined(nets, [id, 'pos'], [h.at[0], h.pos]) && joined(nets, [id, 'neg'], [h.at[0], h.neg]))
@@ -175,10 +175,11 @@ const servoCurrent: Rule = ({ project: p, nets, L }) => byRole(p, 'controller').
 
 /** A Servo Power Module only passes a signal on: each used output needs its input on a controller PWM (Systemcore: Smart I/O) port. */
 const servoInputs: Rule = ({ project: p, nets, L }: Ctx) => byRole(p, 'servo_power').flatMap(({ id }) => {
+  const header = controllerName(p) === 'Systemcore' ? 'Smart I/O' : 'PWM'
   const channels = defOf(p, id)!.ports.flatMap(x => /^in(\d+)$/.exec(x.id)?.[1] ?? [])
   return channels.filter(n => nets.ports(nets.of([id, `servo${n}`])).some(r => roleOf(p, r[0]) === 'servo')
     && !(reach(p, nets, [id, `in${n}`], 'controller', /^(pwm|io)\d+$/).length && reach(p, nets, [id, `in${n}_gnd`], 'controller', /_gnd$/).length))
-    .map(n => finding('error', isPreview(p) ? previewTag(L) : 'R712', L(`${nameOf(p, id)} IN${n} girişinin S ve GND uçlarını ${controllerName(p)} ${isPreview(p) ? 'Smart I/O' : 'PWM'} portuna bağla; OUT${n} çıkışındaki servo sinyalini oradan alır.`, `Connect S and GND of input IN${n} on ${nameOf(p, id)} to a ${controllerName(p)} ${isPreview(p) ? 'Smart I/O' : 'PWM'} port; the servo on OUT${n} gets its signal from there.`), [id]))
+    .map(n => finding('error', isPreview(p) ? previewTag(L) : 'R712', L(`${nameOf(p, id)} IN${n} girişinin S ve GND uçlarını ${controllerName(p)} ${header} portuna bağla; OUT${n} çıkışındaki servo sinyalini oradan alır.`, `Connect S and GND of input IN${n} on ${nameOf(p, id)} to a ${controllerName(p)} ${header} port; the servo on OUT${n} gets its signal from there.`), [id]))
 })
 
 export const actuatorRules: Rule[] = [compressors, pressure, solenoids, moduleBreaker, ownBus, servos, servoCurrent, servoInputs]
