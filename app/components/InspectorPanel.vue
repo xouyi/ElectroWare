@@ -3,8 +3,8 @@ import { catalog, shortOf } from '../../shared/catalog'
 import { connected } from '../../shared/connected'
 import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
-import { DEFAULT_LEDS, MAX_LEDS, ZONE_COLORS, nodesInZone } from '../../shared/project'
-import type { ProjectNode } from '../../shared/project'
+import { DEFAULT_LEDS, DEFAULT_SOLENOID_VOLTS, MAX_LEDS, SOLENOID_VOLTS, ZONE_COLORS, nodesInZone } from '../../shared/project'
+import type { ProjectNode, SolenoidVolts } from '../../shared/project'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 import { FUSE_OPTIONS } from '../../shared/engine/fuses'
@@ -140,6 +140,16 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
           <ElfInput type="number" min="1" :max="MAX_LEDS" step="1" :model-value="node.leds ?? DEFAULT_LEDS" @change="onLeds" />
         </ElfFieldControl>
         <p class="text-xs text-muted-foreground">{{ L(`Tam beyazda yaklaşık ${ledAmps} A`, `About ${ledAmps} A at full white`) }}</p>
+      </ElfField>
+      <ElfField v-if="def.role === 'pneumatics' || def.role === 'solenoid'" :label="def.role === 'pneumatics' ? L('Solenoid gerilimi (jumper/anahtar)', 'Solenoid voltage (jumper/switch)') : L('Bobin gerilimi', 'Coil voltage')">
+        <ElfSelect :model-value="String(node.volts ?? DEFAULT_SOLENOID_VOLTS)" @update:model-value="patchNode(node.id, { volts: Number($event) as SolenoidVolts })">
+          <ElfFieldControl>
+            <ElfSelectTrigger class="w-full" :aria-label="L('Solenoid gerilimi', 'Solenoid voltage')"><ElfSelectValue /></ElfSelectTrigger>
+          </ElfFieldControl>
+          <ElfSelectContent>
+            <ElfSelectItem v-for="v in SOLENOID_VOLTS" :key="v" :value="String(v)">{{ v }} V</ElfSelectItem>
+          </ElfSelectContent>
+        </ElfSelect>
       </ElfField>
       <label v-if="def.canTermination === 'switch'" class="flex items-center gap-2">
         <ElfSwitch :model-value="node.termination ?? false" @update:model-value="patchNode(node.id, { termination: $event })" />

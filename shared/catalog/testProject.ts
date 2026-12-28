@@ -127,6 +127,26 @@ function powered(p: Project, d: DeviceDef, id: string): Project {
   return wire(p, ['pdh', 'ch00_pos'], [id, pos.id], true)
 }
 
+/** A part of the air system on a REV Pneumatic Hub, with the compressor and what stops it. */
+function air(d: DeviceDef): Project {
+  const hub = catalog.ph!
+  let p = baseRobot(true)
+  p = { ...p, nodes: [...p.nodes, node('mod', 'ph', 100, 10, { canId: 10 }), node(DUT, d.id, 80, 10)] }
+  p = onCan(powered(p, hub, 'mod'), hub, 'mod')
+  const comp = d.role === 'compressor' ? DUT : 'comp'
+  if (comp !== DUT) p = { ...p, nodes: [...p.nodes, node(comp, 'compressor', 100, 30)] }
+  p = wire(p, ['mod', 'comp_pos'], [comp, 'pos'], true)
+  if (d.role === 'pressure_sensor') {
+    p = wire(wire(p, ['mod', 'analog0'], [DUT, 'sig']), ['mod', 'analog0_5v'], [DUT, 'pos'])
+    return suggestFuses(wire(p, ['mod', 'analog0_gnd'], [DUT, 'neg']))
+  }
+  const psw = d.role === 'pressure_switch' ? DUT : 'psw'
+  if (psw !== DUT) p = { ...p, nodes: [...p.nodes, node(psw, 'pressure_switch', 80, 30)] }
+  p = wire(wire(p, ['mod', 'psw_1'], [psw, 'a']), ['mod', 'psw_2'], [psw, 'b'])
+  if (d.role === 'solenoid') portsOf(d, 'power_pos').forEach((x, i) => { p = wire(p, ['mod', `sol${i}_pos`], [DUT, x.id], true) })
+  return suggestFuses(p)
+}
+
 /**
  * The happy path for one device: powered from a PDH channel with a suggested fuse, CAN chained and terminated, motors on
  * a controller (`controller`), signals on roboRIO DIO, Ethernet on the radio.
@@ -149,6 +169,11 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
     for (const ph of portsOf(d, 'motor_phase')) p = wire(p, ['ctl', ph.id], [DUT, ph.id])
     if (d.ports.some(x => x.id === 'jst') && c.ports.some(x => x.id === 'jst')) p = wire(p, ['ctl', 'jst'], [DUT, 'jst'])
     return suggestFuses(p)
+  }
+  if (['compressor', 'solenoid', 'pressure_switch', 'pressure_sensor'].includes(d.role ?? '')) return air(d)
+  if (d.role === 'servo') {
+    p = wire(wire(p, ['rio', 'pwm0'], [DUT, 'sig']), ['rio', 'pwm0_6v'], [DUT, 'pos'])
+    return suggestFuses(wire(p, ['rio', 'pwm0_gnd'], [DUT, 'neg']))
   }
   p = powered(p, d, DUT)
   if (hasCan) p = onCan(p, d, DUT)

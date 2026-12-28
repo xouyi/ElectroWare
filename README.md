@@ -28,7 +28,8 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), roboRIO, radio (12 V input and/or a passive
   PoE injector) and RSL power,
   Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5, Orange Pi 5 or
-  Jetson Orin Nano, USB camera), plus good-practice advice. One click fits suggested fuses.
+  Jetson Orin Nano, USB camera), pneumatics (one compressor on a PCM or PH, its pressure switch or analog sensor, one valve coil per channel, 12 V / 24 V
+  match; R505, R621, R715, R806, R812) and servos (power only from roboRIO PWM, a Servo Hub or a Servo Power Module; R506, R712), plus good-practice advice. One click fits suggested fuses.
   Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
   yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
@@ -144,7 +145,8 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **İzole et**: parça ya da alan seçip `I`'ya bas (ya da sağ tıkla): onlar, kabloları ve karşı uçlar parlak kalır,
   gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5, Orange Pi 5 ya da
-  Jetson Orin Nano ve USB kamera. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir. **Systemcore**'lu robotlar için 2027
+  Jetson Orin Nano ve USB kamera. Pnömatikte (PCM ya da REV PH, kompresör, basınç şalteri, valfler) ve
+  servolarda (roboRIO PWM, Servo Hub, Servo Power Module) kim neyi besleyebilir, onu da denetler. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir. **Systemcore**'lu robotlar için 2027
   önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
@@ -217,3 +219,12 @@ of these manufacturers or by *FIRST*.
 | REV Color Sensor V3 (`rev_color_v3.webp`) | REV datasheet | Own illustration |
 | CTRE Talon FXS (`talon_fxs.webp`) | CTR Electronics Talon FXS User's Guide | Own illustration |
 | CTRE Minion (`minion.webp`) | Published body size | Own illustration |
+| CTRE Pneumatics Control Module (`pcm.webp`) | WPILib 2017 control system photo, CTRE PCM User's Guide | Own illustration |
+| REV Pneumatic Hub (`ph.webp`) | WPILib Pneumatic Hub wiring diagram | Own illustration |
+| VIAIR 90C Compressor (`compressor.webp`) | Published body size | Own illustration |
+| Nason Pressure Switch (`pressure_switch.webp`) | AndyMark product page, WPILib wiring diagram | Own illustration |
+| REV Analog Pressure Sensor (`rev_pressure_sensor.webp`) | REV Robotics product photo (REV-11-1107) | Own illustration |
+| Solenoid valves (`solenoid_*.webp`) | Generic valves | Own illustration |
+| REV Smart Robot Servo (`servo.webp`) | Published body size | Own illustration |
+| REV Servo Hub (`servo_hub.webp`) | REV Robotics product render (REV-11-1855) | Own illustration |
+| REV Servo Power Module (`servo_power_module.webp`) | REV Robotics product photos (REV-11-1144) | Own illustration |

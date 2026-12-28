@@ -11,6 +11,11 @@ export type Rotation = 0 | 90 | 180 | 270
 export const DEFAULT_LEDS = 30
 export const MAX_LEDS = 2000
 
+export const SOLENOID_VOLTS = [12, 24] as const
+export type SolenoidVolts = (typeof SOLENOID_VOLTS)[number]
+/** A PCM ships with its jumper at 12 V. */
+export const DEFAULT_SOLENOID_VOLTS: SolenoidVolts = 12
+
 export interface ProjectNode {
   id: string
   device: string
@@ -22,6 +27,8 @@ export interface ProjectNode {
   termination?: boolean
   /** LEDs on an LED strip; `DEFAULT_LEDS` when absent. */
   leds?: number
+  /** Solenoid voltage: the setting of a PCM / PH, or the coil voltage of a valve; `DEFAULT_SOLENOID_VOLTS` when absent. */
+  volts?: SolenoidVolts
   /** Slot id -> installed fuse amps. */
   slots?: Record<string, number>
 }
@@ -120,6 +127,7 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
     if ((n.label !== undefined && typeof n.label !== 'string')
       || (n.canId !== undefined && !(Number.isInteger(n.canId) && (n.canId as number) >= 0 && (n.canId as number) <= 62))
       || (n.termination !== undefined && typeof n.termination !== 'boolean')
+      || (n.volts !== undefined && !SOLENOID_VOLTS.some(v => v === n.volts))
       || (n.leds !== undefined && !(Number.isInteger(n.leds) && (n.leds as number) >= 1 && (n.leds as number) <= MAX_LEDS))) throw new Error(L(`Geçersiz parça alanı: ${n.id}`, `Invalid part field: ${n.id}`))
     if (n.slots !== undefined) {
       const ids = new Set((def.slots ?? []).map(s => s.id))
@@ -311,8 +319,8 @@ export function addWire(p: Project, from: PortRef, to: PortRef, paired: boolean,
     if (!pa || !pb || same(a, b) || linked(q, a, b) || portFull(q, a) || portFull(q, b)) return
     while (wires.some(w => w.id === `w${next}`)) next++
     const d = defaults(pa, pb)
-    // A power lead on a controller's sensor header is a thin signal cable, not branch wire.
-    if ([a, b].some(r => /^(dio|pwm|i2c|io)\d/.test(r[1]))) d.awg = 22
+    // A power lead on a sensor header, a solenoid channel or a servo output is a thin cable, not branch wire.
+    if ([a, b].some(r => /^(dio|pwm|i2c|io|sol|servo|analog)\d/.test(r[1]))) d.awg = 22
     // A given style (a branch drawn from a splice) applies to the first wire only, still clamped to the terminals' gauge range.
     if (style && wires.length === p.wires.length) Object.assign(d, style)
     // Clamped into the gauge range both terminals accept (a 12 AWG default does not fit a low-current PDH channel).

@@ -11,15 +11,16 @@
 // https://docs.wpilib.org/en/stable/docs/hardware/sensors/digital-inputs-hardware.html (each port: signal, power, ground)
 // https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/pinouts.html (the manual's I2C figure: GND, 3.3V, SCL,
 //   SDA from the board edge; PWM figure and dimension figure: PWM 0 at the top, S inward, 6V, GND on the edge)
-// Power, CAN, RSL, Ethernet, one USB host port, the I2C port, the three pins of every DIO header and the S and GND pins
-// of every PWM header are modelled; 6V, AI, relay and MXP are left out. The DIO 5V pins share one rail and the DIO and
-// PWM GND pins one ground, so each set is joined inside the device.
+// Power, CAN, RSL, Ethernet, one USB host port, the I2C port, the three pins of every DIO header and the three pins
+// of every PWM header are modelled; AI, relay and MXP are left out. The DIO 5V pins share one rail, the PWM 6V pins another
+// and the DIO and PWM GND pins one ground, so each set is joined inside the device.
 import type { DeviceDef, PortDef } from '../types'
 
 // PWM headers on the right edge, 0 at the top; rows measured from the image.
 const PWM_Y = [7.02, 7.88, 8.74, 9.58, 10.44, 11.28, 12.13, 12.99, 13.85, 14.7]
 const pwm: PortDef[] = PWM_Y.flatMap((y, i): PortDef[] => [
   { id: `pwm${i}`, label: `PWM${i} S`, kind: 'signal', x: 15.85, y },
+  { id: `pwm${i}_6v`, label: `PWM${i} 6V`, quietLabel: true, kind: 'power_pos', x: 16.13, y },
   { id: `pwm${i}_gnd`, label: `PWM${i} GND`, quietLabel: true, kind: 'power_neg', x: 16.4, y },
 ])
 
@@ -88,6 +89,7 @@ export const roborio: DeviceDef = {
   ],
   internal: [
     Array.from({ length: 10 }, (_, i) => `dio${i}_5v`),
+    PWM_Y.map((_, i) => `pwm${i}_6v`),
     [...Array.from({ length: 10 }, (_, i) => `dio${i}_gnd`), ...PWM_Y.map((_, i) => `pwm${i}_gnd`)],
   ],
   labels: [
