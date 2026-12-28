@@ -24,7 +24,7 @@ export interface Content {
   heroTags: { rio: string; pdh: string; battery: string; breaker: string; motors: string }
   howTitle: string
   steps: Media[]
-  phone: Media & { steps: Text[]; shareAlt: string }
+  phone: Media & { steps: Text[]; shareAlt: string; wideAlt: string }
   toolsTitle: string
   splice: Text & { before: string; after: string; beforeAlt: string; afterAlt: string }
   multi: Media
@@ -86,6 +86,7 @@ export const content: Record<Lang, Content> = {
         { title: 'Bağlantıyı telefonda aç', text: 'Telefonu dik tut. Hangi kablo hangi uca gidecek, kaç AWG olacak, üretici belirttiyse kaç mm soyulacak: hepsi maddede yazar. Bitirdiğini işaretle.' },
       ],
       shareAlt: 'Dosya menüsü açık, “Paylaş (bağlantıyı kopyala)” satırı seçili.',
+      wideAlt: 'Yan tutulan telefonda editör: solda Parça, Seçili, Bulgu ve Çoklu düğmeleri, üstte Doğrula ve tam ekran, tuvalde kablolanmış bir kitbot.',
     },
     toolsTitle: 'Çizim büyüdüğünde',
     splice: {
@@ -185,6 +186,7 @@ export const content: Record<Lang, Content> = {
         { title: 'Open the link on the phone', text: 'Hold the phone upright. Each item says which wire goes to which pin, its gauge and, where the vendor states it, how much to strip in mm or inches. Tick it off when it’s done.' },
       ],
       shareAlt: 'The File menu is open with “Share (copy link)” highlighted.',
+      wideAlt: 'The editor on a phone held sideways: Parts, Select, Issues and Multi buttons on the left, Check and full screen on top, a wired kitbot on the canvas.',
     },
     toolsTitle: 'When the drawing gets big',
     splice: {

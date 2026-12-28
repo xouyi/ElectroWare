@@ -63,7 +63,7 @@ useSeoMeta({
 <template>
   <div class="overflow-x-clip">
     <header class="border-b border-border">
-      <div class="wrap flex items-center gap-1 py-2 sm:gap-2">
+      <div class="wrap flex items-center py-2 sm:gap-2">
         <div class="mr-auto flex items-center gap-2.5">
           <BrandMark large />
           <p class="flex flex-col leading-tight">
@@ -135,6 +135,9 @@ useSeoMeta({
                   <div>
                     <h3 class="h3 pt-1">{{ s.title }}</h3>
                     <p class="mt-2 max-w-[52ch] text-muted-foreground">{{ s.text }}</p>
+                  </div>
+                  <div v-if="i === 0" class="border border-outline bg-secondary p-2.5">
+                    <img :src="`${capture('phone-wide')}.webp`" :alt="t.phone.wideAlt" width="1704" height="786" loading="lazy" class="block h-auto w-full border border-border">
                   </div>
                   <img v-if="i === 1" :src="`${capture('share')}.webp`" :alt="t.phone.shareAlt" width="640" height="600" loading="lazy" class="h-auto w-full max-w-80 self-start border border-border">
                 </div>

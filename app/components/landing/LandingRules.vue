@@ -7,14 +7,14 @@ const active = ref<string>()
 
 // [pin x, pin y, flag x, flag y] in % of the picture; pins are printed by scripts/landing/capture.mjs.
 const SPOTS: Record<string, [px: number, py: number, fx: number, fy: number]> = {
-  R601: [65, 71, 51, 71],
+  R601: [69.2, 68.5, 78, 73],
   R609: [73.6, 50.2, 78, 61],
   R615: [10.2, 43.8, 16.5, 57],
   R621: [59, 24.7, 67.6, 25],
   R622: [30, 9, 30, 19],
-  R624: [86.3, 34, 94, 34],
-  R703: [38, 38.6, 38, 46],
-  R709: [18.5, 86, 24.5, 88],
+  R624: [86.3, 24.4, 94, 32],
+  R703: [48, 31.5, 41, 24],
+  R709: [16.8, 89.6, 25, 89],
 }
 </script>
 
