@@ -3,7 +3,7 @@ import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
 import { vendorOf } from './catalog/vendors'
 import { portPosition } from './project'
-import type { Project } from './project'
+import type { PortRef, Project, Wire } from './project'
 import type { Pt } from './route'
 import type { LengthUnit } from './units'
 import { wireInfo } from './wireInfo'
@@ -61,23 +61,29 @@ export interface WireTotals {
 const pathMm = (pts: Pt[]) => pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x - pts[i]!.x) + Math.abs(q.y - pts[i]!.y), 0) * MM_PER_PX
 
 /**
- * Estimated wire per colour + gauge from the routed paths (canvas px, as the canvas draws them). A wire without a route
- * yet counts the right-angle distance between its pins. Every wire gets WIRE_ALLOWANCE_MM on top.
+ * Length of one wire: as measured when the user gave it, else from the routed path (canvas px, as the canvas draws it)
+ * plus WIRE_ALLOWANCE_MM. A wire without a route yet counts the right-angle distance between its pins.
  */
+export function wireMm(p: Project, w: Wire, routes: ReadonlyMap<string, Pt[]>): number {
+  if (w.lengthMm !== undefined) return w.lengthMm
+  const route = w.virtual ? undefined : routes.get(w.id)
+  if (route && route.length > 1) return pathMm(route) + WIRE_ALLOWANCE_MM
+  const pin = (r: PortRef) => {
+    const n = p.nodes.find(x => x.id === r[0])!
+    return portPosition(n, catalog[n.device]!, r[1])
+  }
+  const a = pin(w.from), b = pin(w.to)
+  return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) * 16 * MM_PER_PX + WIRE_ALLOWANCE_MM
+}
+
+/** Estimated wire per colour + gauge. */
 export function wireTotals(p: Project, routes: ReadonlyMap<string, Pt[]>, lang: Lang = 'tr'): WireTotals {
   const groups = new Map<string, WireTotals['groups'][number]>()
   const perAwg = new Map<number, number>()
-  const pin = (r: Project['wires'][number]['from']) => {
-    const n = p.nodes.find(x => x.id === r[0])
-    const def = n && catalog[n.device]
-    return n && def && def.ports.some(x => x.id === r[1]) ? portPosition(n, def, r[1]) : undefined
-  }
   for (const w of p.wires) {
     const info = wireInfo(p, w.id, false, lang)
     if (!info) continue
-    const a = pin(w.from)!, b = pin(w.to)!
-    const route = w.virtual ? undefined : routes.get(w.id)
-    const mm = (route && route.length > 1 ? pathMm(route) : (Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) * 16 * MM_PER_PX) + WIRE_ALLOWANCE_MM
+    const mm = wireMm(p, w, routes)
     const key = `${info.colorName}\0${w.awg}`
     const g = groups.get(key) ?? { color: info.colorName, awg: w.awg, count: 0, mm: 0 }
     g.count++

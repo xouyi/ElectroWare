@@ -7,7 +7,7 @@ import type { Finding } from '../../shared/engine/validate'
 import { relocalize } from '../../shared/builtins'
 import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, nodesInZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
-import type { Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
+import type { BatteryModel, Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
 import { followParts, isolated } from '../../shared/isolate'
 import { dropStaleCorners, outgoingWires, setVirtual, virtualizeNew } from '../../shared/virtual'
@@ -287,6 +287,9 @@ export function useProject() {
       const next = old && { ...old, ...patch }
       return !old || !next || unchanged(old, next) ? p : { ...p, wires: p.wires.map(w => w === old ? next : w) }
     }),
+    /** The same supply current limit on every one of these motor controllers (one undo step); undefined goes back to the default. */
+    setSupplyAmps: (ids: string[], amps: number | undefined) => commit(p => ids.reduce((q, id) => mapNode(q, id, n => ({ ...n, supplyAmps: amps })), p)),
+    setBattery: (battery: BatteryModel) => commit(p => (p.battery && unchanged(p.battery, battery) ? p : { ...p, battery })),
     setVirtual: (ids: string[], on: boolean) => commit(p => setVirtual(p, ids, on)),
     /** Every wire leaving these parts (one end inside, one outside) becomes virtual, or normal again: one undo step. */
     setOutgoingVirtual: (nodeIds: string[], on: boolean) => commit(p => setVirtual(p, outgoingWires(p, nodeIds).map(w => w.id), on)),
