@@ -88,10 +88,14 @@ export const defaultNoteSize = (zoom: number) => {
   return { w: fit(160, 10, 40), h: fit(80, 5, 20) }
 }
 
+/** Seasons a project can be checked against; '2027' covers what FIRST has announced ahead of the manual (engine/rules/season.ts). */
+export const RULESETS = ['2026', '2027'] as const
+export type Ruleset = (typeof RULESETS)[number]
+
 export interface Project {
   version: 1
   name: string
-  ruleset: '2026'
+  ruleset: Ruleset
   nodes: ProjectNode[]
   wires: Wire[]
   zones?: Zone[]
@@ -189,7 +193,9 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
       ids.add(n.id)
     }
   }
-  return { ...input, wires } as unknown as Project
+  // Files from before the season choice, or with a season this version does not know, are read as 2026.
+  const ruleset: Ruleset = input.ruleset === '2027' ? '2027' : '2026'
+  return { ...input, ruleset, wires } as unknown as Project
 }
 
 /** Size of a node's box in cells, rotation included. */
@@ -308,7 +314,7 @@ function defaults(a: PortDef, b: PortDef): { awg: number; color: string } {
   if (p.kind === 'power_neg') return { awg: big ? 6 : 12, color: 'black' }
   if (p.kind === 'can_h') return { awg: 22, color: 'yellow' }
   if (p.kind === 'can_l') return { awg: 22, color: 'green' }
-  if (p.kind === 'motor_phase') return { awg: 12, color: ({ a: 'red', b: 'black', c: 'white' } as Record<string, string>)[p.id] ?? 'white' }
+  if (p.kind === 'motor_phase') return { awg: 12, color: ({ a: 'red', b: 'black', c: 'white', m_pos: 'red', m_neg: 'black' } as Record<string, string>)[p.id] ?? 'white' }
   return { awg: 22, color: 'white' }
 }
 

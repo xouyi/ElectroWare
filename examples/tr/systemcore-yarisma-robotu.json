@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Systemcore yarışma robotu",
-  "ruleset": "2026",
+  "ruleset": "2027",
   "nodes": [
     {
       "id": "pdh",

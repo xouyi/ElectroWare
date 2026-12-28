@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 import { addWire, parseProject } from '../project'
 import type { PortRef, Project, ProjectNode } from '../project'
+import { catalog } from '../catalog'
+import { deviceRobot } from '../catalog/testProject'
 import { BROWNOUT_VOLTS, DEFAULT_BATTERY, estimatePower, ohmsPerMetre } from './estimate'
 import { dropWire, referenceRobot, setSlot } from './fixtures'
 
@@ -118,5 +120,13 @@ test('the new fields survive saving, and nonsense is refused', () => {
     const q = raw()
     f(q)
     expect(() => parseProject(q)).toThrow()
+  }
+})
+
+test('every motor controller and power distribution board in the catalog is understood', () => {
+  for (const id of Object.keys(catalog).filter(id => ['pd', 'motor_controller'].includes(catalog[id]!.role ?? ''))) {
+    const e = estimatePower(deviceRobot(id), NO_ROUTES)
+    expect(e.pdVolts, id).toBeDefined()
+    if (catalog[id]!.role === 'motor_controller') expect(e.motors.some(m => m.fed), id).toBe(true)
   }
 })
