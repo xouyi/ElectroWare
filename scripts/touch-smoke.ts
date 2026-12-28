@@ -1023,7 +1023,11 @@ async function perf() {
     await gesture()
     return js<number[]>(`(() => { const f = window.__frames; window.__frames = undefined; return f.slice(1).map((t, i) => t - f[i]).sort((a, b) => a - b) })()`)
   }
-  const say = (what: string, d: number[]) => console.log(`frame time ${what}: median ${d[d.length >> 1]!.toFixed(1)} ms, p95 ${d[Math.floor(d.length * 0.95)]!.toFixed(1)} ms over ${d.length} frames (4x CPU throttle)`)
+  // Each move is awaited, so idle 16.7 ms frames sit between the working ones: the busy median says what a move costs.
+  const say = (what: string, d: number[]) => {
+    const busy = d.filter(t => t > 20)
+    console.log(`frame time ${what}: median ${d[d.length >> 1]!.toFixed(1)} ms, p95 ${d[Math.floor(d.length * 0.95)]!.toFixed(1)} ms over ${d.length} frames; busy frames (>20 ms): ${busy.length}, median ${(busy[busy.length >> 1] ?? 0).toFixed(1)} ms (4x CPU throttle)`)
+  }
   /** Running animations on the parts: LEDs and the Systemcore screen. */
   const running = () => js<number>(`document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.closest('.vue-flow__node')).length`)
   check(await running() > 0, 'perf: the example has no running animation to hold')
