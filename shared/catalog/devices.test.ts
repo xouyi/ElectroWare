@@ -28,6 +28,7 @@ const NO_END_FACT: Record<string, string> = {
   neo: 'leads fixed to the motor',
   neo_550: 'leads fixed to the motor',
   cim: 'leads fixed to the motor',
+  koors40_can: 'leads fixed to the controller',
   cancoder: 'pigtail leads fixed to the sensor',
   canivore: 'nothing published for its terminals',
   mz80: 'leads fixed to the sensor',
@@ -37,7 +38,12 @@ const NO_END_FACT: Record<string, string> = {
   led_strip: 'generic strip, no published terminal data',
   limelight_4: 'no strip length published',
   radio: 'no strip length published',
+  radio_v2: 'no strip length published',
   rsl: 'no strip length published',
+  compressor: 'the maker publishes no terminal data for its leads',
+  solenoid_single: 'generic valve, no published terminal data',
+  solenoid_double: 'generic valve, no published terminal data',
+  servo: 'leads fixed to the servo',
   arducam_ov9281: 'ready-made USB cable fixed to the camera',
 }
 

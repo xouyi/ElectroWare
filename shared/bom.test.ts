@@ -98,3 +98,9 @@ test('inch csv shows inches per group and feet in the totals', () => {
   expect(rows).toContain('AWG;Toplam uzunluk (ft)')
   expect(rows).toContain('Toplam;2,3')
 })
+
+test('a measured wire counts as measured: no route, no allowance', () => {
+  const p = tiny()
+  const t = wireTotals({ ...p, wires: p.wires.map(w => ({ ...w, lengthMm: 750 })) }, routes)
+  expect(t.totalMm).toBe(750 * p.wires.length)
+})

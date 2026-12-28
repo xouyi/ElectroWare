@@ -34,7 +34,7 @@ export interface Content {
   partsTitle: string
   partsText: string
   partsHead: { part: string; terminals: string; gauge: string }
-  categories: { power: string; control: string; motor: string; sensor: string; connection: string }
+  categories: { power: string; control: string; motor: string; pneumatics: string; sensor: string; connection: string }
   rulesTitle: string
   rulesText: string
   rulesAlt: string
@@ -111,7 +111,7 @@ export const content: Record<Lang, Content> = {
     partsTitle: 'Katalogdaki parçalar',
     partsText: 'Uçların yeri ve kabul ettiği kablo kalınlığı üretici belgelerinden ve oyun kitapçığından alındı. Çizgi: üretici kalınlık belirtmiyor ya da hazır kablo takılıyor.',
     partsHead: { part: 'Parça', terminals: 'Uç', gauge: 'AWG' },
-    categories: { power: 'Güç', control: 'Kontrol', motor: 'Motor', sensor: 'Sensör', connection: 'Bağlantı' },
+    categories: { power: 'Güç', control: 'Kontrol', motor: 'Motor', pneumatics: 'Pnömatik', sensor: 'Sensör', connection: 'Bağlantı' },
     rulesTitle: 'Denetim neye bakar',
     rulesText: 'Denetlenen 2026 FRC oyun kitapçığı kurallarından sekizi, bir swerve robotun üstünde. Kitapçıkta olmayan iyi uygulama önerileri listede ayrıca belirtilir.',
     rulesAlt: 'Swerve robotun güç ve kontrol bölümü: akü, ana şalter, PDH, VRM, roboRIO, radyo ve RSL. Kural numaraları ilgili uçları gösteriyor.',
@@ -211,7 +211,7 @@ export const content: Record<Lang, Content> = {
     partsTitle: 'Parts in the catalog',
     partsText: 'Terminal positions and accepted wire gauges come from the manufacturers’ documents and the game manual. A dash: no gauge stated, or it takes a ready-made cable.',
     partsHead: { part: 'Part', terminals: 'Pins', gauge: 'AWG' },
-    categories: { power: 'Power', control: 'Control', motor: 'Motors', sensor: 'Sensors', connection: 'Connectors' },
+    categories: { power: 'Power', control: 'Control', motor: 'Motors', pneumatics: 'Pneumatics', sensor: 'Sensors', connection: 'Connectors' },
     rulesTitle: 'What the check looks at',
     rulesText: 'Eight of the 2026 FRC game manual rules it checks, on a swerve robot. Good-practice advice that is not in the manual is labelled as such in the list.',
     rulesAlt: 'The power and control part of a swerve robot: battery, main breaker, PDH, VRM, roboRIO, radio and RSL. Rule numbers point at the pins they concern.',

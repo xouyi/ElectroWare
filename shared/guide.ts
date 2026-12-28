@@ -26,7 +26,7 @@
 // Where no source gives a strip length the row has no `stripMm` and the guide says nothing about it; never add a number
 // without a page behind it.
 import { portLabel } from './wireInfo'
-import { catalog, shortOf } from './catalog'
+import { AIR_ROLES, catalog, shortOf } from './catalog'
 import type { DeviceDef, PortDef } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
@@ -35,7 +35,7 @@ import { minAwgFor } from './engine/rules/power'
 import type { PortRef, Project, ProjectNode, Wire } from './project'
 import { formatLength } from './units'
 import type { LengthUnit } from './units'
-import { nodesInZone } from './project'
+import { DEFAULT_SOLENOID_VOLTS, nodesInZone } from './project'
 import { wireColorName } from './wire'
 import { translator } from './i18n'
 import type { Lang, Tr } from './i18n'
@@ -44,6 +44,7 @@ export interface GuideSource { id: string; title: string; en: string; url: strin
 export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'rev-pdh-wiring', title: 'REV PDH: kablolama (WAGO kol/düğme soyma uzunlukları)', en: 'REV PDH: wiring (WAGO lever/button strip lengths)', url: 'https://docs.revrobotics.com/ion-control/pdh/gs/wiring' },
   { id: 'ctre-pdp2', title: 'CTRE PDP 2.0 kullanım kılavuzu (kollu WAGO, 3/8 in soyma; M6 giriş cıvatası en çok 2,5 Nm)', en: 'CTRE PDP 2.0 user guide (lever WAGO, strip 3/8 in; M6 input bolt 2.5 Nm at most)', url: 'https://ctre.download/files/user-manual/PDP%202.0%20User\'s%20Guide.pdf' },
+  { id: 'thrifty-powerhub', title: 'Thrifty PowerHub ürün sayfası (kollu WAGO 2606 çıkışlar, M6 giriş vidaları)', en: 'Thrifty PowerHub product page (WAGO 2606 lever outputs, M6 input screws)', url: 'https://www.thethriftybot.com/products/thrifty-powerhub' },
   { id: 'rev-mpm-specs', title: 'REV MPM: teknik özellikler', en: 'REV MPM: specifications', url: 'https://docs.revrobotics.com/ion-control/mpm/specs' },
   { id: 'wago-221-4', title: 'WAGO 221-412 ürün sayfası (soyma 11 mm)', en: 'WAGO 221-412 product page (strip 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-412' },
   { id: 'wago-221-2411', title: 'WAGO 221-2411 ürün sayfası (soyma 11 mm)', en: 'WAGO 221-2411 product page (strip 11 mm)', url: 'https://www.wago.com/global/installation-terminal-blocks-and-connectors/splicing-connector-with-levers/p/221-2411' },
@@ -53,6 +54,7 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'ctre-pigeon2', title: 'CTRE Pigeon 2.0 kullanım kılavuzu (hazır uçlar, 3 pinli 0,1 in CAN konnektörü; arşiv kopyası)', en: 'CTRE Pigeon 2.0 user guide (pre-attached leads, 3-pin 0.1 in CAN connector; archived copy)', url: 'https://web.archive.org/web/20221117171222/https://store.ctr-electronics.com/content/user-manual/Pigeon2%20User\'s%20Guide.pdf' },
   { id: 'rev-tbe', title: 'REV Through Bore Encoder: JST-PH 6 pin ve kutudaki kablolar', en: 'REV Through Bore Encoder: 6-pin JST-PH and the cables in the box', url: 'https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples' },
   { id: 'rev-spark-flex-control', title: 'REV SPARK Flex: kontrol bağlantıları (26 AWG, 1x3 0,1 in konnektör)', en: 'REV SPARK Flex: control connections (26 AWG, 1x3 0.1 in connector)', url: 'https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections' },
+  { id: 'rev-spark-lite', title: 'REV SPARK Lite ürün sayfası (4 pinli JST-PH CAN kablosu kutuda)', en: 'REV SPARK Lite product page (4-pin JST-PH CAN cable in the box)', url: 'https://www.revrobotics.com/rev-11-3350/' },
   { id: 'rev-neo-vortex', title: 'REV NEO Vortex: motor kablosu yok, SPARK Flex\'e yuvalanır', en: 'REV NEO Vortex: no motor wires, docks into the SPARK Flex', url: 'https://docs.revrobotics.com/brushless/neo/vortex' },
   { id: 'rev-can-terminator', title: 'REV CAN sonlandırıcı paketi (22 AWG, 3 pinli Dupont uç)', en: 'REV CAN terminator pack (22 AWG, 3-pin Dupont end)', url: 'https://docs.revrobotics.com/ion-control/accessories/can-terminator-pack' },
   { id: 'brainboxes-sw005', title: 'Brainboxes SW-005 veri sayfası (3 yollu vidalı terminal, #26-#16 AWG)', en: 'Brainboxes SW-005 datasheet (3-way screw terminal, #26-#16 AWG)', url: 'https://www.brainboxes.com/files/catalog/product/SW/SW-005/documents/SW-005-datasheet.pdf' },
@@ -69,6 +71,12 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'redux-zinc-v', title: 'Redux Zinc-V: başlangıç (Weidmüller giriş, 5V ve GND pedleri)', en: 'Redux Zinc-V: getting started (Weidmuller input, 5V and GND pads)', url: 'https://reduxroboticsdocs.pages.dev/zinc-v/getting-started' },
   { id: 'photonvision-wiring', title: 'PhotonVision: kablolama (koprosesör güç pinleri, 18-20 AWG)', en: 'PhotonVision: wiring (coprocessor power pins, 18-20 AWG)', url: 'https://docs.photonvision.org/en/latest/docs/quick-start/wiring.html' },
   { id: 'nvidia-orin-nano', title: 'NVIDIA Jetson Orin Nano taşıyıcı kart belgesi (5,5×2,5 mm barrel, orta uç +)', en: 'NVIDIA Jetson Orin Nano carrier board specification (5.5×2.5 mm barrel, centre positive)', url: 'https://developer.nvidia.com/downloads/assets/embedded/secure/jetson/orin_nano/docs/jetson_orin_nano_devkit_carrier_board_specification_sp.pdf' },
+  { id: 'ctre-pcm', title: 'CTRE PCM kullanım kılavuzu (Weidmüller, 16-24 AWG, soyma ~3/8 in; kopya)', en: 'CTRE PCM user guide (Weidmuller, 16-24 AWG, strip ~3/8 in; hosted copy)', url: 'https://wiki.penfieldrobotics.com/wiki/images/2/28/PCM-Users-Guide.pdf' },
+  { id: 'rev-ph-specs', title: 'REV Pneumatic Hub: teknik özellikler (kablo aralıkları, soyma uzunlukları)', en: 'REV Pneumatic Hub: specifications (wire ranges, strip lengths)', url: 'https://docs.revrobotics.com/ion-control/ph/specs' },
+  { id: 'wpilib-pneumatics', title: 'WPILib: pnömatik kablolama (PCM; basınç şalterinde halka ya da çatal pabuç)', en: 'WPILib: wiring pneumatics (PCM; ring or spade terminals on the pressure switch)', url: 'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/wiring-pneumatics-pcm.html' },
+  { id: 'rev-pressure-sensor', title: 'REV analog basınç sensörü (3 pinli PWM tipi konnektör)', en: 'REV analog pressure sensor (3-pin PWM-style connector)', url: 'https://www.revrobotics.com/rev-11-1107/' },
+  { id: 'rev-servo-hub', title: 'REV Servo Hub (WAGO terminaller, 3 telli servo fişi)', en: 'REV Servo Hub (WAGO terminals, 3-wire servo connector)', url: 'https://docs.revrobotics.com/rev-crossover-products/servo/servo-hub' },
+  { id: 'rev-spm', title: 'REV Servo Power Module (vidalı güç girişi, 3 telli servo fişi)', en: 'REV Servo Power Module (screw power input, 3-wire servo connector)', url: 'https://docs.revrobotics.com/rev-crossover-products/servo/spm' },
   { id: 'frc-manual-radio', title: 'FRC 2026 oyun kılavuzu, R616/R617/R703 (radyo gücü ve pasif PoE enjektörü)', en: 'FRC 2026 Game Manual, R616/R617/R703 (radio power and passive PoE injector)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
   { id: 'vivid-radio', title: 'Vivid-Hosting VH-109: radyonun kablolanması (RIO portunda pasif PoE)', en: 'Vivid-Hosting VH-109: wiring your radio (passive PoE on the RIO port)', url: 'https://frc-radio.vivid-hosting.net/overview/wiring-your-radio' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
@@ -139,6 +147,8 @@ const FACTS: Row[] = [
   { dev: /^pdh$/, port: /^main_/, stripMm: 20, stripIn: 0.75, act: LEVER, src: 'rev-pdh-wiring' },
   { dev: /^pdp2$/, port: /^ch/, stripMm: 9.5, stripIn: 0.375, act: LEVER, src: 'ctre-pdp2' },
   { dev: /^pdp2$/, port: /^main_/, act: ['halka terminal, M6 cıvatayı sık (en çok 2,5 Nm)', 'ring terminal, tighten the M6 bolt (2.5 Nm at most)'], src: 'ctre-pdp2' },
+  { dev: /^thrifty_powerhub$/, port: /^ch/, act: LEVER, src: 'thrifty-powerhub' },
+  { dev: /^thrifty_powerhub$/, port: /^main_/, act: ['halka terminal, M6 vidayı sık', 'ring terminal, tighten the M6 screw'], src: 'thrifty-powerhub' },
   { dev: /^mpm$/, port: /^(pos|neg)$/, stripMm: 12, stripIn: 0.5, src: 'rev-mpm-specs' },
   { dev: /^mpm$/, stripMm: 8, stripIn: 0.33, act: LEVER, src: 'rev-mpm-specs' },
   { dev: /^wago_221_6/, stripMm: 12, act: LEVER, src: 'wago-221-6' },
@@ -159,6 +169,7 @@ const FACTS: Row[] = [
   { dev: /^network_switch$/, port: /^(pos|neg)$/, act: ['vidayı sık', 'tighten the screw'], src: 'brainboxes-sw005' },
   { dev: /^kraken_/, act: RING, src: 'wcp-kraken' },
   { dev: /^spark_max$/, port: /^can_/, act: PLUG, src: 'wpilib-wiring' },
+  { dev: /^spark_lite$/, port: /^can_/, act: PLUG, src: 'rev-spark-lite' },
   { dev: /^spark_flex$/, port: /^can_/, act: PLUG, src: 'rev-spark-flex-control' },
   { dev: /^spark_flex$/, port: /^[abc]$/, act: ['Vortex\'e yuvala', 'dock into the Vortex'], src: 'rev-neo-vortex' },
   { dev: /^battery$/, act: ['SB50 kontağını krimple', 'crimp the SB50 contact'], src: 'anderson-sb50' },
@@ -176,6 +187,16 @@ const FACTS: Row[] = [
   { dev: /^zinc_v$/, act: ['pede lehimle', 'solder to the pad'], src: 'redux-zinc-v' },
   { dev: /^raspberry_pi_5$/, port: /^(pos|neg)$/, act: ['güç pinine lehimle ya da konnektörle tak', 'solder to the power pin or use a connector'], src: 'photonvision-wiring' },
   { dev: /^jetson_orin_nano$/, port: /^(pos|neg)$/, act: ['barrel fişi tak (orta uç +)', 'plug in the barrel plug (centre +)'], src: 'nvidia-orin-nano' },
+  { dev: /^pcm$/, stripMm: 9.5, stripIn: 0.375, act: ['Weidmüller terminale it-tak', 'push into the Weidmuller terminal'], src: 'ctre-pcm' },
+  { dev: /^ph$/, port: /^(sol|psw)/, stripMm: 9, stripIn: 0.35, act: PUSH, src: 'rev-ph-specs' },
+  { dev: /^ph$/, port: /^analog/, act: ['3 pinli fişi tak', 'plug in the 3-pin connector'], src: 'rev-ph-specs' },
+  { dev: /^ph$/, stripMm: 8, stripIn: 0.33, act: LEVER, src: 'rev-ph-specs' },
+  { dev: /^pressure_switch$/, act: ['halka ya da çatal pabuç, vidayı sık', 'ring or spade terminal, tighten the screw'], src: 'wpilib-pneumatics' },
+  { dev: /^rev_pressure_sensor$/, act: ['3 pinli fişi tak', 'plug in the 3-pin connector'], src: 'rev-pressure-sensor' },
+  { dev: /^servo_hub$/, port: /^servo/, act: ['3 pinli servo fişini tak', 'plug in the 3-pin servo connector'], src: 'rev-servo-hub' },
+  { dev: /^servo_hub$/, stripMm: 8, stripIn: 0.33, act: LEVER, src: 'rev-servo-hub' },
+  { dev: /^servo_power_module$/, port: /^(pos|neg)$/, act: ['halka ya da çatal pabuç, vidayı sık', 'ring or fork terminal, tighten the screw'], src: 'rev-spm' },
+  { dev: /^servo_power_module$/, act: ['3 pinli servo fişini tak', 'plug in the 3-pin servo connector'], src: 'rev-spm' },
   { dev: /^(rev_magnetic_limit|rev_color_v3)$/, act: ['JST PH fişi tak', 'plug in the JST PH connector'], src: 'rev-jst-ph' },
 ]
 
@@ -195,7 +216,8 @@ const channelNo = (g: string, L: Tr) => {
 const VRM_ORDER = ['out_12v_2a', 'out_12v_500ma', 'out_5v_2a', 'out_5v_500ma']
 // Which end of a wire comes first when no power source or bus order says so (battery -> breaker -> PD -> ... -> loads).
 const ROLE_RANK: Partial<Record<NonNullable<DeviceDef['role']>, number>> = {
-  battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, converter: 3, controller: 4, poe_injector: 4.5, radio: 5, motor_controller: 6, motor: 7,
+  battery: 0, main_breaker: 1, pd: 2, sub_pd: 3, regulator: 3, converter: 3, controller: 4, poe_injector: 4.5, radio: 5, motor_controller: 6, pneumatics: 6, servo_power: 6, motor: 7,
+  compressor: 7, solenoid: 7, pressure_switch: 7, pressure_sensor: 7, servo: 7,
 }
 
 export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
@@ -293,6 +315,8 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   const stepOfWire = (w: Wire): string => {
     if (isMain(w)) return 'main'
     if ([w.from, w.to].some(r => node(r[0])?.device === 'led_strip')) return 'leds'
+    if ([w.from, w.to].some(r => roleOf(r) === 'pneumatics' ? /^(comp|psw|sol|analog)/.test(r[1]) : AIR_ROLES.includes(roleOf(r)))) return 'pneumatics'
+    if ([w.from, w.to].some(r => roleOf(r) === 'servo' || (roleOf(r) === 'servo_power' && /^(servo|in)\d/.test(r[1])))) return 'servos'
     if (cableOf(w) === 'sensor') return 'motors'
     const kinds = netKinds(w)
     if (kinds.has('motor_phase')) return 'motors'
@@ -337,6 +361,15 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     const [x, y] = [powerKey(a), powerKey(b)]
     const i = x.findIndex((v, k) => v !== y[k])
     return i < 0 ? 0 : x[i]! - y[i]!
+  }
+  /** Module by module, in the order its terminals are listed. */
+  const byPort = (a: Wire, b: Wire) => {
+    const key = (w: Wire): [number, number] => {
+      const r = [w.from, w.to].find(x => ['pneumatics', 'servo_power', 'controller'].includes(roleOf(x) ?? ''))
+      return r ? [p.nodes.findIndex(n => n.id === r[0]), def(r[0])!.ports.findIndex(x => x.id === r[1])] : [Infinity, 0]
+    }
+    const [x, y] = [key(a), key(b)]
+    return x[0] === y[0] ? x[1] - y[1] : x[0] - y[0]
   }
   const wiresOf = (id: string, sort?: (a: Wire, b: Wire) => number) => [...(byStep.get(id) ?? [])].sort(sort)
 
@@ -482,6 +515,22 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
       [...wireItems(id, b.wires), ...switches, ...terms, ...ids], intro, onBus.filter(n => termOf(n) || roleOf(n.id) === 'terminator').map(n => n.id))
   }
   buses.forEach((b, i) => canBusStep(b, i === 0))
+
+  const airWires = wireItems('pneumatics', wiresOf('pneumatics', byPort))
+  const modules = nodesWhere(d => d.role === 'pneumatics').filter(n => wiresOf('pneumatics').some(w => [w.from[0], w.to[0]].includes(n.id)))
+  add('pneumatics', L('Pnömatik kablolar', 'Pneumatics wires'), [
+    // The voltage is set before anything is powered (REV: set it before applying power), so it comes first.
+    ...modules.map((n) => {
+      const v = n.volts ?? DEFAULT_SOLENOID_VOLTS
+      return textItem('pneumatics', `volts:${n.id}`, n.device === 'pcm'
+        ? L(`${nameOf(n.id)}: VSOL jumper'ını ${v}V konumuna tak.`, `${nameOf(n.id)}: put the VSOL jumper on ${v}V.`)
+        : L(`${nameOf(n.id)}: solenoid gerilim anahtarını ${v}V yap.`, `${nameOf(n.id)}: set the solenoid voltage switch to ${v}V.`), n.id)
+    }),
+    ...airWires,
+  ], L('Önce gerilimi ayarla; sonra kompresör, basınç şalteri ve valfleri modüle bağla.', 'Set the voltage first; then wire the compressor, the pressure switch and the valves to the module.'))
+
+  add('servos', L('Servo kabloları', 'Servo wires'), wireItems('servos', wiresOf('servos', byPort)),
+    L("Her servonun S, 6V ve GND uçları tek fiştir; üçü de aynı porta girer.", 'S, 6V and GND of a servo are one plug; all three go into the same port.'))
 
   const i2c = wiresOf('io').some(w => [w.from, w.to].some(r => /^i2c/.test(r[1])))
   add('io', L('Sensör kabloları', 'Sensor wires'), wireItems('io', wiresOf('io')),

@@ -79,7 +79,7 @@ test('every shortName fits in 12 characters', () => {
 
 test('abbreviations are the ones the community uses and win in tight places', () => {
   const abbr = Object.values(catalog).filter(d => d.abbr).map(d => [d.id, d.abbr])
-  expect(Object.fromEntries(abbr)).toEqual({ pdh: 'PDH', mpm: 'MPM', vrm: 'VRM', rsl: 'RSL', roborio: 'RIO' })
+  expect(Object.fromEntries(abbr)).toEqual({ pdh: 'PDH', mpm: 'MPM', vrm: 'VRM', rsl: 'RSL', roborio: 'RIO', pcm: 'PCM', ph: 'PH', servo_power_module: 'SPM' })
   expect(shortOf(catalog.rsl)).toBe('RSL')
   expect(shortOf(catalog.battery)).toBe('12V battery')
   expect(shortOf(catalog.neo)).toBe('NEO')

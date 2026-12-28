@@ -13,6 +13,7 @@ export interface Actions {
   saveBom: () => void
   guide: () => void
   connections: () => void
+  battery: () => void
 }
 </script>
 
@@ -32,6 +33,7 @@ const settingsOpen = ref(false)
     <ElfDropdownMenuContent align="end" class="w-56 [&_[role=menuitem]]:min-h-11">
       <ElfDropdownMenuItem @select="actions.guide()">{{ L('Rehber', 'Guide') }}</ElfDropdownMenuItem>
       <ElfDropdownMenuItem @select="actions.connections()">{{ L('Bağlantılar', 'Connections') }}</ElfDropdownMenuItem>
+      <ElfDropdownMenuItem @select="actions.battery()">{{ L('Akü', 'Battery') }}</ElfDropdownMenuItem>
       <ElfDropdownMenuSeparator />
       <SimMenus :actions="actions" compact />
       <ElfDropdownMenuSeparator />

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { suggestFuses as suggested } from '../../shared/engine/fuses'
+import { manualChecks2027 } from '../../shared/engine/rules/season'
+import { RULESETS } from '../../shared/project'
 
 const emit = defineEmits<{ focus: [nodeId: string] }>()
-const { findings, project, suggestFuses } = useProject()
+const { findings, project, setRuleset, suggestFuses } = useProject()
 // Offered while findings are listed and some wired channel still has no fuse.
 const canSuggest = computed(() => !!findings.value?.length && suggested(project.value) !== project.value)
 
@@ -12,6 +14,16 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
 
 <template>
   <div class="flex flex-col gap-2 text-sm">
+    <div role="group" :aria-label="L('Kural sezonu', 'Rule season')" class="flex items-center gap-1">
+      <span class="mr-1 text-xs text-muted-foreground">{{ L('Sezon', 'Season') }}</span>
+      <ElfButton v-for="r in RULESETS" :key="r" size="sm" class="h-7 pointer-coarse:h-11" :variant="project.ruleset === r ? 'default' : 'outline'" :aria-pressed="project.ruleset === r" @click="setRuleset(r)">{{ r }}</ElfButton>
+    </div>
+    <details v-if="project.ruleset === '2027'" class="border border-border p-2 text-xs text-muted-foreground">
+      <summary class="cursor-pointer">{{ L('2027 kuralları önizlemedir; kesin kılavuz 9 Ocak 2027’de. Çizimden denetlenemeyenler:', 'The 2027 rules are a preview; the final manual comes out on January 9, 2027. What the drawing cannot show:') }}</summary>
+      <ul class="mt-1 list-disc pl-4">
+        <li v-for="c in manualChecks2027(L)" :key="c">{{ c }}</li>
+      </ul>
+    </details>
     <p v-if="!findings" class="text-xs text-muted-foreground">{{ L('Devreyi denetlemek için üstteki "Doğrula" düğmesine bas.', 'Press “Check” above to verify the circuit.') }}</p>
     <ElfBadge v-else-if="!project.nodes.length" variant="secondary" class="self-start">{{ L('Tuval boş', 'The canvas is empty') }}</ElfBadge>
     <ElfBadge v-else-if="!findings.length" variant="success" class="self-start">{{ L('Devre temel kontrollerden geçti', 'The circuit passes the basic checks') }}</ElfBadge>

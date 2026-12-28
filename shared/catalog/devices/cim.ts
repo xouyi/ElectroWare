@@ -1,27 +1,26 @@
-// Sources:
-// https://www.andymark.com/am-0255 (12 V brushed motor, 2.5 in diameter, two #10-32 holes on a 2 in bolt circle; no lead
-//   gauge or length published, so the leads carry no AWG range)
-// https://docs.revrobotics.com/brushless/spark-max/gs/wiring (brushed motor: M+ red to A, M- black to B, C unused)
-// https://api.ctr-electronics.com/phoenix6/latest/csharp/api/CTRE.Phoenix6.Signals.BrushedMotorWiringValue.html
-//   (Talon FXS: red/black on A/B, A/C or B/C)
-// Self-drawn rear view: round end cap with the two leads leaving at the bottom. Not a measured drawing.
+// Sources (checked 2026-12-28):
+// https://www.andymark.com/am-0255 (12 V brushed motor, 2.5 in diameter, 1.245 in shaft, 133 A stall)
+// https://web.mae.ufl.edu/designlab/motors/5330%20RPM%20CIM%20Motor%20Specs.pdf (drawing: 5.914 in overall, 2.520 in diameter)
+// Side view, shaft on the left, the two leads leaving the rear edge. No lead gauge is given in those sources, so none is stated;
+// swapping the leads only turns the motor the other way.
 import type { DeviceDef } from '../types'
 
 export const cim: DeviceDef = {
   id: 'cim',
   name: 'CIM Motor',
   shortName: 'CIM',
-  description: 'CIM: iki kablolu fırçalı DC motor. SPARK MAX ya da Talon FXS ile sürülür.',
-  hint: "Kırmızı kabloyu sürücünün A, siyahı B ucuna bağla, C boş kalır. SPARK Flex fırçalı motoru Dock olmadan süremez. Motor PD'ye doğrudan bağlanmaz.",
-  descriptionEn: 'CIM: brushed DC motor with two leads, driven by a SPARK MAX or a Talon FXS.',
-  hintEn: 'Connect the red lead to A and the black lead to B of one controller; C stays empty. A SPARK Flex needs its Dock for brushed motors. Never wire it to the PD.',
+  description: 'CIM: Koors40, SPARK MAX ya da Talon FXS gibi bir sürücüyle sürülen 12V fırçalı motor.',
+  hint: "M+ ve M− uçlarını tek bir sürücünün çıkışına bağla (Koors40'ta M+ ve M−, SPARK MAX'te A ve B). Uçları değiştirmek yalnız dönüş yönünü değiştirir.",
+  descriptionEn: 'CIM: 12 V brushed motor driven by a controller such as a Koors40, SPARK MAX or Talon FXS.',
+  hintEn: 'Wire M+ and M− to the output of one controller (M+ and M− on a Koors40, A and B on a SPARK MAX). Swapping the leads only reverses the direction.',
   category: 'motor',
-  width: 8, // 63.5 mm diameter
-  height: 10, // end cap plus the lead stubs
+  width: 19, // 150.2 mm with the shaft
+  height: 8, // 64 mm
   image: '/devices/cim.webp',
   role: 'motor',
+  brushed: true,
   ports: [
-    { id: 'a', label: 'M+ (red)', shortLabel: 'M+', kind: 'motor_phase', x: 2.75, y: 9.4 },
-    { id: 'b', label: 'M- (black)', shortLabel: 'M-', kind: 'motor_phase', x: 5.25, y: 9.4 },
+    { id: 'm_pos', label: 'M+', kind: 'motor_phase', x: 18.6, y: 3.2 },
+    { id: 'm_neg', label: 'M-', kind: 'motor_phase', x: 18.6, y: 4.8 },
   ],
 }

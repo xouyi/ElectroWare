@@ -15,7 +15,7 @@ const emit = defineEmits<{ picked: [] }>()
 const { touch } = useDevice()
 
 const titles = (): Record<(typeof PALETTE_GROUPS)[number], string> =>
-  ({ power: L('Güç', 'Power'), control: L('Kontrol', 'Control'), motor: L('Motor', 'Motors'), sensor: L('Sensör', 'Sensors'), connection: L('Bağlantı', 'Connectors') })
+  ({ power: L('Güç', 'Power'), control: L('Kontrol', 'Control'), motor: L('Motor', 'Motors'), pneumatics: L('Pnömatik', 'Pneumatics'), sensor: L('Sensör', 'Sensors'), connection: L('Bağlantı', 'Connectors') })
 
 const search = computed(() => query.value.trim().toLocaleLowerCase('tr'))
 const readyGroups = computed(() => templates(uiLang.value).filter(t => !search.value || t.name.toLocaleLowerCase('tr').includes(search.value)))

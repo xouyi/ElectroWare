@@ -165,8 +165,8 @@ export function spliceWire(p: Project, wireId: string, line: Pt[], at: Pt, side?
     return cut ? { x: (x + q.x) * CELL, y: a.y } : { x: a.x, y: (y + q.y) * CELL }
   }
   const hand = w.waypoints.length > 0
-  const head: Wire = { ...w, to: [id, first!], waypoints: hand ? cells([...pts.slice(1, k + 1), turn(first!)]) : [] }
-  const tail: Wire = { ...w, id: `w${n}`, from: [id, last!], waypoints: hand ? cells([turn(last!), ...pts.slice(k + 1, -1)]) : [] }
+  const head: Wire = { ...w, lengthMm: undefined, to: [id, first!], waypoints: hand ? cells([...pts.slice(1, k + 1), turn(first!)]) : [] }
+  const tail: Wire = { ...w, lengthMm: undefined, id: `w${n}`, from: [id, last!], waypoints: hand ? cells([turn(last!), ...pts.slice(k + 1, -1)]) : [] }
   return {
     project: {
       ...p,
@@ -245,6 +245,6 @@ export function removeJoining(p: Project, nodeId: string): Project {
   const p1 = c1.at(-1), p2 = c2[0]
   const via: [number, number][] = p1 && p2 && (p1[0] === p2[0] || p1[1] === p2[1]) ? [] : [centre]
   const points = simplify([...c1, ...via, ...c2].map(([x, y]) => ({ x, y })))
-  const joined: Wire = { ...w1, from: e1, to: e2, awg, waypoints: manual ? points.map(q => [q.x, q.y]) : [] }
+  const joined: Wire = { ...w1, lengthMm: undefined, from: e1, to: e2, awg, waypoints: manual ? points.map(q => [q.x, q.y]) : [] }
   return { ...p, nodes: p.nodes.filter(n => n.id !== nodeId), wires: p.wires.flatMap(w => (w === w1 ? [joined] : w === w2 ? [] : [w])) }
 }
