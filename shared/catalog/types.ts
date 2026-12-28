@@ -61,13 +61,17 @@ export interface DeviceDef {
     | 'converter' | 'coprocessor' | 'usb_camera' | 'poe_injector'
   /** Output port groups of a part that is itself fed from the PD: their voltage and current limit in amps. */
   outputs?: { group: string; volts: number; maxAmps: number }[]
-  /** First FRC season (year) a robot controller is legal in, when that is after the project's ruleset. */
+  /** First FRC season (year) the part is legal in, when that is after 2026. */
   legalFrom?: number
+  /** Last FRC season (year) the part is legal in, when a later one is announced to drop it. */
+  legalUntil?: number
   canTermination?: 'fixed' | 'switch'
   /** Caption per port `group`, drawn beside the group on a body without an image (default: from the port labels). */
   groupLabels?: Record<string, string>
   /** Port groups wired together inside the device. */
   internal?: string[][]
+  /** A brushed DC motor, or a controller that drives only those: two leads (`m_pos`, `m_neg`) instead of three phases. */
+  brushed?: boolean
   /** Motor and controller in one body (Kraken). */
   integratedMotor?: boolean
   /** Accepted supply voltage [min, max] in volts, when the device does not run on the 12V system voltage. */

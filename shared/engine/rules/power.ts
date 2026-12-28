@@ -12,7 +12,7 @@ import type { Ctx, Finding, Rule } from '../validate'
 import type { Nets } from '../nets'
 import { wireColorName } from '../../wire'
 import type { Lang, Tr } from '../../i18n'
-import { controllerName, isPreview, previewTag, usbAttached } from './can'
+import { controllerName, isNewController, isPreview, onSystemcore, previewTag, usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
 const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
@@ -60,7 +60,7 @@ const railVolts = (p: Project, r: PortRef): number | undefined =>
   defOf(p, r[0])?.role !== 'controller' ? undefined : /^dio\d+_5v$/.test(r[1]) ? 5 : /^(io|i2c)\d+_3v3$/.test(r[1]) ? 3.3 : undefined
 const railOn = ({ project: p, nets }: Ctx, id: string, port: string) => nets.ports(nets.of([id, port])).map(r => railVolts(p, r)).find(v => v !== undefined)
 /** The controller's sensor header in messages. */
-const header = (p: Project) => isPreview(p)
+const header = (p: Project) => onSystemcore(p)
   ? { name: 'Systemcore Smart I/O', plus: '+ (3.3V)', minus: '-' }
   : { name: 'roboRIO DIO', plus: '5V', minus: 'GND' }
 const colorName = (c: string, L: Tr) => wireColorName(c, L('tr', 'en') as Lang).toLocaleLowerCase(L('tr', 'en'))
@@ -110,7 +110,7 @@ const supply: Rule = (ctx) => {
     const pos = def?.ports.find(x => x.kind === 'power_pos')
     if (!def || !pos || NOT_LOADS.has(def.role)) continue
     const neg = def.ports.find(x => x.kind === 'power_neg')
-    const preview = def.legalFrom !== undefined
+    const preview = isNewController(def)
     const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' || def.role === 'poe_injector' ? 'R617' : 'R610'
     const name = nameOf(p, n.id)
     if (mainNets.has(nets.of([n.id, pos.id]))) {
@@ -242,7 +242,7 @@ const reversed: Rule = (ctx) => {
 const signalLight: Rule = ({ project: p, nets, L }) => {
   const rsls = byRole(p, 'rsl'), rios = byRole(p, 'controller')
   const ctl = controllerName(p), preview = isPreview(p)
-  const [plus, minus] = preview ? ['+', '-'] : ['S', 'GND']
+  const [plus, minus] = onSystemcore(p) ? ['+', '-'] : ['S', 'GND']
   if (!rsls.length) return [err('R709', L(`RSL (robot sinyal lambası) yok; en az bir RSL ${ctl} RSL portuna bağlı olmalı.`, `No RSL (robot signal light); at least one RSL must be connected to the ${ctl} RSL port.`))]
   const out: Finding[] = []
   if (rsls.length > 2) out.push(err('R709', L(`Robotta ${rsls.length} RSL var; en çok iki olabilir.`, `The robot has ${rsls.length} RSLs; there may be at most two.`), rsls.map(n => n.id)))
@@ -274,12 +274,23 @@ const motorPairs: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
   const other = def?.role === 'motor' ? 'motor_controller' : def?.role === 'motor_controller' && !def.integratedMotor ? 'motor' : undefined
   if (!def || !other) return []
   const name = nameOf(p, n.id)
+  // A brushed motor has two leads and no phase order: which two outputs of a three-phase controller it takes is checked below.
   const phases = def.ports.filter(x => x.kind === 'motor_phase')
   const reach = phases.map(x => ({ phase: x, at: nets.ports(nets.of([n.id, x.id])).filter(r => defOf(p, r[0])?.role === other) }))
   const peers = [...new Set(reach.flatMap(x => x.at.map(r => r[0])))]
   if (!peers.length) return [warn('iyi-uygulama', other === 'motor' ? L(`${name} sürücüsüne motor bağlı değil.`, `No motor is connected to ${name}.`) : L(`${name} motoru bir sürücüye bağlı değil.`, `Motor ${name} is not connected to a controller.`), [n.id])]
   const e = (message: string) => [err('iyi-uygulama', message, [n.id, ...peers])]
   if (other === 'motor') return peers.length > 1 ? e(L(`${name} sürücüsüne birden fazla motor bağlı (${peers.map(id => nameOf(p, id)).join(', ')}); her sürücü tek bir motor sürer.`, `More than one motor is connected to ${name} (${peers.map(id => nameOf(p, id)).join(', ')}); each controller drives a single motor.`)) : []
+  const driver = defOf(p, peers[0]!)!
+  if (driver.brushed && !def.brushed) return e(L(`${nameOf(p, peers[0]!)} yalnız fırçalı motor sürer; ${name} fırçasız bir motor.`, `${nameOf(p, peers[0]!)} drives brushed motors only; ${name} is brushless.`))
+  if (def.brushed) {
+    const at = reach.map(x => x.at.map(r => r[1]))
+    if (peers.length > 1 || at.some(x => !x.length)) return e(L(`${name} motorunun M+ ve M− uçlarının ikisi de aynı sürücüye bağlı olmalı.`, `Both leads of motor ${name}, M+ and M−, must go to the same controller.`))
+    // REV: "Brushed motors must be connected to the A and B wires"; a Talon FXS takes any two outputs (set in software).
+    return driver.id === 'spark_max' && at.flat().includes('c')
+      ? e(L(`${name} fırçalı bir motor; ${nameOf(p, peers[0]!)} üzerinde A ve B uçlarına bağlanmalı, C boş kalmalı.`, `${name} is a brushed motor; on ${nameOf(p, peers[0]!)} it goes to A and B, and C stays empty.`))
+      : []
+  }
   if (peers.length > 1) return e(L(`${name} motorunun fazları farklı sürücülere gidiyor (${peers.map(id => nameOf(p, id)).join(', ')}); üç faz da tek bir sürücüye bağlı olmalı.`, `The phases of motor ${name} go to different controllers (${peers.map(id => nameOf(p, id)).join(', ')}); all three must go to one controller.`))
   const loose = reach.filter(x => !x.at.length).map(x => x.phase.id.toUpperCase())
   if (loose.length) return e(L(`${name} motorunun ${loose.join(', ')} fazı sürücüye bağlı değil; üç faz da aynı sürücüye bağlı olmalı.`, `Phase ${loose.join(', ')} of motor ${name} is not connected to the controller; all three phases must go to the same controller.`))
@@ -473,11 +484,10 @@ const mpmTotal: Rule = ({ project: p, L }) => byRole(p, 'sub_pd').flatMap((n) =>
     : []
 })
 
-/** R701 one roboRIO controls the robot (a Systemcore is not legal in 2026); R702 the radio is the only way to talk to it. */
+/** R701 exactly one controller runs the robot (which one a season allows: `seasonLegality`); R702 the radio is the only way to talk to it. */
 const controlSystem: Rule = ({ project: p, L }) => [
   ...(byRole(p, 'controller').length > 1 ? [err('R701', L(`Robotta ${byRole(p, 'controller').length} ana kontrolcü var; robotu tek bir kontrolcü yönetir.`, `The robot has ${byRole(p, 'controller').length} main controllers; exactly one controls the robot.`), byRole(p, 'controller').map(n => n.id))] : []),
-  ...(isPreview(p) ? [warn('R701', L("Systemcore 2026 sezonunda resmi maçta kullanılamaz (R701 roboRIO ister); 2027'de tek yasal kontrolcüdür. Bu denetim 2027 önizlemesidir: kesin kurallar 9 Ocak 2027'deki kılavuzda (FIRST blogu, 17.11.2026).", 'Systemcore is not legal in official 2026 matches (R701 requires a roboRIO); in 2027 it is the only legal controller. This check is a 2027 preview: the final rules come with the manual on January 9, 2027 (FIRST blog, 2026-11-17).'), p.nodes.filter(n => catalog[n.device]?.legalFrom !== undefined).map(n => n.id))] : []),
-  ...(byRole(p, 'controller').length ? [] : [err('R701', L('roboRIO yok: robot tek bir roboRIO ile kontrol edilmeli.', 'No roboRIO: the robot is controlled by exactly one roboRIO.'))]),
+  ...(byRole(p, 'controller').length ? [] : [err('R701', L(`${controllerName(p)} yok: robot tek bir ${controllerName(p)} ile kontrol edilmeli.`, `No ${controllerName(p)}: the robot is controlled by exactly one ${controllerName(p)}.`))]),
   ...(byRole(p, 'radio').length ? [] : [err('R702', L('Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.', 'No radio: the robot may only communicate through the specified radio (VH-109).'))]),
 ]
 
@@ -488,11 +498,13 @@ const controlSystem: Rule = ({ project: p, L }) => [
 const ethernet: Rule = ({ project: p, nets, L }) => {
   const radios = byRole(p, 'radio')
   const injectors = byRole(p, 'poe_injector')
+  // The same port is printed RIO on the first radio and ROBOT on the V2.
+  const rio = [...new Set(radios.map(r => defOf(p, r.id)!.ports.find(x => x.id === 'rio')!.label))].join('/') || 'RIO'
   // Passive PoE damages whatever is not made for it (REV injector cable docs, Vivid-Hosting wiring guide).
   const misplugged = injectors.flatMap((i) => {
     const bad = p.wires.filter(w => [[w.from, w.to], [w.to, w.from]].some(([a, b]) =>
       same(a!, [i.id, 'poe']) && !(b![1] === 'rio' && defOf(p, b![0])?.role === 'radio')))
-    return bad.map(w => err('iyi-uygulama', L(`${nameOf(p, i.id)} PoE OUT fişi yalnız radyonun RIO portuna takılır; başka bir port ya da cihaz 12V'tan zarar görebilir.`, `The PoE OUT plug of ${nameOf(p, i.id)} goes only into the radio RIO port; the 12 V on it can damage any other port or device.`), [w.from[0], w.to[0]], [w.id]))
+    return bad.map(w => err('iyi-uygulama', L(`${nameOf(p, i.id)} PoE OUT fişi yalnız radyonun ${rio} portuna takılır; başka bir port ya da cihaz 12V'tan zarar görebilir.`, `The PoE OUT plug of ${nameOf(p, i.id)} goes only into the radio ${rio} port; the 12 V on it can damage any other port or device.`), [w.from[0], w.to[0]], [w.id]))
   })
   if (!radios.length) return misplugged
   return [...misplugged, ...p.nodes.flatMap((n) => {
@@ -503,17 +515,17 @@ const ethernet: Rule = ({ project: p, nets, L }) => {
     // The radio port the part's own cable reaches, directly or (RIO only) through a PoE injector (R703).
     const radioPort = () => ['rio', 'aux1', 'aux2'].find(x => radios.some(r => eth.some(q => wireBetween(p, [n.id, q.id], [r.id, x])
       || (x === 'rio' && injectors.some(i => wireBetween(p, [n.id, q.id], [i.id, 'data']) && injects(p, i.id, r.id))))))
-    if (def.legalFrom !== undefined) {
+    if (isNewController(def)) {
       const to = radioPort()
       if (to === 'rio') return []
       return to
-        ? [warn(previewTag(L), L(`${name} Ethernet ucu radyonun AUX portunda; RIO portunu kullan. 2026'da AUX yalnız v1.0 radyoda serbestti (R703), 2027 kuralı yayınlanmadı.`, `The Ethernet port of ${name} is on a radio AUX port; use the RIO port. In 2026 AUX was allowed only on a v1.0 radio (R703); the 2027 rule is not published.`), [n.id, ...radios.map(r => r.id)])]
-        : [err(previewTag(L), L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio RIO port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
+        ? [warn(previewTag(L), L(`${name} Ethernet ucu radyonun AUX portunda; ${rio} portunu kullan. 2026'da AUX yalnız v1.0 radyoda serbestti (R703), 2027 kuralı yayınlanmadı.`, `The Ethernet port of ${name} is on a radio AUX port; use the ${rio} port. In 2026 AUX was allowed only on a v1.0 radio (R703); the 2027 rule is not published.`), [n.id, ...radios.map(r => r.id)])]
+        : [err(previewTag(L), L(`${name} Ethernet ucu radyonun ${rio} portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio ${rio} port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
     }
     if (def.role === 'controller') {
       return radioPort() === 'rio'
         ? []
-        : [err('R703', L(`${name} Ethernet ucu radyonun RIO portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio RIO port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
+        : [err('R703', L(`${name} Ethernet ucu radyonun ${rio} portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio ${rio} port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
     }
     const reaches = eth.some(x => nets.ports(nets.of([n.id, x.id])).some(r => defOf(p, r[0])?.role === 'radio'))
     return reaches

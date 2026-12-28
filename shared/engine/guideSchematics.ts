@@ -3,14 +3,14 @@
 import { translator } from '../i18n'
 import type { Lang } from '../i18n'
 import { addNote, addWire, addZone, emptyProject, nodesInZone } from '../project'
-import type { PortRef, Project, ProjectNode } from '../project'
+import type { PortRef, Project, ProjectNode, Ruleset } from '../project'
 import { outgoingWires, setVirtual } from '../virtual'
 
 interface Opts { paired?: boolean; awg?: number; color?: string }
 
 /** Small builder: `node` places a part, `wire` adds a wire (and its pair) and throws when the project refuses it. */
-function builder(lang: Lang, name: string) {
-  let p: Project = { ...emptyProject(lang), name }
+function builder(lang: Lang, name: string, ruleset: Ruleset = '2026') {
+  let p: Project = { ...emptyProject(lang), name, ruleset }
   const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}) => {
     p = { ...p, nodes: [...p.nodes, { id, device, x, y, rotation: 0, ...extra }] }
   }
@@ -268,7 +268,7 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
  */
 export function competitionRobot(lang: Lang = 'tr'): Project {
   const L = translator(lang)
-  const b = builder(lang, L('Systemcore yarışma robotu', 'Systemcore competition robot'))
+  const b = builder(lang, L('Systemcore yarışma robotu', 'Systemcore competition robot'), '2027')
   const slots = { ...Object.fromEntries(['00', '01', '02', '03', '10', '11', '12', '13'].map(n => [`ch${n}`, 40])),
     ...Object.fromEntries(['09', '20', '21', '22', '23'].map(n => [`ch${n}`, 10])) }
   // Middle: power and control.

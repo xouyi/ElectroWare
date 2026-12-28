@@ -6,8 +6,10 @@ import { cancoder } from './devices/cancoder'
 import { canivore } from './devices/canivore'
 import { candle } from './devices/candle'
 import { canrange } from './devices/canrange'
+import { cim } from './devices/cim'
 import { irBreakBeam } from './devices/ir_break_beam'
 import { jetsonOrinNano } from './devices/jetson_orin_nano'
+import { koors40Can } from './devices/koors40_can'
 import { krakenX44 } from './devices/kraken_x44'
 import { krakenX60 } from './devices/kraken_x60'
 import { lasercan } from './devices/lasercan'
@@ -28,15 +30,18 @@ import { pdp2 } from './devices/pdp2'
 import { pigeon2 } from './devices/pigeon2'
 import { poeInjector } from './devices/poe_injector'
 import { radio } from './devices/radio'
+import { radioV2 } from './devices/radio_v2'
 import { raspberryPi5 } from './devices/raspberry_pi_5'
 import { revColorV3 } from './devices/rev_color_v3'
 import { revMagneticLimit } from './devices/rev_magnetic_limit'
 import { roborio } from './devices/roborio'
 import { rsl } from './devices/rsl'
 import { sparkFlex } from './devices/spark_flex'
+import { sparkLite } from './devices/spark_lite'
 import { sparkMax } from './devices/spark_max'
 import { systemcore } from './devices/systemcore'
 import { talonFxs } from './devices/talon_fxs'
+import { thriftyPowerhub } from './devices/thrifty_powerhub'
 import { throughBoreEncoder } from './devices/through_bore_encoder'
 import { vrm } from './devices/vrm'
 import { wago, wagoFamily } from './devices/wago'
@@ -54,9 +59,9 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
   d.role === 'junction' || d.role === 'terminator' ? 'connection' : d.category
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
-  [battery, mainBreaker, pdh, pdp2, vrm, mpm, roborio, systemcore, radio, poeInjector, rsl, canivore, krakenX60, krakenX44, sparkMax, neo, neo550,
+  [battery, mainBreaker, pdh, pdp2, thriftyPowerhub, vrm, mpm, roborio, systemcore, radio, radioV2, poeInjector, rsl, canivore, krakenX60, krakenX44, sparkMax, sparkLite, neo, neo550,
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
-    mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion,
+    mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion, koors40Can, cim,
     zincV, raspberryPi5, orangePi5, jetsonOrinNano, arducamOv9281]
     .map(d => [d.id, d]),
 )

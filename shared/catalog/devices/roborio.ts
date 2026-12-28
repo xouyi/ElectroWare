@@ -37,6 +37,7 @@ export const roborio: DeviceDef = {
   height: 18,
   image: '/devices/roborio.webp',
   role: 'controller',
+  legalUntil: 2026,
   canTermination: 'fixed',
   // Port x/y measured from public/devices/roborio.webp (1 cell = 1024 / 18 px); conductor order from the sources above.
   ports: [
