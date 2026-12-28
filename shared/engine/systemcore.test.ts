@@ -21,25 +21,25 @@ const wire = (p: Project, a: PortRef, b: PortRef, paired = false) => {
 }
 const both = (p: Project, a: string, as: string, b: string, bs: string) =>
   ['h', 'l'].reduce((q, s) => wire(q, [a, `can_${s}${as}`], [b, `can_${s}${bs}`]), p)
-/** Findings besides the season notice every Systemcore robot gets. */
-const rest = (p: Project) => validate(p).filter(f => !(f.rule === 'R701' && f.severity === 'warning'))
+const rest = (p: Project) => validate(p)
 const fed = (p: Project, src: PortRef, neg: PortRef) =>
   wire(wire(dropWire(dropWire(p, ['pdh', 'ch20_pos'], ['sc', 'pos']), ['pdh', 'ch20_neg'], ['sc', 'neg']), src, ['sc', 'pos']), neg, ['sc', 'neg'])
 
-test('the Systemcore robot has only the season notice, and it does not block', () => {
-  const p = systemcoreRobot()
-  expect(rest(p)).toEqual([])
-  const f = validate(p)
+test('the Systemcore robot passes as a 2027 project; as a 2026 one it gets only the season notice, which does not block', () => {
+  const p = systemcoreRobot(), old = (lang?: 'en') => ({ ...systemcoreRobot(lang), ruleset: '2026' as const })
+  expect(p.ruleset).toBe('2027')
+  expect(validate(p)).toEqual([])
+  const f = validate(old())
   expect(f.map(x => [x.severity, x.rule, x.nodeIds])).toEqual([['warning', 'R701', ['sc']]])
   expect(f[0]!.message).toContain('2026')
-  expect(validate(systemcoreRobot('en'), 'en')[0]!.message).toContain('not legal in official 2026 matches')
+  expect(validate(old('en'), 'en')[0]!.message).toContain('not legal in official 2026 matches')
   expect(p.wires.every(w => !w.waypoints.length)).toBe(true)
   expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
 })
 
-test.each(['tr', 'en'] as const)('the competition robot (%s) has only the season notice, lights its strip and lays out', (lang) => {
+test.each(['tr', 'en'] as const)('the competition robot (%s) passes, lights its strip and lays out', (lang) => {
   const p = competitionRobot(lang)
-  expect(validate(p, lang).map(x => [x.severity, x.rule, x.nodeIds])).toEqual([['warning', 'R701', ['sc']]])
+  expect(validate(p, lang)).toEqual([])
   expect([...litStrips(p)]).toEqual(['strip'])
   expect(routeAll(p).size).toBe(p.wires.filter(w => !w.virtual).length)
   expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
@@ -48,7 +48,7 @@ test.each(['tr', 'en'] as const)('the competition robot (%s) has only the season
 test('a roboRIO robot gets no season notice', () => { expect(validate(referenceRobot())).toEqual([]) })
 
 test('a roboRIO and a Systemcore together break R701', () => {
-  const f = validate(add(systemcoreRobot(), ['rio', 'roborio'])).filter(x => x.rule === 'R701' && x.severity === 'error')
+  const f = validate(add(systemcoreRobot(), ['rio', 'roborio'])).filter(x => x.rule === 'R701 (2026)' && x.severity === 'error')
   expect(f).toHaveLength(1)
   expect(f[0]!.nodeIds.sort()).toEqual(['rio', 'sc'])
 })
@@ -91,7 +91,7 @@ describe('Ethernet and RSL', () => {
     expect(f.map(x => x.rule)).toEqual([PREVIEW])
     expect(f[0]!.message).toContain('Systemcore RSL portunun + ucunu')
     // The jumper is a rule about the lamp itself.
-    expect(rest(dropWire(systemcoreRobot(), ['rsl', 'la'], ['rsl', 'lb'])).map(x => x.rule)).toEqual(['R709'])
+    expect(rest(dropWire(systemcoreRobot(), ['rsl', 'la'], ['rsl', 'lb'])).map(x => x.rule)).toEqual(['R709 (2026)'])
   })
 })
 

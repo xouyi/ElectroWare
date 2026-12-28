@@ -12,7 +12,7 @@ import type { Ctx, Finding, Rule } from '../validate'
 import type { Nets } from '../nets'
 import { wireColorName } from '../../wire'
 import type { Lang, Tr } from '../../i18n'
-import { controllerName, isPreview, previewTag, usbAttached } from './can'
+import { controllerName, isNewController, isPreview, onSystemcore, previewTag, usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
 const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
@@ -60,7 +60,7 @@ const railVolts = (p: Project, r: PortRef): number | undefined =>
   defOf(p, r[0])?.role !== 'controller' ? undefined : /^dio\d+_5v$/.test(r[1]) ? 5 : /^(io|i2c)\d+_3v3$/.test(r[1]) ? 3.3 : undefined
 const railOn = ({ project: p, nets }: Ctx, id: string, port: string) => nets.ports(nets.of([id, port])).map(r => railVolts(p, r)).find(v => v !== undefined)
 /** The controller's sensor header in messages. */
-const header = (p: Project) => isPreview(p)
+const header = (p: Project) => onSystemcore(p)
   ? { name: 'Systemcore Smart I/O', plus: '+ (3.3V)', minus: '-' }
   : { name: 'roboRIO DIO', plus: '5V', minus: 'GND' }
 const colorName = (c: string, L: Tr) => wireColorName(c, L('tr', 'en') as Lang).toLocaleLowerCase(L('tr', 'en'))
@@ -110,7 +110,7 @@ const supply: Rule = (ctx) => {
     const pos = def?.ports.find(x => x.kind === 'power_pos')
     if (!def || !pos || NOT_LOADS.has(def.role)) continue
     const neg = def.ports.find(x => x.kind === 'power_neg')
-    const preview = def.legalFrom !== undefined
+    const preview = isNewController(def)
     const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' || def.role === 'poe_injector' ? 'R617' : 'R610'
     const name = nameOf(p, n.id)
     if (mainNets.has(nets.of([n.id, pos.id]))) {
@@ -242,7 +242,7 @@ const reversed: Rule = (ctx) => {
 const signalLight: Rule = ({ project: p, nets, L }) => {
   const rsls = byRole(p, 'rsl'), rios = byRole(p, 'controller')
   const ctl = controllerName(p), preview = isPreview(p)
-  const [plus, minus] = preview ? ['+', '-'] : ['S', 'GND']
+  const [plus, minus] = onSystemcore(p) ? ['+', '-'] : ['S', 'GND']
   if (!rsls.length) return [err('R709', L(`RSL (robot sinyal lambası) yok; en az bir RSL ${ctl} RSL portuna bağlı olmalı.`, `No RSL (robot signal light); at least one RSL must be connected to the ${ctl} RSL port.`))]
   const out: Finding[] = []
   if (rsls.length > 2) out.push(err('R709', L(`Robotta ${rsls.length} RSL var; en çok iki olabilir.`, `The robot has ${rsls.length} RSLs; there may be at most two.`), rsls.map(n => n.id)))
@@ -473,11 +473,10 @@ const mpmTotal: Rule = ({ project: p, L }) => byRole(p, 'sub_pd').flatMap((n) =>
     : []
 })
 
-/** R701 one roboRIO controls the robot (a Systemcore is not legal in 2026); R702 the radio is the only way to talk to it. */
+/** R701 exactly one controller runs the robot (which one a season allows: `seasonLegality`); R702 the radio is the only way to talk to it. */
 const controlSystem: Rule = ({ project: p, L }) => [
   ...(byRole(p, 'controller').length > 1 ? [err('R701', L(`Robotta ${byRole(p, 'controller').length} ana kontrolcü var; robotu tek bir kontrolcü yönetir.`, `The robot has ${byRole(p, 'controller').length} main controllers; exactly one controls the robot.`), byRole(p, 'controller').map(n => n.id))] : []),
-  ...(isPreview(p) ? [warn('R701', L("Systemcore 2026 sezonunda resmi maçta kullanılamaz (R701 roboRIO ister); 2027'de tek yasal kontrolcüdür. Bu denetim 2027 önizlemesidir: kesin kurallar 9 Ocak 2027'deki kılavuzda (FIRST blogu, 17.11.2026).", 'Systemcore is not legal in official 2026 matches (R701 requires a roboRIO); in 2027 it is the only legal controller. This check is a 2027 preview: the final rules come with the manual on January 9, 2027 (FIRST blog, 2026-11-17).'), p.nodes.filter(n => catalog[n.device]?.legalFrom !== undefined).map(n => n.id))] : []),
-  ...(byRole(p, 'controller').length ? [] : [err('R701', L('roboRIO yok: robot tek bir roboRIO ile kontrol edilmeli.', 'No roboRIO: the robot is controlled by exactly one roboRIO.'))]),
+  ...(byRole(p, 'controller').length ? [] : [err('R701', L(`${controllerName(p)} yok: robot tek bir ${controllerName(p)} ile kontrol edilmeli.`, `No ${controllerName(p)}: the robot is controlled by exactly one ${controllerName(p)}.`))]),
   ...(byRole(p, 'radio').length ? [] : [err('R702', L('Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.', 'No radio: the robot may only communicate through the specified radio (VH-109).'))]),
 ]
 
@@ -503,7 +502,7 @@ const ethernet: Rule = ({ project: p, nets, L }) => {
     // The radio port the part's own cable reaches, directly or (RIO only) through a PoE injector (R703).
     const radioPort = () => ['rio', 'aux1', 'aux2'].find(x => radios.some(r => eth.some(q => wireBetween(p, [n.id, q.id], [r.id, x])
       || (x === 'rio' && injectors.some(i => wireBetween(p, [n.id, q.id], [i.id, 'data']) && injects(p, i.id, r.id))))))
-    if (def.legalFrom !== undefined) {
+    if (isNewController(def)) {
       const to = radioPort()
       if (to === 'rio') return []
       return to

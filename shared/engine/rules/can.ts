@@ -21,12 +21,16 @@ const finding = (severity: Finding['severity'], message: string, nodeIds: string
 const canPorts = (d: DeviceDef | undefined, kind: 'can_h' | 'can_l') => (d?.ports ?? []).filter(x => x.kind === kind)
 const hasCanWire = (p: Project, id: string) => p.wires.some(w => [w.from, w.to].some(r => r[0] === id && /^can_[hl]/.test(r[1])))
 
-/** What the robot's controller is called in messages: "roboRIO" (also when there is none) or "Systemcore". */
-export const controllerName = (p: Project): string => p.nodes.map(n => catalog[n.device]).find(d => d?.role === 'controller')?.name.split(' ')[0] ?? 'roboRIO'
+/** What the robot's controller is called in messages: "roboRIO" or "Systemcore"; with none placed, the one the season asks for. */
+export const controllerName = (p: Project): string => p.nodes.map(n => catalog[n.device]).find(d => d?.role === 'controller')?.name.split(' ')[0] ?? (p.ruleset === '2027' ? 'Systemcore' : 'roboRIO')
 /** Tag of a finding taken from 2027 blog posts and vendor docs: the 2027 manual has no published rule numbers yet. */
 export const previewTag = (L: Tr) => L('2027 önizlemesi', '2027 preview')
-/** The robot runs on a controller that the 2026 manual does not cover, so 2026 rule numbers do not fit its wiring. */
-export const isPreview = (p: Project) => p.nodes.some(n => catalog[n.device]?.legalFrom !== undefined)
+/** A robot controller of the 2027 control system (Systemcore), not covered by the 2026 manual. */
+export const isNewController = (d: DeviceDef | undefined) => d?.role === 'controller' && d.legalFrom !== undefined
+/** The robot runs on a Systemcore: its headers and terminals differ from a roboRIO's. */
+export const onSystemcore = (p: Project) => p.nodes.some(n => isNewController(catalog[n.device]))
+/** 2026 rule numbers do not fit this robot's control wiring: a 2027 project, or a Systemcore in a 2026 one. */
+export const isPreview = (p: Project) => p.ruleset === '2027' || onSystemcore(p)
 
 /** The `usb` lead of a part reaches a USB port (not just any signal pin) of a host: by default the controller only (CANivore, R717). */
 export const usbAttached = (p: Project, nets: Nets, id: string, hosts: DeviceDef['role'][] = ['controller']) =>

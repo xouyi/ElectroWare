@@ -61,8 +61,10 @@ export interface DeviceDef {
     | 'converter' | 'coprocessor' | 'usb_camera' | 'poe_injector'
   /** Output port groups of a part that is itself fed from the PD: their voltage and current limit in amps. */
   outputs?: { group: string; volts: number; maxAmps: number }[]
-  /** First FRC season (year) a robot controller is legal in, when that is after the project's ruleset. */
+  /** First FRC season (year) the part is legal in, when that is after 2026. */
   legalFrom?: number
+  /** Last FRC season (year) the part is legal in, when a later one is announced to drop it. */
+  legalUntil?: number
   canTermination?: 'fixed' | 'switch'
   /** Caption per port `group`, drawn beside the group on a body without an image (default: from the port labels). */
   groupLabels?: Record<string, string>
