@@ -41,6 +41,9 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   core power and control page, and an electrical checklist to tick by pen. The page footer needs Chrome or Edge 131+.
 - **Connections**: a table of every part with its CAN ID, the channel and fuse that feed it, and where each of its
   wires goes; search it, click a part to find it on the canvas. A legend on the canvas names the wire colours.
+- **Battery**: enter each motor's supply current limit and see the estimated battery voltage, whether the robot browns
+  out (below 6.75 V), and the wires that lose the most. It takes every running motor at its limit at once; breaker,
+  connector and motor phase losses are not included.
 - **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
   channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
@@ -96,7 +99,7 @@ Dependencies point one way: app -> engine -> catalog.
 - `shared/catalog/` — pure device data. One file per device in `devices/`: size in grid cells, ports (kind,
   position, accepted AWG range), fuse slots, internal connections, printed labels. `types.ts` documents every field.
 - `shared/engine/` — pure TypeScript validation. `nets.ts` builds electrical nets from wires and internal
-  connections, `power.ts` traces each power distribution channel to its loads, `rules/` holds the power and CAN
+  connections, `power.ts` traces each power distribution channel to its loads, `estimate.ts` estimates battery sag and wire loss, `rules/` holds the power and CAN
   rules, `validate.ts` runs them and returns findings. `fixtures.ts` has a reference robot that passes every rule.
 - `shared/*.ts` — project model and parsing (`project.ts`), orthogonal wire routing and editing (`route.ts`,
   `routeAll.ts` with the layout metrics, `wireEdit.ts`, `splice.ts`), group move/copy/paste/align (`group.ts`), undo history, parts list and CSV (`bom.ts`), build guide
@@ -156,6 +159,9 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
   Jetson Orin Nano ve USB kamera. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir.
 - **Sezon**: her proje 2026 ya da 2027'ye göre denetlenir (bulguların üstündeki düğmeler). 2027, FIRST'ün duyurduklarının
   önizlemesidir: tek yasal kontrolcü Systemcore, en çok 18 motor, yeni onaylanan parçalar. Kesin kılavuz 9 Ocak 2027'de.
+- **Akü**: her motorun besleme akım sınırını gir; tahmini akü gerilimini, robotun brownout yaşayıp yaşamayacağını
+  (6,75 V altı) ve en çok kaybettiren kabloları gösterir. Çalışan bütün motorları aynı anda sınırda sayar; sigorta,
+  konnektör ve motor fazı kayıpları dahil değildir.
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
   dosyasını indir.

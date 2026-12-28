@@ -247,3 +247,15 @@ describe('dragging a wire end elsewhere', () => {
     expect(moveEnd(open, lead.id, end, ['sm1', 'pos'])!.wires.find(w => w.id === lead.id)![end]).toEqual(['sm1', 'pos'])
   })
 })
+
+test('a measured length belongs to the whole wire: cutting or joining it drops the figure', () => {
+  const base = referenceRobot()
+  const p = { ...base, wires: base.wires.map(w => ({ ...w, lengthMm: 900 })) }
+  const w = wire(p, ['pdh', 'ch00_pos'], ['kr1', 'pos'])
+  const line = lineOf(p, w)
+  const cut = spliceWire(p, w.id, line, mid(line))!
+  const halves = cut.project.wires.filter(x => cut.wireIds.includes(x.id))
+  expect(halves.map(x => x.lengthMm)).toEqual([undefined, undefined])
+  const measured = { ...cut.project, wires: cut.project.wires.map(x => ({ ...x, lengthMm: 450 })) }
+  expect(wire(removeJoining(measured, cut.nodeId), ['pdh', 'ch00_pos'], ['kr1', 'pos']).lengthMm).toBeUndefined()
+})

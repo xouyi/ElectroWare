@@ -24,6 +24,10 @@ export interface ProjectNode {
   leds?: number
   /** Slot id -> installed fuse amps. */
   slots?: Record<string, number>
+  /** Supply (battery-side) current limit of a motor controller in amps, for the battery estimate (engine/estimate.ts). */
+  supplyAmps?: number
+  /** Not running at the moment being estimated: counts no current. */
+  idle?: boolean
 }
 
 export interface Wire {
@@ -35,7 +39,14 @@ export interface Wire {
   waypoints: [number, number][]
   /** Drawn as a stub and a tag at each end, not as a path (shared/virtual.ts); electrically an ordinary wire. */
   virtual?: boolean
+  /** Length measured on the robot; without it lengths come from the drawing (wireMm in bom.ts). */
+  lengthMm?: number
 }
+
+/** The battery as the estimate sees it: open-circuit voltage, internal resistance, and what draws current besides motors. */
+export interface BatteryModel { volts: number; milliohms: number; otherAmps: number }
+/** Accepted [min, max] of the values typed into the battery estimate. */
+export const ESTIMATE_LIMITS = { volts: [6, 15], milliohms: [1, 200], otherAmps: [0, 100], supplyAmps: [0, 400], lengthMm: [1, 50_000] } as const
 
 /** A named rectangle (cells) that groups parts on the canvas, e.g. a subsystem. It has no electrical meaning. */
 export interface Zone {
@@ -89,6 +100,7 @@ export interface Project {
   wires: Wire[]
   zones?: Zone[]
   notes?: Note[]
+  battery?: BatteryModel
 }
 
 export const emptyProject = (lang: Lang = 'tr'): Project => ({ version: 1, name: translator(lang)('Yeni proje', 'New project'), ruleset: '2026', nodes: [], wires: [] })
@@ -104,6 +116,7 @@ export const newNodeId = (p: Project) => {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isRef = (v: unknown): v is PortRef => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string'
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+const inLimits = (key: keyof typeof ESTIMATE_LIMITS, v: unknown) => isNum(v) && (v as number) >= ESTIMATE_LIMITS[key][0] && (v as number) <= ESTIMATE_LIMITS[key][1]
 // The colour goes into style values (var(--color-wire-<id>)), so only palette ids are accepted.
 const isWireColor = (v: unknown) => WIRE_COLORS.some(c => c.id === v)
 
@@ -124,6 +137,8 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
     if ((n.label !== undefined && typeof n.label !== 'string')
       || (n.canId !== undefined && !(Number.isInteger(n.canId) && (n.canId as number) >= 0 && (n.canId as number) <= 62))
       || (n.termination !== undefined && typeof n.termination !== 'boolean')
+      || (n.supplyAmps !== undefined && !inLimits('supplyAmps', n.supplyAmps))
+      || (n.idle !== undefined && typeof n.idle !== 'boolean')
       || (n.leds !== undefined && !(Number.isInteger(n.leds) && (n.leds as number) >= 1 && (n.leds as number) <= MAX_LEDS))) throw new Error(L(`Geçersiz parça alanı: ${n.id}`, `Invalid part field: ${n.id}`))
     if (n.slots !== undefined) {
       const ids = new Set((def.slots ?? []).map(s => s.id))
@@ -145,12 +160,17 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
   const hasPort = (r: PortRef) => !!defs.get(r[0])?.ports.some(p => p.id === r[1])
   for (const w of wires) {
     if (!isObj(w) || typeof w.id !== 'string' || !isRef(w.from) || !isRef(w.to) || !isNum(w.awg)
-      || !isWireColor(w.color) || !Array.isArray(w.waypoints)) throw new Error(L('Geçersiz kablo kaydı.', 'Invalid wire record.'))
+      || !isWireColor(w.color) || !Array.isArray(w.waypoints)
+      || (w.lengthMm !== undefined && !inLimits('lengthMm', w.lengthMm))) throw new Error(L('Geçersiz kablo kaydı.', 'Invalid wire record.'))
     if (!w.waypoints.every(q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]))) throw new Error(L(`Geçersiz yol noktası: ${w.id}`, `Invalid corner point: ${w.id}`))
     if (wireIds.has(w.id)) throw new Error(L(`Yinelenen kablo kimliği: ${w.id}`, `Duplicate wire id: ${w.id}`))
     wireIds.add(w.id)
     if (typeof w.virtual !== 'boolean') delete w.virtual
     if (!hasPort(w.from) || !hasPort(w.to)) throw new Error(L(`Kablo olmayan bir pine bağlı: ${w.id}`, `Wire connected to a pin that does not exist: ${w.id}`))
+  }
+  if (input.battery !== undefined) {
+    const b = input.battery
+    if (!isObj(b) || !(['volts', 'milliohms', 'otherAmps'] as const).every(k => inLimits(k, b[k]))) throw new Error(L('Geçersiz akü kaydı.', 'Invalid battery record.'))
   }
   if (input.zones !== undefined) {
     if (!Array.isArray(input.zones) || input.zones.length > ZONE_MAX) throw new Error(L('Geçersiz alan listesi.', 'Invalid zone list.'))
