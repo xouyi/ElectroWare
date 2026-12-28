@@ -294,7 +294,7 @@ function defaults(a: PortDef, b: PortDef): { awg: number; color: string } {
   if (p.kind === 'power_neg') return { awg: big ? 6 : 12, color: 'black' }
   if (p.kind === 'can_h') return { awg: 22, color: 'yellow' }
   if (p.kind === 'can_l') return { awg: 22, color: 'green' }
-  if (p.kind === 'motor_phase') return { awg: 12, color: ({ a: 'red', b: 'black', c: 'white' } as Record<string, string>)[p.id] ?? 'white' }
+  if (p.kind === 'motor_phase') return { awg: 12, color: ({ a: 'red', b: 'black', c: 'white', m_pos: 'red', m_neg: 'black' } as Record<string, string>)[p.id] ?? 'white' }
   return { awg: 22, color: 'white' }
 }
 

@@ -1,6 +1,6 @@
 # ElectroWare
 
-Draw your FRC robot's electrical system in the browser, check it against the 2026 game manual and follow a step-by-step
+Draw your FRC robot's electrical system in the browser, check it against the 2026 game manual or the rules announced for 2027, and follow a step-by-step
 build guide on your phone next to the robot. No login, no server. English and Turkish.
 
 [Türkçe](#türkçe)
@@ -29,8 +29,10 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   PoE injector) and RSL power,
   Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5, Orange Pi 5 or
   Jetson Orin Nano, USB camera), plus good-practice advice. One click fits suggested fuses.
-  Robots with a **Systemcore** get a 2027 preview: it is not legal in official 2026 matches, and the 2027 manual is not out
-  yet, so those checks cite FIRST, WPILib and Limelight instead of a rule number.
+- **Season**: each project is checked for 2026 or 2027 (the switch above the findings; new projects start in 2026). 2027 is a preview of
+  what FIRST has announced: Systemcore as the only controller, at most 18 motors, and the newly approved parts. Announced changes a
+  drawing cannot show (no relays, no original Talon or Victor SP…) are listed there and on the printed checklist. Rules
+  taken over from 2026 keep their number, marked `(2026)`, until the 2027 manual comes out on 2027-01-09.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
   Markdown download.
 - **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), all under **Export**; the project (JSON) under **File**.
@@ -112,7 +114,7 @@ One new file plus one image; the tests pick it up by themselves.
      `can_h…` / `can_l…`;
    - `description` (what it is) and `hint` (how it is wired) in Turkish, plus `descriptionEn` and `hintEn`, at most
      240 characters each;
-   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalFrom` (a controller of a later season),
+   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalFrom` / `legalUntil` (seasons), `brushed`,
      `slots` (fused channels), `internal`
      (connected terminals), `supply` (volts), `canTermination`.
 
@@ -144,8 +146,9 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
 - **İzole et**: parça ya da alan seçip `I`'ya bas (ya da sağ tıkla): onlar, kabloları ve karşı uçlar parlak kalır,
   gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5, Orange Pi 5 ya da
-  Jetson Orin Nano ve USB kamera. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir. **Systemcore**'lu robotlar için 2027
-  önizlemesi verir (2026 resmi maçlarında kullanılamaz; 2027 kılavuzu henüz yayınlanmadı).
+  Jetson Orin Nano ve USB kamera. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir.
+- **Sezon**: her proje 2026 ya da 2027'ye göre denetlenir (bulguların üstündeki düğmeler). 2027, FIRST'ün duyurduklarının
+  önizlemesidir: tek yasal kontrolcü Systemcore, en çok 18 motor, yeni onaylanan parçalar. Kesin kılavuz 9 Ocak 2027'de.
 - **Rehber**: montajı sırayla anlatır; yazdırılır ya da Markdown olarak indirilir.
 - **Son projeler**: son 8 proje yalnız bu tarayıcıda saklanır (**Dosya** menüsü); gerçek yedek için proje (JSON)
   dosyasını indir.
@@ -179,17 +182,20 @@ of these manufacturers or by *FIRST*.
 | 120A Main Circuit Breaker (`main_breaker.webp`) | Bussmann Series 180 datasheet | Own illustration |
 | REV Power Distribution Hub (`pdh.webp`) | REV Robotics product photo (REV-11-1850) | Vendor photo, markings removed |
 | CTRE Power Distribution Panel 2.0 (`pdp2.webp`) | CTR Electronics product page photos | Own illustration |
+| Thrifty PowerHub (`thrifty_powerhub.webp`) | The Thrifty Bot TTB-0375 drawing and product photo | Own illustration |
 | REV Mini Power Module (`mpm.webp`) | REV Robotics product photo (REV-11-1956) | Vendor photo, markings removed |
 | CTRE Voltage Regulator Module (`vrm.webp`) | CTR Electronics VRM User's Guide, section 1 photo | Vendor photo, printed text removed |
 | roboRIO 2.0 (`roborio.webp`) | NI roboRIO 2.0 user manual figures and product photo | Illustration based on the vendor photo |
 | Limelight Systemcore (`systemcore.webp`) | Limelight Vision STEP model (`SYSTEMCORE_SIMPLIFIED_STEP`) | Render from vendor CAD, logos removed |
 | Vivid-Hosting VH-109 Radio (`radio.webp`) | Vivid-Hosting STEP model | Render from vendor CAD |
+| Vivid-Hosting VH-109 Radio V2 (`radio_v2.webp`) | WestCoast Products renders | Own illustration |
 | WCP PoE Injector Cable (`poe_injector.webp`) | None (no drawing published) | Own illustration |
 | Robot Signal Light (`rsl.webp`) | WPILib Allen-Bradley RSL photo | Drawn from the photo, lens recoloured |
 | CTRE CANivore (`canivore.webp`) | CTR Electronics CANivore User's Guide, section 1.1 photo | Vendor photo, printing removed |
 | Kraken X60 (`kraken_x60.webp`) | WestCoast Products rear-end render | Vendor render, markings removed |
 | Kraken X44 (`kraken_x44.webp`) | WestCoast Products wiring-page render | Vendor render |
 | SPARK MAX (`spark_max.webp`) | REV Robotics power connection figure | Vendor figure, text removed |
+| SPARK Lite (`spark_lite.webp`) | REV Robotics REV-11-3350 drawing | Own illustration |
 | SPARK Flex (`spark_flex.webp`) | REV Robotics product photo (REV-11-2159) | Vendor photo, wire stubs removed |
 | NEO Brushless Motor V1.1 (`neo.webp`) | REV Robotics dimensions and product photo | Own illustration |
 | NEO 550 (`neo_550.webp`) | REV Robotics STEP model (REV-21-1651) | Render from vendor CAD |
@@ -217,3 +223,5 @@ of these manufacturers or by *FIRST*.
 | REV Color Sensor V3 (`rev_color_v3.webp`) | REV datasheet | Own illustration |
 | CTRE Talon FXS (`talon_fxs.webp`) | CTR Electronics Talon FXS User's Guide | Own illustration |
 | CTRE Minion (`minion.webp`) | Published body size | Own illustration |
+| AndyMark Koors40 CAN (`koors40_can.webp`) | AndyMark product photo | Own illustration |
+| CIM Motor (`cim.webp`) | CIM motor drawing (dimensions) | Own illustration |

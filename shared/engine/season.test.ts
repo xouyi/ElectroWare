@@ -72,3 +72,32 @@ test('the printed checklist lists what a drawing cannot show, for 2027 only', ()
   expect(items('2027')).toEqual(expect.arrayContaining(eye))
   expect(items('2026').filter(i => eye.includes(i))).toEqual([])
 })
+
+describe('brushed motors', () => {
+  const on = (controller: string, motor: string) => {
+    const p = deviceRobot(motor, controller)
+    return validate(p).filter(f => f.severity === 'error').map(f => f.message)
+  }
+  test('a CIM runs from a brushed controller or from A and B of a SPARK MAX', () => {
+    expect(on('koors40_can', 'cim')).toEqual([])
+    expect(on('spark_max', 'cim')).toEqual([])
+    const p = deviceRobot('cim', 'spark_max')
+    const onC = { ...p, wires: p.wires.map(w => (w.from[0] === 'ctl' && w.from[1] === 'b' ? { ...w, from: ['ctl', 'c'] as [string, string] } : w)) }
+    expect(validate(onC).filter(f => f.severity === 'error').map(f => f.message)).toEqual([expect.stringContaining('A ve B uçlarına')])
+  })
+  test('one lead left off is an error; a brushless motor on a brushed controller too', () => {
+    const p = deviceRobot('cim', 'koors40_can')
+    const loose = { ...p, wires: p.wires.filter(w => w.from[1] !== 'm_neg' && w.to[1] !== 'm_neg') }
+    expect(validate(loose).some(f => f.severity === 'error' && f.message.includes('M+ ve M−'))).toBe(true)
+    const q = { ...p, nodes: p.nodes.map(n => (n.device === 'cim' ? { ...n, device: 'neo' } : n)), wires: p.wires.map(w => (w.to[1] === 'm_pos' ? { ...w, to: [w.to[0], 'a'] as [string, string] } : w.to[1] === 'm_neg' ? { ...w, to: [w.to[0], 'b'] as [string, string] } : w)) }
+    expect(validate(q).some(f => f.severity === 'error' && f.message.includes('yalnız fırçalı motor sürer'))).toBe(true)
+  })
+})
+
+test('radio messages name the port as printed on the radio in use', () => {
+  for (const [device, port] of [['radio', 'RIO'], ['radio_v2', 'ROBOT']] as const) {
+    const p = deviceRobot(device)
+    const cut = { ...p, wires: p.wires.filter(w => w.to[1] !== 'rio' && w.from[1] !== 'rio') }
+    expect(validate(cut).find(f => f.rule === 'R703')!.message).toContain(`radyonun ${port} portuna`)
+  }
+})
