@@ -1,7 +1,7 @@
 // "Subsystem sheets": the robot cut into one printable page per zone, plus core and checklist pages. Pure: the app only
 // draws what comes out of here. A page project may hold virtual wires whose far end is not on the page (see `stubs`).
 import { wireTotals } from './bom'
-import { catalog, paletteGroup, shortOf } from './catalog'
+import { AIR_ROLES, catalog, paletteGroup, shortOf } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
 import { isNewController } from './engine/rules/can'
@@ -35,7 +35,7 @@ const STACK_GAP = 4
 
 const roleOf = (n: ProjectNode) => catalog[n.device]?.role
 const isHub = (n: ProjectNode) => roleOf(n) === 'controller' || roleOf(n) === 'pd'
-const isFeeder = (n: ProjectNode) => ['sub_pd', 'regulator', 'converter'].includes(roleOf(n) ?? '')
+const isFeeder = (n: ProjectNode) => ['sub_pd', 'regulator', 'converter', 'pneumatics', 'servo_power'].includes(roleOf(n) ?? '')
 
 /** The page's copy of the project: `parts` placed, wires with both ends there drawn, the others virtual. */
 function pageProject(p: Project, nodes: ProjectNode[], wires: Wire[], zone: Zone | undefined, lang: Lang): Pick<Sheet, 'project' | 'wires' | 'stubs'> {
@@ -175,6 +175,11 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
     rule(L('Kontrolcü gücü kendine ayrılmış kanalda', 'Controller power on its dedicated channel'), ...(preview ? [] : ['R615'])),
     L("Sensörlerin 5 V hattında kısa devre yok", 'Sensors’ 5 V not shorted'),
     L("LED'ler regüle 5 V'tan besleniyor", 'LEDs on a regulated 5 V supply'),
+    ...(p.nodes.some(n => AIR_ROLES.includes(roleOf(n))) ? [
+      L('Emniyet valfi 125 psi, kompresör ~120 psi’de duruyor, çalışma basıncı en çok 60 psi', 'Relief valve at 125 psi, compressor stops at ~120 psi, working pressure 60 psi at most'),
+      L('Tahliye vanası kolay ulaşılır; açılınca bütün basınç boşalıyor', 'Vent valve easy to reach; opening it releases all pressure'),
+      L('Solenoid gerilimi (12V/24V) modülde ve valflerde aynı', 'Solenoid voltage (12V/24V) the same on the module and the valves'),
+    ] : []),
     L('Kablolar bağlanmış ve hareketli parçalardan uzak', 'Wires tied down and clear of moving parts'),
     ...(p.zones ?? []).map(z => L(`${z.name}: tam hareket boyunca kablolar serbest`, `${z.name}: wires clear through full travel`)),
     L('Yazılım sürümleri ve CAN ID\'leri not edildi', 'Firmware and CAN IDs noted'),

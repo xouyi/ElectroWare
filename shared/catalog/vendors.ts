@@ -48,6 +48,16 @@ const VENDORS: Record<string, string> = {
   orange_pi_5: 'Orange Pi',
   jetson_orin_nano: 'NVIDIA',
   arducam_ov9281: 'Arducam',
+  pcm: 'CTR Electronics',
+  ph: 'REV Robotics',
+  compressor: 'VIAIR',
+  pressure_switch: 'Nason',
+  rev_pressure_sensor: 'REV Robotics',
+  solenoid_single: 'Generic',
+  solenoid_double: 'Generic',
+  servo: 'REV Robotics',
+  servo_hub: 'REV Robotics',
+  servo_power_module: 'REV Robotics',
 }
 
 export const vendorOf = (deviceId: string): string => VENDORS[deviceId] ?? (deviceId.startsWith('wago') ? 'WAGO' : '')

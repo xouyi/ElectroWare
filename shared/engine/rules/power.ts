@@ -12,6 +12,7 @@ import type { Ctx, Finding, Rule } from '../validate'
 import type { Nets } from '../nets'
 import { wireColorName } from '../../wire'
 import type { Lang, Tr } from '../../i18n'
+import { runsCompressor } from './actuators'
 import { controllerName, isNewController, isPreview, onSystemcore, previewTag, usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
@@ -19,14 +20,18 @@ const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   breaker: [[5, 22], [20, 18], [30, 14], [40, 12]],
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
-/** The protection the rules ask for by load: robot controller and radio 10A (R615, R617; for a Systemcore a preview value), a VRM at most 20A (R621). */
-export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, poe_injector: 10, regulator: 20 }
+/** The protection the rules ask for by load: robot controller and radio 10A (R615, R617; for a Systemcore a preview value), a VRM, PCM/PH, Servo Hub or Servo Power Module at most 20A (R621). */
+export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, poe_injector: 10, regulator: 20, pneumatics: 20, servo_power: 20 }
 /** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
 export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
 // R624: positive red/yellow/white/brown (or black-with-stripe), negative black/blue.
 const POS_COLORS = new Set(['red', 'yellow', 'white', 'brown'])
 const NEG_COLORS = new Set(['black', 'blue'])
 const NOT_LOADS = new Set<DeviceDef['role']>(['battery', 'main_breaker', 'pd', 'junction'])
+/** Fed by a PCM/PH or a servo output, never by a PD channel: their supply is checked in rules/actuators.ts. */
+const MODULE_FED = new Set<DeviceDef['role']>(['compressor', 'solenoid', 'pressure_sensor', 'servo'])
+/** Parts that Table 8-3 (R621) puts on a PD breaker of their own. */
+const PD_ONLY = new Set<DeviceDef['role']>(['motor_controller', 'pneumatics', 'servo_power'])
 
 const defOf = (p: Project, id: string) => catalog[p.nodes.find(n => n.id === id)?.device ?? '']
 const nameOf = (p: Project, id: string) => {
@@ -55,9 +60,9 @@ const isI2c = (d: DeviceDef) => d.ports.some(x => x.id === 'sda')
 /** A sensor read by the controller's DIO or I2C pins, supplied from the same header. */
 const isHeaderSensor = (d: DeviceDef | undefined) => !!d && d.category === 'sensor' && !d.role && d.ports.some(x => x.kind === 'signal')
 const portName = (p: Project, r: PortRef) => `${nameOf(p, r[0])} ${defOf(p, r[0])?.ports.find(x => x.id === r[1])?.label ?? ''}`.trim()
-/** Volts on a controller's sensor supply pin: 5V on a roboRIO DIO header (NI user manual, table 1), 3.3V on Systemcore Smart I/O and I2C. */
+/** Volts on a controller's sensor supply pin: 5V on a roboRIO DIO header (NI user manual, table 1), 6V on a PWM header, 3.3V on Systemcore Smart I/O and I2C. */
 const railVolts = (p: Project, r: PortRef): number | undefined =>
-  defOf(p, r[0])?.role !== 'controller' ? undefined : /^dio\d+_5v$/.test(r[1]) ? 5 : /^(io|i2c)\d+_3v3$/.test(r[1]) ? 3.3 : undefined
+  defOf(p, r[0])?.role !== 'controller' ? undefined : /^dio\d+_5v$/.test(r[1]) ? 5 : /^pwm\d+_6v$/.test(r[1]) ? 6 : /^(io|i2c)\d+_3v3$/.test(r[1]) ? 3.3 : undefined
 const railOn = ({ project: p, nets }: Ctx, id: string, port: string) => nets.ports(nets.of([id, port])).map(r => railVolts(p, r)).find(v => v !== undefined)
 /** The controller's sensor header in messages. */
 const header = (p: Project) => onSystemcore(p)
@@ -108,7 +113,7 @@ const supply: Rule = (ctx) => {
   for (const n of p.nodes) {
     const def = catalog[n.device]
     const pos = def?.ports.find(x => x.kind === 'power_pos')
-    if (!def || !pos || NOT_LOADS.has(def.role)) continue
+    if (!def || !pos || NOT_LOADS.has(def.role) || MODULE_FED.has(def.role)) continue
     const neg = def.ports.find(x => x.kind === 'power_neg')
     const preview = isNewController(def)
     const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' || def.role === 'poe_injector' ? 'R617' : 'R610'
@@ -140,8 +145,8 @@ const supply: Rule = (ctx) => {
     const f = mine[0]!
     const ids = [n.id, f.sourceNodeId]
     const fromPd = defOf(p, f.sourceNodeId)?.role === 'pd'
-    if (!fromPd && def.role === 'motor_controller') {
-      out.push(err('R621', L(`${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; motor sürücüsü PD'deki kendi sigortasına bağlı olmalı.`, `${name} is fed from an output of ${nameOf(p, f.sourceNodeId)}; a motor controller needs its own fuse on the PD.`), ids, f.wireIds))
+    if (!fromPd && PD_ONLY.has(def.role)) {
+      out.push(err('R621', L(`${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; ${def.role === 'motor_controller' ? 'motor sürücüsü PD\'deki kendi sigortasına' : 'doğrudan PD\'nin sigortalı bir kanalına'} bağlı olmalı.`, `${name} is fed from an output of ${nameOf(p, f.sourceNodeId)}; ${def.role === 'motor_controller' ? 'a motor controller needs its own fuse on the PD' : 'it must be on a fused PD channel'}.`), ids, f.wireIds))
       continue
     }
     if (preview && defOf(p, f.sourceNodeId)?.role === 'regulator') {
@@ -171,9 +176,13 @@ const supply: Rule = (ctx) => {
 const unfused: Rule = ({ project: p, feeds, L }) => feeds.filter(f => f.amps === undefined).map(f =>
   err('iyi-uygulama', L(`${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)} kablolu ama sigortası takılı değil.`, `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)} is wired but has no fuse installed.`), [f.sourceNodeId, ...f.loadNodeIds], f.wireIds))
 
-const fuseRating: Rule = ({ project: p, L }) => [...byRole(p, 'pd'), ...byRole(p, 'sub_pd')].flatMap(n => (catalog[n.device]!.slots ?? []).flatMap((s) => {
+const fuseRating: Rule = ({ project: p, feeds, L }) => [...byRole(p, 'pd'), ...byRole(p, 'sub_pd')].flatMap(n => (catalog[n.device]!.slots ?? []).flatMap((s) => {
   const amps = n.slots?.[s.id]
   if (amps === undefined || amps <= s.maxAmps) return []
+  // R620: a PDH takes one ATM fuse of up to 20A, for a single PCM or PH.
+  const loads = feeds.find(f => f.sourceNodeId === n.id && f.slot.id === s.id)?.loadNodeIds ?? []
+  const bigger = catalog[n.device]!.slots!.filter(x => x.type === 'atm' && (n.slots?.[x.id] ?? 0) > x.maxAmps)
+  if (catalog[n.device]!.role === 'pd' && s.type === 'atm' && amps <= 20 && bigger.length === 1 && loads.length === 1 && defOf(p, loads[0]!)?.role === 'pneumatics') return []
   // R619: PD breakers 40A or lower; R620: PDH ATM fuses 15A or lower. MPM channels: REV's 15A rating, not a manual rule.
   const rule = catalog[n.device]!.role !== 'pd' ? 'iyi-uygulama' : s.type === 'ato' ? 'R619' : 'R620'
   return [err(rule, L(`${nameOf(p, n.id)} ${channel(s.group, L)} en çok ${s.maxAmps}A olabilir (şu an ${amps}A).`, `${nameOf(p, n.id)} ${channel(s.group, L)} takes at most ${s.maxAmps} A (now ${amps} A).`), [n.id])]
@@ -303,14 +312,17 @@ const motorPairs: Rule = ({ project: p, nets, L }) => p.nodes.flatMap((n) => {
 })
 
 /** R621 Table 8-3: an additional (non-radio) VRM is protected by up to 20A, at most 3 VRMs/PCMs/PHs per breaker, nothing else on it. */
-const regulatorBreaker: Rule = ({ project: p, feeds, L }) => feeds.flatMap((f) => {
+const regulatorBreaker: Rule = ({ project: p, nets, feeds, L }) => feeds.flatMap((f) => {
   if (defOf(p, f.sourceNodeId)?.role !== 'pd') return []
   const vrms = f.loadNodeIds.filter(id => defOf(p, id)?.role === 'regulator')
   if (!vrms.length) return []
+  // A PCM/PH that runs no compressor counts with the VRMs (Table 8-3, one row).
+  const quiet = f.loadNodeIds.filter(id => defOf(p, id)?.role === 'pneumatics' && !runsCompressor(p, nets, id))
+  const row = vrms.length + quiet.length
   const problems = [
     f.amps !== undefined && f.amps > LOAD_AMPS.regulator! && L(`şu an ${f.amps}A, en çok ${LOAD_AMPS.regulator}A`, `now ${f.amps} A, at most ${LOAD_AMPS.regulator} A`),
-    vrms.length > 3 && L(`${vrms.length} VRM, en çok 3`, `${vrms.length} VRMs, at most 3`),
-    vrms.length < f.loadNodeIds.length && L('kanalda VRM dışında yük var', 'a load other than a VRM on the channel'),
+    row > 3 && (quiet.length ? L(`${row} VRM/PCM/PH, en çok 3`, `${row} VRMs/PCMs/PHs, at most 3`) : L(`${row} VRM, en çok 3`, `${row} VRMs, at most 3`)),
+    row < f.loadNodeIds.length && L('kanalda VRM dışında yük var', 'a load other than a VRM on the channel'),
   ].filter(Boolean)
   return problems.length
     ? [err('R621', L(`${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)}: VRM kanalı kurala uymuyor (${problems.join(', ')}).`, `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)}: the VRM channel breaks the rule (${problems.join(', ')}).`), [f.sourceNodeId, ...f.loadNodeIds], f.wireIds)]
@@ -391,7 +403,7 @@ const quadPair: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => isEncode
 const railSupply: Rule = ctx => ctx.project.nodes.flatMap((n) => {
   const def = catalog[n.device]
   const pos = def?.ports.find(x => x.kind === 'power_pos')
-  if (!def || !pos || NOT_LOADS.has(def.role) || def.role === 'controller') return []
+  if (!def || !pos || NOT_LOADS.has(def.role) || MODULE_FED.has(def.role) || def.role === 'controller') return []
   const volts = railOn(ctx, n.id, pos.id)
   if (volts === undefined || def.headerPower) return []
   const at = header(ctx.project)

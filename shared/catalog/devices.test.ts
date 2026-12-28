@@ -40,6 +40,10 @@ const NO_END_FACT: Record<string, string> = {
   radio: 'no strip length published',
   radio_v2: 'no strip length published',
   rsl: 'no strip length published',
+  compressor: 'the maker publishes no terminal data for its leads',
+  solenoid_single: 'generic valve, no published terminal data',
+  solenoid_double: 'generic valve, no published terminal data',
+  servo: 'leads fixed to the servo',
   arducam_ov9281: 'ready-made USB cable fixed to the camera',
 }
 

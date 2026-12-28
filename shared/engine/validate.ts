@@ -5,6 +5,7 @@ import { buildNets } from './nets'
 import type { Nets } from './nets'
 import { traceFeeds } from './power'
 import type { Feed } from './power'
+import { actuatorRules } from './rules/actuators'
 import { canRules } from './rules/can'
 import { powerRules } from './rules/power'
 import { seasonRules } from './rules/season'
@@ -21,7 +22,7 @@ export interface Finding {
 export interface Ctx { project: Project; nets: Nets; feeds: Feed[]; L: Tr }
 export type Rule = (ctx: Ctx) => Finding[]
 
-const rules: Rule[] = [...powerRules, ...canRules, ...seasonRules]
+const rules: Rule[] = [...powerRules, ...actuatorRules, ...canRules, ...seasonRules]
 
 /** Runs every rule; errors come before warnings. An empty canvas has nothing to check. */
 export function validate(p: Project, lang: Lang = 'tr'): Finding[] {
