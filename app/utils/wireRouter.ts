@@ -50,9 +50,10 @@ const BUDGET = 12 // ms of routing per task, so a drag or a drop never freezes t
  * Routes every wire without corners around the parts, in project order: each one pays to run on top of or across the
  * routes before it (wires with corners count first), so parallel wires take neighbouring lanes. Work is split into
  * tasks of about BUDGET ms; while it runs, a wire keeps its previous route. While parts are dragged only the wires
- * touching a moved part are re-routed (against everyone else's current route); a full pass follows the drop.
+ * touching a moved part are re-routed (against everyone else's current route), and none at all while `held`; the drop
+ * gets its own pass.
  */
-export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNode: (id: string) => GraphNode | undefined) {
+export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNode: (id: string) => GraphNode | undefined, held: Ref<boolean>) {
   const routes = shallowRef(new Map<string, Pt[]>())
   let gen = 0
 
@@ -114,24 +115,44 @@ export function useWireRouter(project: Ref<Project>, boxes: Ref<BoxOf[]>, findNo
     step()
   }
 
+  // A drag on a touch device that routing is sitting out (see below).
+  const parked = ref(false)
+
   // Parts only moved or turned (a drop, a zone or group move, its undo): just the wires moveHits names, so the rest of
   // the drawing stays where it was. Anything else (a wire drawn, deleted, reshaped, a part added): full pass.
   // Live drag step (below): only the wires of the moved parts.
   watch([() => project.value.wires, boxes], ([wires, now], [oldWires, before]) => {
     if (wires === oldWires && now === before) return
+    // A drag that routing sat out: routes whose two pins travelled together move with them, so moveHits sees them there.
+    if (parked.value) {
+      for (const [id, r] of routes.value) {
+        const we = ends.value.get(id)
+        const at = we && carried(r, we[0].p, we[1].p)
+        if (at) routes.value.set(id, at)
+      }
+    }
     const hit = before ? moveHits(oldWires!, wires, before, now, routes.value, CELL) : null
     if (!hit) return nextTick(() => run())
     nextTick(() => run(hit))
   }, { immediate: true })
   let last = new Map<string, string>()
-  watch(ends, (e) => {
+  const keys = (e: typeof ends.value) => new Map([...e].map(([id, we]) => [id, we ? `${we[0].p.x},${we[0].p.y},${we[1].p.x},${we[1].p.y}` : '']))
+  // While `held` (a part drag on a touch device) nothing is routed: WireBody stretches the moving wires, and the drop's
+  // own pass above lays them out. Routing resumes a task after the release: Vue Flow's positions have settled by then,
+  // and reading them earlier would count the drop as one more step and re-route the wires that travelled rigidly.
+  watch(held, (h) => {
+    if (h) parked.value = true
+    else setTimeout(() => {
+      if (held.value) return
+      last = keys(ends.value)
+      parked.value = false
+    })
+  })
+  watch(() => (held.value || parked.value ? undefined : ends.value), (e) => {
+    if (!e) return
     const moved = new Set<string>()
-    const now = new Map<string, string>()
-    for (const [id, we] of e) {
-      const key = we ? `${we[0].p.x},${we[0].p.y},${we[1].p.x},${we[1].p.y}` : ''
-      now.set(id, key)
-      if (last.get(id) !== key) moved.add(id)
-    }
+    const now = keys(e)
+    for (const [id, key] of now) if (last.get(id) !== key) moved.add(id)
     // A wire that just got its ends (nodes rendered, a part added) needs the full pass.
     const appeared = [...moved].some(id => !last.get(id))
     last = now

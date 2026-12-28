@@ -3,7 +3,7 @@ import { useVueFlow } from '@vue-flow/core'
 import type { GraphNode } from '@vue-flow/core'
 import type { ComputedRef, ShallowRef } from 'vue'
 import type { Wire } from '../../shared/project'
-import { dragOffset } from '../../shared/reroute'
+import { carried, dragOffset } from '../../shared/reroute'
 import { route, splitLeads, toPath, toRoundedPath } from '../../shared/route'
 import { WIRE_STROKE } from '../../shared/wire'
 import { chain, movable, moveCorner, moveSegment, pointOnRun, simplify, turns, withCorner } from '../../shared/wireEdit'
@@ -57,9 +57,10 @@ const pts = computed(() => {
   const [s, t] = ends.value as [ReturnType<typeof wireEnd>, ReturnType<typeof wireEnd>]
   const wps = kept.value
   const auto = wps.length ? undefined : routes.value.get(props.id)
-  // A route made before the last drag step no longer meets the pins: the plain route stands in until the next pass.
+  // A route made before the last drag step no longer meets the pins: it travels along if both pins moved alike, else
+  // the plain route stands in until the next pass.
   const fresh = auto && auto[0]!.x === s.p.x && auto[0]!.y === s.p.y && auto.at(-1)!.x === t.p.x && auto.at(-1)!.y === t.p.y
-  return fresh ? auto : route(s.p, s.dir, t.p, t.dir, wps, props.data.lane)
+  return fresh ? auto : carried(auto, s.p, t.p) ?? route(s.p, s.dir, t.p, t.dir, wps, props.data.lane)
 })
 const path = computed(() => toRoundedPath(line.value))
 // The stretch inside each end part is drawn as a thin lead so the product image (and the pin it reaches) stays visible.

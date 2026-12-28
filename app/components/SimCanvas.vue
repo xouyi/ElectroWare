@@ -181,26 +181,36 @@ const boxes = computed((old?: BoxOf[]) => {
   return old && JSON.stringify(old) === JSON.stringify(v) ? old : v
 })
 
-const { routes, snapshot } = useWireRouter(project, boxes, findNode)
+// A finger drags: routing waits for the drop (a phone cannot route every step of it). A mouse keeps live routes.
+const partDrag = ref(false)
+const { routes, snapshot } = useWireRouter(project, boxes, findNode, computed(() => touch.value && (partDrag.value || !!zoneDrag.value?.nodes.size)))
 provide('sim-routes', routes)
 
 // Stubs and tags of the virtual wires, laid out together so those on neighbouring pins stay apart. They follow a drag.
+// The words change with the project only, not with every step of a drag.
+const tagTexts = computed(() => new Map(project.value.wires.filter(w => w.virtual).map(w => [w.id, [tagText(project.value, w.to, uiLang.value), tagText(project.value, w.from, uiLang.value)] as const])))
+const drawnTags = new Map<string, { key: string; pair: [DrawnTag, DrawnTag] }>()
 const tags = computed(() => {
   const ends: TagEnd[] = []
   for (const w of project.value.wires) {
     if (!w.virtual) continue
     const a = findNode(w.from[0]), b = findNode(w.to[0])
     if (!a || !b) continue
-    for (const [i, node, ref, other] of [[0, a, w.from, w.to], [1, b, w.to, w.from]] as const) {
-      const e = wireEnd(node, ref[1]), text = tagText(project.value, other, uiLang.value)
+    for (const [i, node, ref] of [[0, a, w.from], [1, b, w.to]] as const) {
+      const e = wireEnd(node, ref[1]), text = tagTexts.value.get(w.id)![i]
       ends.push({ key: `${w.id}|${i}`, node: ref[0], pin: e.p, dir: e.dir, box: e.box, length: tagLength(text) })
     }
   }
   const laid = layoutTags(ends)
   const out = new Map<string, [DrawnTag, DrawnTag]>()
-  for (const w of project.value.wires) {
-    const s = laid.get(`${w.id}|0`), t = laid.get(`${w.id}|1`)
-    if (s && t) out.set(w.id, [{ ...s, text: tagText(project.value, w.to, uiLang.value) }, { ...t, text: tagText(project.value, w.from, uiLang.value) }])
+  for (const [id, [from, to]] of tagTexts.value) {
+    const s = laid.get(`${id}|0`), t = laid.get(`${id}|1`)
+    if (!s || !t) continue
+    const pair: [DrawnTag, DrawnTag] = [{ ...s, text: from }, { ...t, text: to }]
+    // The same object while nothing about it changed, so only the wires whose tags moved are drawn again.
+    const key = JSON.stringify(pair), old = drawnTags.get(id)
+    if (old?.key !== key) drawnTags.set(id, { key, pair })
+    out.set(id, drawnTags.get(id)!.pair)
   }
   return out
 })
@@ -391,6 +401,7 @@ function onPointerDownCapture(e: PointerEvent) {
   // A second finger is a pinch (see onTouchStart), never a press of its own.
   if (!e.isPrimary) { e.stopPropagation(); return }
   dragNode = undefined
+  partDrag.value = false
   gesture(false)
   swallowClick = false
   if (onOverlay(e)) { pressedPin = undefined; down = undefined; return }
@@ -934,6 +945,7 @@ function onDragStop(e: NodeDragEvent) {
   const { node } = e
   zoneDrag.value = null
   dragNode = undefined
+  partDrag.value = false
   // Called off: the parts go back to their saved places.
   if (cancelled) {
     for (const d of e.nodes) {
@@ -956,6 +968,7 @@ function onDragStop(e: NodeDragEvent) {
 /** Notes in a dragged group follow the part under the pointer. */
 function onDrag(e: NodeDragEvent) {
   dragNode = e
+  partDrag.value = true
   const { node } = e
   const notes = selection.value.noteIds
   const n = notes?.length && groupIds.value.has(node.id) ? project.value.nodes.find(p => p.id === node.id) : undefined
