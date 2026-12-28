@@ -3,9 +3,10 @@
 Every picture and clip under `public/landing` is a capture of the running app. Regenerate them after the interface changes.
 
 ```sh
-bun run dev --port 3417                      # in another terminal
-bun scripts/landing/capture.mjs              # everything, about 15 minutes
-bun scripts/landing/capture.mjs hero phone   # only these jobs
+bun run generate
+bun scripts/landing/serve.mjs &                                      # serves .output/public on port 3499
+BASE=http://localhost:3499 bun scripts/landing/capture.mjs           # everything, about 15 minutes
+BASE=http://localhost:3499 bun scripts/landing/capture.mjs hero phone # only these jobs
 ```
 
 Needs `ffmpeg`, ImageMagick (`magick`) and a headless Chromium: the one Playwright caches, or `CHROME=/path/to/chrome`.
@@ -15,7 +16,7 @@ Needs `ffmpeg`, ImageMagick (`magick`) and a headless Chromium: the one Playwrig
 | :-- | :-- | :-- |
 | `hero` | `hero-{mode}` clip | The kitbot example being wired |
 | `place`, `wire`, `check`, `guide` | `{job}-{lang}-{mode}` clips | The four steps |
-| `phone` | `phone-{lang}-{mode}.webp` | The guide on a phone |
+| `phone` | `phone-{lang}-{mode}.webp`, `phone-wide-{lang}-{mode}.webp` | A phone held upright (the guide) and sideways (the editor) |
 | `stills` | `share`, `menu`, `splice`, `multi`, `zones`, `swerve` | The feature pictures |
 | `rules` | `rules-{mode}.webp` | The circuit under the rule numbers; prints the pin positions `LandingRules.vue` uses |
 | `systemcore` | `systemcore-{mode}.webp` | The Systemcore example |

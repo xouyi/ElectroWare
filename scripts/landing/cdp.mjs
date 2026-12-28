@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 const cached = async () => (await Array.fromAsync(new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scan({ cwd: `${process.env.HOME}/.cache/ms-playwright`, absolute: true })))[0]
 const BIN = process.env.CHROME ?? await cached()
 if (!BIN) throw new Error('No headless Chromium: set CHROME to a Chrome or Chromium binary.')
-export const BASE = process.env.BASE ?? 'http://localhost:3417'
+export const BASE = process.env.BASE ?? 'http://localhost:3499'
 
 /** Opens `path` in a fresh profile with the given interface language and theme already chosen. */
 export async function open({ w = 1440, h = 900, dpr = 1, lang = 'tr', theme = 'nova', mobile = false, path = '/sim', reducedMotion = false } = {}) {
@@ -50,8 +50,6 @@ export async function open({ w = 1440, h = 900, dpr = 1, lang = 'tr', theme = 'n
   await send('Page.enable')
   if (reducedMotion) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
   await size(w, h)
-  // The dev server loads more modules than the browser keeps timing entries for by default.
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'performance.setResourceTimingBufferSize(5000)' })
   await goto('/favicon.ico', 500)
   await js(`localStorage.setItem('electroware:settings', '{"unit":"metric","lang":"${lang}"}'); localStorage.setItem('elfui-theme', '${theme}')`)
   logs.length = 0

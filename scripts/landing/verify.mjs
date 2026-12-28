@@ -49,7 +49,7 @@ for (const lang of ['tr', 'en']) for (const [w, h] of [[1440, 900], [375, 812]])
   const page = await open({ w, h, lang, path: '/', mobile: w < 768 })
   const hrefs = await page.js(`[...new Set([...document.querySelectorAll('a')].filter(a => a.getClientRects().length && a.href.includes('/sim')).map(a => a.href))]`)
   page.close()
-  expect(hrefs.length === (w < 768 ? 3 : 4), `${w} ${lang}: ${hrefs.length} simulator links`)
+  expect(hrefs.length === 4, `${w} ${lang}: ${hrefs.length} simulator links`)
   for (const href of hrefs) {
     const b = await open({ w, h, lang, path: new URL(href).pathname + new URL(href).hash, mobile: w < 768 })
     const s = await b.js(`({ path: location.pathname, name: JSON.parse(localStorage.getItem('electroware:project') ?? '{}').name, dialog: !!document.querySelector('[role=alertdialog]') })`)
