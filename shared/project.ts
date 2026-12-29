@@ -393,20 +393,6 @@ export function portPosition(node: ProjectNode, def: DeviceDef, portId: string):
   return { x: node.x + d.x, y: node.y + d.y }
 }
 
-/** The roboRIO this MXP board (navX2) sits on: their MXP connectors are drawn within a cell of each other, no wire needed. */
-export function mxpHost(p: Project, id: string): ProjectNode | undefined {
-  const at = (n: ProjectNode) => portPosition(n, catalog[n.device]!, 'mxp')
-  const hasMxp = (n: ProjectNode) => catalog[n.device]?.ports.some(x => x.id === 'mxp')
-  const board = p.nodes.find(n => n.id === id)
-  if (!board || !hasMxp(board)) return undefined
-  const a = at(board)
-  return p.nodes.find((n) => {
-    if (catalog[n.device]?.role !== 'controller' || !hasMxp(n)) return false
-    const b = at(n)
-    return Math.hypot(a.x - b.x, a.y - b.y) <= 1
-  })
-}
-
 /** Box of a node in cells, turned with the part. */
 export function nodeBox(n: ProjectNode) {
   const def = catalog[n.device]

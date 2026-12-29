@@ -4,6 +4,7 @@ import { baseRobot, deviceRobot } from '../catalog/testProject'
 import { buildGuide, wireLine } from '../guide'
 import { addWire } from '../project'
 import type { PortRef, Project, Rotation } from '../project'
+import { carryBoards, freeMxpHost, landed, mxpHost, mxpSeat } from '../mxp'
 import { validate } from './validate'
 
 const about = (p: Project, id: string) => validate(p).filter(f => f.nodeIds.includes(id))
@@ -33,6 +34,36 @@ describe('navX2', () => {
     expect(wireLine(line.wire!)).toBe('MXP uzatma kablosu')
     expect(about(wire(p, ['nx', 'usb'], ['rio', 'usb']), 'nx')).toEqual([])
     expect(about(wire(p, ['nx', 'mxp'], ['rio', 'dio0']), 'nx').length).toBe(1)
+  })
+  test('dropped over the roboRIO it goes into the MXP port, turned like the roboRIO; beside it, it stays put', () => {
+    for (const rotation of [0, 90, 180, 270] as Rotation[]) {
+      const p = rio()
+      p.nodes = p.nodes.map(n => (n.id === 'rio' ? { ...n, rotation } : n))
+      const board = { id: 'nx', device: 'navx2', x: at.x + 8, y: at.y + 1, rotation: 0 as const }
+      const n = landed(p, board)
+      expect(n).toEqual({ ...board, ...mxpSeat(board, p.nodes.find(x => x.id === 'rio')!) })
+      expect(mxpHost({ ...p, nodes: [...p.nodes, n] }, 'nx')?.id).toBe('rio')
+      const away = { ...board, x: 100 }
+      expect(landed(p, away)).toBe(away)
+    }
+  })
+  test('one board per port, and only MXP boards', () => {
+    const p = add(rio(), at.x + dx, at.y + dy)
+    expect(freeMxpHost(p, { id: 'b', device: 'navx2', x: at.x + 5, y: at.y + 4, rotation: 0 })).toBeUndefined()
+    const pigeon = { id: 'pg', device: 'pigeon2', x: at.x + 5, y: at.y + 4, rotation: 0 as const }
+    expect(landed(rio(), pigeon)).toBe(pigeon)
+  })
+  test('it follows the roboRIO when that is moved or turned, and only then', () => {
+    const p = add(rio(), at.x + dx, at.y + dy)
+    const change = (id: string, to: object): Project => ({ ...p, nodes: p.nodes.map(n => (n.id === id ? { ...n, ...to } : n)) })
+    for (const to of [{ x: 40, y: 7 }, { rotation: 90 }]) {
+      const q = carryBoards(p, change('rio', to))
+      expect(mxpHost(q, 'nx')?.id).toBe('rio')
+    }
+    const off = change('nx', { x: 90 })
+    expect(carryBoards(p, off)).toBe(off)
+    const other = change('radio', { x: 60 })
+    expect(carryBoards(p, other)).toBe(other)
   })
   test('on a Systemcore the message says there is no MXP port', () => {
     expect(about(add(baseRobot(), 100, 0), 'nx')[0]!.message).toContain("Systemcore'da MXP portu yok")

@@ -13,9 +13,9 @@ export const navx2: DeviceDef = {
   id: 'navx2',
   name: 'navX2-MXP',
   description: "Kauai Labs / Studica navX2-MXP: robotun yönünü ve dönüşünü ölçen jiroskop (IMU); roboRIO'nun üstüne, MXP portuna takılır.",
-  hint: "roboRIO'nun üstüne sürükle: MXP uçları üst üste gelince takılı sayılır, kablo gerekmez. Ya da MXP uzatma kablosu veya USB çek; güç de oradan gelir. Systemcore'da MXP yoktur; Studica'nın 2027 belgeleri navX3'ü anlatır.",
+  hint: "roboRIO'nun üstüne bırak: MXP portuna kendiliğinden oturur, kablo gerekmez. Ya da MXP uzatma kablosu veya USB çek; güç de oradan gelir. Systemcore'da MXP yoktur; Studica'nın 2027 belgeleri navX3'ü anlatır.",
   descriptionEn: 'Kauai Labs / Studica navX2-MXP: a gyro (IMU) that measures the robot\'s heading and rotation; it plugs onto the roboRIO MXP port.',
-  hintEn: 'Drag it onto the roboRIO: with the MXP pins on top of each other it counts as plugged in, no wire. Or run an MXP extension cable or USB; both power it. Systemcore has no MXP; Studica\'s 2027 docs cover the navX3.',
+  hintEn: 'Drop it on the roboRIO: it snaps into the MXP port, no wire needed. Or run an MXP extension cable or USB; both power it. Systemcore has no MXP; Studica\'s 2027 docs cover the navX3.',
   shortName: 'navX2',
   category: 'sensor',
   width: 7, // 56 mm

@@ -5,6 +5,7 @@ import type { SlotDef } from '../../shared/catalog'
 import { vendorOf } from '../../shared/catalog/vendors'
 import { DEFAULT_LEDS, DEFAULT_SOLENOID_VOLTS, MAX_LEDS, SOLENOID_VOLTS, ZONE_COLORS, nodesInZone } from '../../shared/project'
 import type { ProjectNode, SolenoidVolts } from '../../shared/project'
+import { freeMxpHost, isMxpBoard, mxpHost } from '../../shared/mxp'
 import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 import { FUSE_OPTIONS } from '../../shared/engine/fuses'
@@ -14,7 +15,7 @@ import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/sp
 const emit = defineEmits<{ splice: [wireId: string, pair: boolean] }>()
 const { touch } = useDevice()
 
-const { project, selection, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, setVirtual, align, distribute, copySelection, duplicate, isolateSelection } = useProject()
+const { project, selection, mountNode, patchNode, patchWire, setSlot, deleteSelection, suggestFuses, renameZone, recolorZone, describeZone, recolorNote, setNoteText, setVirtual, align, distribute, copySelection, duplicate, isolateSelection } = useProject()
 const group = computed(() => (selection.value.nodeIds || selection.value.noteIds ? { nodes: selection.value.nodeIds?.length ?? 0, notes: selection.value.noteIds?.length ?? 0 } : undefined))
 const ALIGN = computed(() => [
   ['left', L('Sol', 'Left')], ['hcenter', L('Yatay orta', 'Centre H')], ['right', L('Sağ', 'Right')],
@@ -41,6 +42,13 @@ const linked = computed(() => {
     const n = project.value.nodes.find(x => x.id === i)!
     return catalog[n.device]?.role === 'junction' ? [] : [{ id: i, text: n.label ?? shortOf(catalog[n.device]) ?? n.device }]
   }) : []
+})
+// A navX2: the roboRIO it is plugged onto, or one it could go onto. Read from the project, as `node` may hold an old position.
+const mxp = computed(() => {
+  const n = project.value.nodes.find(x => x.id === selection.value.nodeId)
+  if (!n || !isMxpBoard(n)) return undefined
+  const on = mxpHost(project.value, n.id), h = on ?? freeMxpHost(project.value, n)
+  return { on: !!on, host: h && (h.label ?? 'roboRIO') }
 })
 const wire = computed(() => project.value.wires.find(w => w.id === selection.value.wireId))
 // "Ek yap" in the wire inspector: what a splice would use, or why it cannot be made.
@@ -125,6 +133,8 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
         <div class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Nasıl bağlanır', 'How to wire it') }}</div>
         <p class="text-xs">{{ L(def.hint, def.hintEn ?? def.hint) }}</p>
       </div>
+      <p v-if="mxp?.on" class="border border-primary px-2 py-1.5 text-xs">{{ L(`${mxp.host} MXP portuna takılı. Çıkarmak için dışına sürükle.`, `Plugged into the MXP port of ${mxp.host}. Drag it off to unplug it.`) }}</p>
+      <ElfButton v-else-if="mxp?.host" size="sm" class="self-start" @click="mountNode(node.id)">{{ L(`${mxp.host} üstüne tak`, `Plug onto ${mxp.host}`) }}</ElfButton>
       <ElfField :label="L('Etiket', 'Label')">
         <ElfFieldControl>
           <ElfInput :model-value="node.label ?? ''" maxlength="40" :placeholder="L('Örn. Sol sürüş', 'e.g. Left drive')" @change="onLabel" />

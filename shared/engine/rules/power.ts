@@ -6,7 +6,8 @@
 //   10 A, own non-switched channel  2026 R615 for the roboRIO; no 2027 value is published (the unit draws at most 40 W)
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
-import { DEFAULT_LEDS, mxpHost, partnerPort } from '../../project'
+import { mxpHost } from '../../mxp'
+import { DEFAULT_LEDS, partnerPort } from '../../project'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
 import type { Nets } from '../nets'

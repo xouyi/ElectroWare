@@ -3,6 +3,7 @@ import { useVueFlow } from '@vue-flow/core'
 import { PALETTE_GROUPS, catalog, paletteGroup, shortOf } from '../../shared/catalog'
 import type { DeviceDef } from '../../shared/catalog'
 import type { Clip } from '../../shared/group'
+import { freeMxpHost, mxpSeat } from '../../shared/mxp'
 import { freeSpot } from '../../shared/project'
 import { templates } from '../../shared/templates'
 
@@ -53,7 +54,10 @@ function addTemplate(c: Clip) {
 /** Keyboard and click alternative to dragging: drops the part near the middle of the visible canvas, beside the parts already there. */
 function addAtCenter(d: DeviceDef) {
   const c = centerCell()
-  const at = freeSpot(project.value, d.id, Math.round(c.x - d.width / 2), Math.round(c.y - d.height / 2))
+  // An MXP board goes straight onto a roboRIO with a free port.
+  const board = { id: '', device: d.id, x: 0, y: 0, rotation: 0 as const }
+  const host = freeMxpHost(project.value, board)
+  const at = host ? mxpSeat(board, host) : freeSpot(project.value, d.id, Math.round(c.x - d.width / 2), Math.round(c.y - d.height / 2))
   addNode(d.id, at.x, at.y)
   emit('picked')
 }

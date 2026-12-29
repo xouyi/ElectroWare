@@ -6,7 +6,8 @@ import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import { catalog } from '../../shared/catalog'
 import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '../../shared/project'
-import type { PortRef } from '../../shared/project'
+import type { PortRef, ProjectNode } from '../../shared/project'
+import { freeMxpHost, isMxpBoard, landed, mxpBoards } from '../../shared/mxp'
 import { autoRoute, route, toPath } from '../../shared/route'
 import { connected } from '../../shared/connected'
 import { pinsInReach } from '../../shared/pinReach'
@@ -787,10 +788,35 @@ function settle({ node, nodes: dragged }: Pick<NodeDragEvent, 'node' | 'nodes'>)
   }
   return moved
 }
+/** Shows these parts where the project has them, when a drag left them elsewhere without changing the project. */
+function putBack(ids: string[]) {
+  for (const id of ids) {
+    const n = project.value.nodes.find(p => p.id === id), shown = findNode(id)
+    if (n && shown) shown.position = { x: n.x * CELL, y: n.y * CELL }
+  }
+}
+// Where a dragged navX2 will plug in when dropped now (canvas px).
+const mount = ref<{ x: number; y: number; w: number; h: number }>()
+// The boards on the MXP port of the roboRIO being dragged: they follow it.
+let riders: ProjectNode[] = []
+function followMxp(node: NodeDragEvent['node']) {
+  const n = project.value.nodes.find(p => p.id === node.id)
+  if (!n || groupIds.value.has(n.id)) return
+  for (const r of riders) {
+    const shown = findNode(r.id)
+    if (shown) shown.position = { x: r.x * CELL + node.position.x - n.x * CELL, y: r.y * CELL + node.position.y - n.y * CELL }
+  }
+  if (!isMxpBoard(n)) return
+  const at = landed(project.value, { ...n, x: node.position.x / CELL, y: node.position.y / CELL })
+  const host = freeMxpHost(project.value, { ...n, x: node.position.x / CELL, y: node.position.y / CELL }, true)
+  const b = nodeBox(at)
+  mount.value = host && { x: b.x * CELL, y: b.y * CELL, w: b.w * CELL, h: b.h * CELL }
+}
 // The part drag under way. Its positions are saved on drop, or just before a key changes the project mid-drag.
 let dragNode: NodeDragEvent | undefined
 function onDragStart(e: NodeDragEvent) {
   dragNode = e
+  riders = mxpBoards(project.value, e.node.id)
   gesture(true)
 }
 // The left button is down on the canvas: something may be following the pointer.
@@ -947,15 +973,17 @@ function onDragStop(e: NodeDragEvent) {
   zoneDrag.value = null
   dragNode = undefined
   partDrag.value = false
+  mount.value = undefined
+  const boards = [...riders.map(r => r.id), ...e.nodes.filter(d => isMxpBoard(project.value.nodes.find(p => p.id === d.id))).map(d => d.id)]
+  riders = []
   // Called off: the parts go back to their saved places.
   if (cancelled) {
-    for (const d of e.nodes) {
-      const n = project.value.nodes.find(p => p.id === d.id), shown = findNode(d.id)
-      if (n && shown) shown.position = { x: n.x * CELL, y: n.y * CELL }
-    }
+    putBack([...e.nodes.map(d => d.id), ...boards])
     return
   }
   const moved = settle(e)
+  // Dropped within its roboRIO, a board is back in the port: maybe no change to the project, so not redrawn by itself.
+  putBack(boards)
   gesture(false)
   if (groupIds.value.has(node.id)) {
     if (!moved && !modPress) setTimeout(() => select({ nodeId: node.id }))
@@ -971,6 +999,7 @@ function onDrag(e: NodeDragEvent) {
   dragNode = e
   partDrag.value = true
   const { node } = e
+  followMxp(node)
   const notes = selection.value.noteIds
   const n = notes?.length && groupIds.value.has(node.id) ? project.value.nodes.find(p => p.id === node.id) : undefined
   if (n) zoneDrag.value = { id: '', dx: Math.round(node.position.x / CELL - n.x), dy: Math.round(node.position.y / CELL - n.y), nodes: new Set(), notes: new Set(notes) }
@@ -1357,6 +1386,12 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
               data-export-skip
               class="pointer-events-none absolute border-2 border-dashed"
               :style="{ left: `${rubber.x * CELL}px`, top: `${rubber.y * CELL}px`, width: `${rubber.w * CELL}px`, height: `${rubber.h * CELL}px`, zIndex: 3000, borderColor: armed?.kind === 'zone' ? `var(--color-zone-${armed.color})` : 'var(--elf-primary)', background: 'color-mix(in srgb, var(--elf-primary) 10%, transparent)' }"
+            />
+            <div
+              v-if="mount"
+              data-export-skip
+              class="pointer-events-none absolute border-2 border-dashed border-primary"
+              :style="{ left: `${mount.x}px`, top: `${mount.y}px`, width: `${mount.w}px`, height: `${mount.h}px`, zIndex: 3000 }"
             />
             <div
               v-if="box"

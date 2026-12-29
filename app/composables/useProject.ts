@@ -13,6 +13,7 @@ import { followParts, isolated } from '../../shared/isolate'
 import { dropStaleCorners, outgoingWires, setVirtual, virtualizeNew } from '../../shared/virtual'
 import { moveEnd, removeJoining, spliceEnd, spliceRefusal, splicePair, spliceWire } from '../../shared/splice'
 import type { Pt } from '../../shared/route'
+import { carryBoards, freeMxpHost, landed, mxpHost, mxpSeat } from '../../shared/mxp'
 import { alignGroup, clipBounds, copyGroup, distributeGroup, moveGroup, moveZone, parseClip, pasteClip, removeGroup } from '../../shared/group'
 import type { Align, Clip } from '../../shared/group'
 import { STORAGE_PREFIX, migrateStorage } from '../../shared/storage'
@@ -147,8 +148,9 @@ function set(next: Project) {
  */
 function commit(change: (p: Project) => Project, replaced = false) {
   const prev = project.value
-  const next = change(prev)
-  if (next === prev) return
+  const changed = change(prev)
+  if (changed === prev) return
+  const next = replaced ? changed : carryBoards(prev, changed)
   history.push(leaving())
   set(replaced ? next : dropStaleCorners(prev, next))
 }
@@ -213,10 +215,12 @@ export function useProject() {
       commit((p) => {
         const id = newNodeId(p)
         selection.value = { nodeId: id }
-        return { ...p, nodes: [...p.nodes, { id, device, x, y, rotation: 0 }] }
+        return { ...p, nodes: [...p.nodes, landed(p, { id, device, x, y, rotation: 0 })] }
       })
     },
-    moveNode: (id: string, x: number, y: number) => commit(p => mapNode(p, id, n => ({ ...n, x, y }))),
+    moveNode: (id: string, x: number, y: number) => commit(p => mapNode(p, id, n => landed(p, { ...n, x, y }))),
+    /** Plugs an MXP board onto a roboRIO with a free port. */
+    mountNode: (id: string) => commit(p => mapNode(p, id, (n) => { const h = freeMxpHost(p, n); return h ? { ...n, ...mxpSeat(n, h) } : n })),
     /** Opens (true) or closes a gesture whose changes are one undo step. */
     gesture: (open: boolean) => open ? history.group() : history.end(),
     /** Takes back what the open gesture changed: no undo step stays behind. */
@@ -224,7 +228,8 @@ export function useProject() {
       const s = history.cancel()
       if (s) set(s)
     },
-    rotateNode: (id: string) => commit(p => mapNode(p, id, n => ({ ...n, rotation: ((n.rotation + 90) % 360) as Rotation }))),
+    // A plugged-in MXP board fits one way round only: it turns with its roboRIO.
+    rotateNode: (id: string) => commit(p => mxpHost(p, id) ? p : mapNode(p, id, n => ({ ...n, rotation: ((n.rotation + 90) % 360) as Rotation }))),
     deleteSelection() {
       const { nodeId, wireId, zoneId, noteId, nodeIds, noteIds } = selection.value
       if (nodeIds || noteIds) commit(p => removeGroup(p, nodeIds ?? [], noteIds ?? []))
