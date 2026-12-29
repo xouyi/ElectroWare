@@ -38,7 +38,7 @@ const settingsOpen = ref(false)
       <SimMenus :actions="actions" compact />
       <ElfDropdownMenuSeparator />
       <ElfDropdownMenuItem @select="settingsOpen = true">{{ L('Ayarlar', 'Settings') }}</ElfDropdownMenuItem>
-      <ElfDropdownMenuItem @select="toggle()">{{ theme === 'seaelf' ? L('Koyu temaya geç', 'Switch to dark theme') : L('Açık temaya geç', 'Switch to light theme') }}</ElfDropdownMenuItem>
+      <ElfDropdownMenuItem @select="toggle()">{{ theme === 'bloomelf' ? L('Koyu temaya geç', 'Switch to dark theme') : L('Açık temaya geç', 'Switch to light theme') }}</ElfDropdownMenuItem>
     </ElfDropdownMenuContent>
   </ElfDropdownMenu>
   <SimMenus v-else :actions="actions" />

@@ -10,7 +10,7 @@ mkdirSync(`${OUT}/parts`, { recursive: true })
 mkdirSync(TMP, { recursive: true })
 const only = process.argv.slice(2)
 const LANGS = ['tr', 'en']
-const THEMES = [['nova', 'dark'], ['seaelf', 'light']]
+const THEMES = [['nova', 'dark'], ['bloomelf', 'light']]
 const CELL = 16
 const HEADER = 48, PALETTE = 256, INSPECTOR = 320
 

@@ -10,7 +10,7 @@ import { SHARE_PARAM } from '../../shared/share'
 const t = computed(() => content[uiLang.value])
 const lang = uiLang
 const { theme } = useElfTheme<string>()
-const mode = computed(() => (theme.value === 'seaelf' ? 'light' : 'dark'))
+const mode = computed(() => (theme.value === 'bloomelf' ? 'light' : 'dark'))
 
 const base = useRuntimeConfig().app.baseURL
 const media = (name: string) => `${base}landing/${name}`

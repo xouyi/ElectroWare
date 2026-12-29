@@ -30,7 +30,7 @@ const PROBE = `await (async () => {
     anchors: [...document.querySelectorAll('a[href^="#"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href),
     contrast, clipped, outside } })()`
 
-for (const w of [360, 375, 768, 1024, 1280, 1440, 1600, 1873, 1920, 2560]) for (const theme of ['nova', 'seaelf']) for (const lang of ['tr', 'en']) {
+for (const w of [360, 375, 768, 1024, 1280, 1440, 1600, 1873, 1920, 2560]) for (const theme of ['nova', 'bloomelf']) for (const lang of ['tr', 'en']) {
   const at = `${w} ${theme} ${lang}`
   const b = await open({ w, h: w < 768 ? 780 : 900, lang, theme, path: '/', mobile: w < 768 })
   const r = await b.js(PROBE)

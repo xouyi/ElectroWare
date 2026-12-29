@@ -17,12 +17,12 @@ export default defineNuxtConfig({
       title: 'FRC robot wiring simulator',
       titleTemplate: '%s — ElectroWare',
       htmlAttrs: { lang: 'tr' },
-      // The light theme was elfwood before ElfUI 1.x (seaelf now): carry a stored choice over before the theme loads.
+      // The light theme was elfwood, then seaelf (bloomelf now): carry a stored choice over before the theme loads.
       script: [{ type: 'application/ld+json', innerHTML: JSON.stringify({
         '@context': 'https://schema.org', '@type': 'WebApplication', name: 'ElectroWare', url: `${SITE}/`, description: DESCRIPTION,
         applicationCategory: 'EducationalApplication', operatingSystem: 'Any', inLanguage: ['en', 'tr'], isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@type': 'Person', name: 'xouyi' }, image: `${SITE}/landing/og.jpg`,
-      }) }, { innerHTML: "try{localStorage.getItem('elfui-theme')==='elfwood'&&localStorage.setItem('elfui-theme','seaelf')}catch(e){}" }],
+      }) }, { innerHTML: "try{/^(elfwood|seaelf)$/.test(localStorage.getItem('elfui-theme'))&&localStorage.setItem('elfui-theme','bloomelf')}catch(e){}" }],
       meta: [
         { name: 'description', content: DESCRIPTION },
         { name: 'keywords', content: 'FRC, FIRST Robotics Competition, robot wiring, electrical simulator, wiring diagram, roboRIO, Systemcore, REV PDH, Talon FX, Kraken, SPARK MAX, CAN bus, FRC elektrik, robot kablolama' },
@@ -57,7 +57,7 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
-  elfui: { theme: 'nova', themes: ['nova', 'seaelf'], persist: 'localStorage', locale: 'tr' },
+  elfui: { theme: 'nova', themes: ['nova', 'bloomelf'], persist: 'localStorage', locale: 'tr' },
 
   // Nuxt's own check for a newer build; the service worker (modules/offline) does that, and works without a connection.
   experimental: { appManifest: false },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Sun / moon toggle between the dark (nova) and light (seaelf) theme. Icons are Lucide's, the set ElfUI itself uses.
+// Sun / moon toggle between the dark (nova) and light (bloomelf) theme. Icons are Lucide's, the set ElfUI itself uses.
 const { theme, toggle } = useElfTheme<string>()
-const dark = computed(() => theme.value !== 'seaelf')
+const dark = computed(() => theme.value !== 'bloomelf')
 </script>
 
 <template>

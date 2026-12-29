@@ -42,9 +42,9 @@ const open = defineModel<boolean>('open')
 
       <section class="flex flex-col gap-2 border-t border-border pt-3">
         <h3 id="set-theme" class="text-xs font-semibold uppercase text-muted-foreground">{{ L('Tema', 'Theme') }}</h3>
-        <ElfRadioGroup :model-value="theme === 'seaelf' ? 'seaelf' : 'nova'" aria-labelledby="set-theme" class="flex gap-4" @update:model-value="setTheme(String($event))">
+        <ElfRadioGroup :model-value="theme === 'bloomelf' ? 'bloomelf' : 'nova'" aria-labelledby="set-theme" class="flex gap-4" @update:model-value="setTheme(String($event))">
           <label class="flex items-center gap-2 text-sm"><ElfRadioGroupItem value="nova" />{{ L('Koyu', 'Dark') }}</label>
-          <label class="flex items-center gap-2 text-sm"><ElfRadioGroupItem value="seaelf" />{{ L('Açık', 'Light') }}</label>
+          <label class="flex items-center gap-2 text-sm"><ElfRadioGroupItem value="bloomelf" />{{ L('Açık', 'Light') }}</label>
         </ElfRadioGroup>
       </section>
 

@@ -1,7 +1,7 @@
 import { toPng, toSvg } from 'html-to-image'
 
 const PAD = 48
-const LIGHT_THEME = 'seaelf'
+const LIGHT_THEME = 'bloomelf'
 
 // Copying every computed property of every element made the swerve SVG about 13 MB; these are the ones the canvas uses.
 const STYLE_PROPS = [

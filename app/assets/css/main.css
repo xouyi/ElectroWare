@@ -28,14 +28,14 @@
 /* Light canvas: "white" wire becomes light grey so its core shows inside a dark casing. */
 /* Not scoped to html: the export puts data-theme on the diagram pane alone to draw it light. */
 [data-theme='elfwood'],
-[data-theme='seaelf'] {
+[data-theme='bloomelf'] {
   --color-wire-white: #d4d4d4;
   --color-wire-casing: #404040;
-  --color-grid-dot: #b4bcc8;
-  --color-grid-dot-major: #8792a2;
+  --color-grid-dot: #d3b3be;
+  --color-grid-dot-major: #a88592;
 }
 
-/* Sharp geometry in every theme: seaelf ships rounded tokens. */
+/* Sharp geometry in every theme: bloomelf ships rounded tokens. */
 html[data-theme] {
   --elf-radius: 0px;
   --elf-radius-pill: 0px;

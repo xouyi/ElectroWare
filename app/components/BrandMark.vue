@@ -3,7 +3,7 @@
 // Above 32 px the logo rules ask for the full cut, not the small one (thicker strokes).
 const props = defineProps<{ large?: boolean }>()
 const { theme } = useElfTheme<string>()
-const file = computed(() => `/brand/electroware-${theme.value === 'seaelf' ? 'icon' : 'symbol'}${props.large ? '' : '-small'}${theme.value === 'seaelf' ? '' : '-color'}.svg`)
+const file = computed(() => `/brand/electroware-${theme.value === 'bloomelf' ? 'icon' : 'symbol'}${props.large ? '' : '-small'}${theme.value === 'bloomelf' ? '' : '-color'}.svg`)
 </script>
 
 <template>
