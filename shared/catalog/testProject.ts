@@ -212,7 +212,7 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
   const signal = d.role ? undefined : d.ports.find(x => x.kind === 'signal')
   if (d.ports.some(x => x.id === 'sda')) for (const s of ['scl', 'sda']) p = wire(p, ['rio', `i2c0_${s}`], [DUT, s])
   else if (signal) p = wire(p, ['rio', d.id === 'led_strip' ? 'io0' : 'io0'], [DUT, signal.id])
-  if (d.role === 'usb_camera') p = wire(p, ['rio', 'usb0'], [DUT, 'usb'])
+  if (d.role === 'usb_camera' || d.role === 'mxp_board') p = wire(p, ['rio', 'usb0'], [DUT, 'usb'])
   // The injector sits between the controller and the radio's RIO port, in place of the direct cable.
   if (d.role === 'poe_injector') {
     p = { ...p, wires: p.wires.filter(w => !(w.from[1] === 'ethernet' && w.to[1] === 'rio')) }

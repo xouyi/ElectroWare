@@ -12,7 +12,7 @@
 // https://www.ni.com/docs/en-US/bundle/roborio-20-umanual/page/pinouts.html (the manual's I2C figure: GND, 3.3V, SCL,
 //   SDA from the board edge; PWM figure and dimension figure: PWM 0 at the top, S inward, 6V, GND on the edge)
 // Power, CAN, RSL, Ethernet, one USB host port, the I2C port, the three pins of every DIO header and the three pins
-// of every PWM header are modelled; AI, relay and MXP are left out. The DIO 5V pins share one rail, the PWM 6V pins another
+// of every PWM header are modelled, and the MXP connector as one port; AI and relay are left out. The DIO 5V pins share one rail, the PWM 6V pins another
 // and the DIO and PWM GND pins one ground, so each set is joined inside the device.
 import type { DeviceDef, PortDef } from '../types'
 
@@ -86,6 +86,8 @@ export const roborio: DeviceDef = {
     { id: 'i2c0_3v3', label: 'I2C 3.3V', quietLabel: true, kind: 'power_pos', x: 1.72, y: 4.64 },
     { id: 'i2c0_scl', label: 'I2C SCL', quietLabel: true, kind: 'signal', x: 2.0, y: 4.64 },
     { id: 'i2c0_sda', label: 'I2C SDA', quietLabel: true, kind: 'signal', x: 2.29, y: 4.64 },
+    // Centre of the 34-pin MXP connector, for a board plugged onto it (navX2).
+    { id: 'mxp', label: 'MXP', quietLabel: true, kind: 'signal', x: 8.9, y: 12.27 },
     ...pwm,
   ],
   internal: [

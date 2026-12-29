@@ -231,6 +231,8 @@ of these manufacturers or by *FIRST*.
 | NEO Vortex (`neo_vortex.webp`) | REV Robotics STEP model (Vortex + SPARK Flex) | Render from vendor CAD |
 | CANcoder (`cancoder.webp`) | CTRE CANcoder User's Guide (outline drawing and housing photo) | Illustration based on the vendor photo |
 | Pigeon 2.0 (`pigeon2.webp`) | CTRE Pigeon 2.0 User's Guide (drawing and product photo) | Illustration based on the vendor photo |
+| navX2-MXP (`navx2.webp`) | AndyMark product photo (am-3060c) | Own illustration |
+| navX3-CAN (`navx3.webp`) | AndyMark product photo (am-5806) | Own illustration |
 | REV Through Bore Encoder (`through_bore_encoder.webp`) | REV Robotics product photo (REV-11-3174) | Vendor photo, markings removed |
 | Limelight 4 (`limelight_4.webp`) | Limelight drawing | Own illustration |
 | Brainboxes SW-005 Ethernet Switch (`network_switch.webp`) | Brainboxes front product photo | Vendor photo |

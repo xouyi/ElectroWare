@@ -60,7 +60,7 @@ export interface DeviceDef {
   slots?: SlotDef[]
   role?: 'battery' | 'main_breaker' | 'pd' | 'controller' | 'radio' | 'rsl' | 'motor_controller' | 'motor'
     | 'can_device' | 'junction' | 'terminator' | 'regulator' | 'sub_pd' | 'can_bridge'
-    | 'converter' | 'coprocessor' | 'usb_camera' | 'poe_injector'
+    | 'converter' | 'coprocessor' | 'usb_camera' | 'mxp_board' | 'poe_injector'
     | 'pneumatics' | 'compressor' | 'pressure_switch' | 'pressure_sensor' | 'solenoid' | 'servo' | 'servo_power'
   /** Output port groups of a part that is itself fed from the PD: their voltage and current limit in amps. */
   outputs?: { group: string; volts: number; maxAmps: number }[]

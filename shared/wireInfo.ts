@@ -61,7 +61,8 @@ export function wireInfo(p: Project, wireId: string, withFuse = true, lang: Lang
   }
   const usb = [a.port, b.port].some(x => /^usb\d*$/.test(x.id))
   const named = kind && TITLES[kind]
-  const title = usb ? 'USB' : named ? L(...named) : L('Kablo', 'Wire')
+  const mxp = [a.port, b.port].some(x => x.id === 'mxp')
+  const title = usb ? 'USB' : mxp ? 'MXP' : named ? L(...named) : L('Kablo', 'Wire')
   let fuse: string | undefined
   if (withFuse && (kind === 'power_pos' || kind === 'power_neg')) {
     const f = traceFeeds(p, buildNets(p)).find(x => x.wireIds.includes(w.id))

@@ -21,6 +21,8 @@ import { mainBreaker } from './devices/main_breaker'
 import { minion } from './devices/minion'
 import { mpm } from './devices/mpm'
 import { mz80 } from './devices/mz80'
+import { navx2 } from './devices/navx2'
+import { navx3 } from './devices/navx3'
 import { networkSwitch } from './devices/network_switch'
 import { neo } from './devices/neo'
 import { neo550 } from './devices/neo_550'
@@ -72,7 +74,7 @@ export const paletteGroup = (d: DeviceDef): (typeof PALETTE_GROUPS)[number] =>
 
 export const catalog: Record<string, DeviceDef> = Object.fromEntries(
   [battery, mainBreaker, pdh, pdp2, thriftyPowerhub, vrm, mpm, roborio, systemcore, radio, radioV2, poeInjector, rsl, canivore, krakenX60, krakenX44, sparkMax, sparkLite, neo, neo550,
-    sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
+    sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, navx2, navx3, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
     mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion, koors40Can, cim,
     zincV, raspberryPi5, orangePi5, jetsonOrinNano, arducamOv9281,
     pcm, ph, compressor, pressureSwitch, revPressureSensor, solenoidSingle, solenoidDouble, servo, servoHub, servoPowerModule, servoInjector]

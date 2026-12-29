@@ -156,6 +156,8 @@ const wireData = new Map<string, WireData>()
 const nodes = computed<Node<DeviceData>[]>(old => sameList(old, project.value.nodes.map(n => stable(nodeObjs, n.id, {
   id: n.id,
   type: 'device',
+  // A navX2 sits on the roboRIO: it stays on top, also while the roboRIO is selected (Vue Flow lifts that by 1000).
+  zIndex: catalog[n.device]?.role === 'mxp_board' ? 1001 : 0,
   position: stable(nodePos, n.id, zoneDrag.value?.nodes.has(n.id)
     ? { x: (n.x + zoneDrag.value.dx) * CELL, y: (n.y + zoneDrag.value.dy) * CELL }
     : { x: n.x * CELL, y: n.y * CELL }),

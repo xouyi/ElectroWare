@@ -6,7 +6,7 @@
 //   10 A, own non-switched channel  2026 R615 for the roboRIO; no 2027 value is published (the unit draws at most 40 W)
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
-import { DEFAULT_LEDS, partnerPort } from '../../project'
+import { DEFAULT_LEDS, mxpHost, partnerPort } from '../../project'
 import type { PortRef, Project, Wire } from '../../project'
 import type { Ctx, Finding, Rule } from '../validate'
 import type { Nets } from '../nets'
@@ -456,6 +456,14 @@ const usbCamera: Rule = ({ project: p, nets, L }) => p.nodes
   .filter(n => defOf(p, n.id)?.role === 'usb_camera' && !usbAttached(p, nets, n.id, ['controller', 'coprocessor']))
   .map(n => warn('iyi-uygulama', L(`${nameOf(p, n.id)} USB ucu bağlı değil; kamerayı bir koprosesörün ya da ${controllerName(p)} USB portuna tak.`, `The USB lead of ${nameOf(p, n.id)} is not connected; plug the camera into a USB port of a coprocessor or the ${controllerName(p)}.`), [n.id]))
 
+/** A navX2 is powered and read through the roboRIO's MXP port (plugged onto it, or on an extension cable) or over USB. */
+const mxpBoard: Rule = ({ project: p, nets, L }) => p.nodes
+  .filter(n => defOf(p, n.id)?.role === 'mxp_board' && !mxpHost(p, n.id) && !usbAttached(p, nets, n.id, ['controller', 'coprocessor'])
+    && !nets.ports(nets.of([n.id, 'mxp'])).some(r => r[1] === 'mxp' && defOf(p, r[0])?.role === 'controller'))
+  .map(n => warn('iyi-uygulama', onSystemcore(p)
+    ? L(`${nameOf(p, n.id)} bağlı değil. Systemcore'da MXP portu yok; geriye USB kalıyor, ama Studica'nın 2027 belgeleri yalnız navX3'ü anlatıyor.`, `${nameOf(p, n.id)} is not connected. Systemcore has no MXP port; that leaves USB, but Studica's 2027 docs cover only the navX3.`)
+    : L(`${nameOf(p, n.id)} bağlı değil; roboRIO'nun üstüne, MXP portuna yerleştir ya da MXP uzatma kablosu veya USB ile bağla.`, `${nameOf(p, n.id)} is not connected; place it on the roboRIO MXP port, or connect it with an MXP extension cable or USB.`), [n.id]))
+
 /** An LED strip's data lead comes from a controller PWM (Systemcore: Smart I/O) signal pin or a CANdle's DOUT. */
 export const ledDriven = (p: Project, nets: Nets, id: string) =>
   nets.ports(nets.of([id, 'din'])).some(r => (defOf(p, r[0])?.role === 'controller' && /^(pwm|io)\d+$/.test(r[1])) || (defOf(p, r[0])?.id === 'candle' && r[1] === 'dout'))
@@ -563,5 +571,5 @@ const junctionRating: Rule = ({ project: p, feeds, L }) => feeds.flatMap(f => f.
 
 export const powerRules: Rule[] = [
   battery, mainPath, supply, unfused, fuseRating, onePerTerminal, capacity, oneController, regulatorBreaker, wireGauge,
-  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, ledCurrent, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, usbCamera, junctionRating,
+  wireColor, reversed, signalLight, motorPairs, motorSensor, headerSensor, ledData, ledCurrent, quadPair, railSupply, voltage, mpmTotal, controlSystem, ethernet, usbCamera, mxpBoard, junctionRating,
 ]

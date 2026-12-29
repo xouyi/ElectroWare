@@ -52,6 +52,8 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'wpilib-wiring', title: 'WPILib: FRC robot kablolamasına giriş (roboRIO güç ve CAN soyma uzunlukları, ana şalter)', en: 'WPILib: intro to FRC robot wiring (roboRIO power and CAN strip lengths, main breaker)', url: 'https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-1/intro-to-frc-robot-wiring.html' },
   { id: 'ctre-vrm', title: 'CTRE VRM kullanım kılavuzu (Weidmüller, 24-16 AWG, soyma ~3/8 in; CTRE sayfası kapalı, arşiv kopyası)', en: 'CTRE VRM user guide (Weidmüller, 24-16 AWG, strip ~3/8 in; CTRE page is down, archived copy)', url: 'https://web.archive.org/web/20240907055558/https://store.ctr-electronics.com/content/user-manual/VRM%20User%27s%20Guide.pdf' },
   { id: 'ctre-pigeon2', title: 'CTRE Pigeon 2.0 kullanım kılavuzu (hazır uçlar, 3 pinli 0,1 in CAN konnektörü; arşiv kopyası)', en: 'CTRE Pigeon 2.0 user guide (pre-attached leads, 3-pin 0.1 in CAN connector; archived copy)', url: 'https://web.archive.org/web/20221117171222/https://store.ctr-electronics.com/content/user-manual/Pigeon2%20User\'s%20Guide.pdf' },
+  { id: 'studica-navx2', title: 'navX2-MXP kullanım kılavuzu (roboRIO MXP portu, uzatma kablosu, USB)', en: 'navX2-MXP user guide (roboRIO MXP port, extension cable, USB)', url: 'https://www.studica.com/images/uploaded/Resources/SR-navx2-mxp_robotics_navigation_sensor_user_guide-9.pdf' },
+  { id: 'studica-navx3', title: 'Studica navX3: kablolama (kollu WAGO terminaller)', en: 'Studica navX3: wiring (WAGO lever terminals)', url: 'https://learn.studica.com/docs/frc/navx3/wiring/' },
   { id: 'rev-tbe', title: 'REV Through Bore Encoder: JST-PH 6 pin ve kutudaki kablolar', en: 'REV Through Bore Encoder: 6-pin JST-PH and the cables in the box', url: 'https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples' },
   { id: 'rev-spark-flex-control', title: 'REV SPARK Flex: kontrol bağlantıları (26 AWG, 1x3 0,1 in konnektör)', en: 'REV SPARK Flex: control connections (26 AWG, 1x3 0.1 in connector)', url: 'https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections' },
   { id: 'rev-spark-lite', title: 'REV SPARK Lite ürün sayfası (4 pinli JST-PH CAN kablosu kutuda)', en: 'REV SPARK Lite product page (4-pin JST-PH CAN cable in the box)', url: 'https://www.revrobotics.com/rev-11-3350/' },
@@ -103,8 +105,8 @@ export interface GuideWire {
   color: string
   colorName: string
   awg: number
-  /** Ready-made Ethernet, USB or motor sensor cable: colour and gauge do not apply. */
-  cable?: 'ethernet' | 'usb' | 'sensor'
+  /** Ready-made Ethernet, USB, MXP extension or motor sensor cable: colour and gauge do not apply. */
+  cable?: 'ethernet' | 'usb' | 'mxp' | 'sensor'
   from: GuideEnd
   to: GuideEnd
 }
@@ -179,6 +181,8 @@ const FACTS: Row[] = [
   { dev: /^neo_vortex$/, act: ['SPARK Flex\'e yuvala', 'dock into the SPARK Flex'], src: 'rev-neo-vortex' },
   { dev: /^through_bore_encoder$/, act: ['JST-PH fişi tak', 'plug in the JST-PH connector'], src: 'rev-tbe' },
   { dev: /^pigeon2$/, port: /^can_/, act: PLUG, src: 'ctre-pigeon2' },
+  { dev: /^navx2$/, port: /^mxp$/, act: ['MXP uzatma kablosunu tak', 'plug in the MXP extension cable'], src: 'studica-navx2' },
+  { dev: /^navx3$/, act: LEVER, src: 'studica-navx3' },
   { dev: /^canrange$/, stripMm: 9.5, stripIn: 0.375, act: ['Weidmüller terminale it-tak', 'push into the Weidmuller terminal'], src: 'ctre-canrange' },
   { dev: /^lasercan$/, act: ['pede lehimle', 'solder to the pad'], src: 'grapple-lasercan' },
   { dev: /^talon_fxs$/, port: /^jst$/, act: ['6 pinli JST fişi tak', 'plug in the 6-pin JST connector'], src: 'ctre-talon-fxs' },
@@ -297,7 +301,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   }
 
   const cableOf = (w: Wire): GuideWire['cable'] =>
-    [w.from, w.to].some(r => /^usb\d*$/.test(r[1])) ? 'usb' : [w.from, w.to].some(r => r[1] === 'jst') ? 'sensor' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
+    [w.from, w.to].some(r => /^usb\d*$/.test(r[1])) ? 'usb' : [w.from, w.to].some(r => r[1] === 'mxp') ? 'mxp' : [w.from, w.to].some(r => r[1] === 'jst') ? 'sensor' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
   const wireItem = (stepId: string, w: Wire): GuideItem => {
     const colorName = wireColorName(w.color, lang)
     const [a, b] = flipped.has(w.id) ? [w.to, w.from] : [w.from, w.to]
@@ -595,6 +599,7 @@ export function stepLines(step: GuideStep, unit: LengthUnit = 'metric', lang: La
 export function wireLine(w: GuideWire, lang: Lang = 'tr'): string {
   const L = translator(lang)
   if (w.cable === 'sensor') return L('Motorun sensör kablosu', 'Motor sensor cable')
+  if (w.cable === 'mxp') return L('MXP uzatma kablosu', 'MXP extension cable')
   if (w.cable) return w.cable === 'usb' ? L('Hazır USB kablosu', 'Ready-made USB cable') : L('Hazır Ethernet kablosu', 'Ready-made Ethernet cable')
   return `${w.colorName} · ${w.awg} AWG`
 }

@@ -9,7 +9,7 @@ import { validate } from './engine/validate'
 import { buildGuide, wireLine } from './guide'
 import { translator } from './i18n'
 import type { Lang } from './i18n'
-import { nodeBox, nodesInZone, notesInZone } from './project'
+import { mxpHost, nodeBox, nodesInZone, notesInZone } from './project'
 import type { PortRef, Project, ProjectNode, Wire, Zone } from './project'
 import type { Pt } from './route'
 import { tagText } from './virtual'
@@ -142,7 +142,8 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
     const pins = ports.filter(x => x.kind === 'signal').flatMap(x => nets.ports(nets.of([n.id, x.id])))
       .filter(r => def(r[0]).role === 'controller').map(pinName)
     const wired = (kind: string) => ports.some(x => x.kind === kind && p.wires.some(w => [w.from, w.to].some(r => r[0] === n.id && r[1] === x.id)))
-    const where = pins.length ? [...new Set(pins)].join(', ') : wired('can_h') ? 'CAN' : wired('ethernet') ? 'Ethernet' : L('kontrolcüye bağlı değil', 'not connected to the controller')
+    const host = mxpHost(p, n.id)
+    const where = pins.length ? [...new Set(pins)].join(', ') : host ? `${names.get(host.id)} MXP` : wired('can_h') ? 'CAN' : wired('ethernet') ? 'Ethernet' : L('kontrolcüye bağlı değil', 'not connected to the controller')
     return `${names.get(n.id)} · ${where}`
   })
 

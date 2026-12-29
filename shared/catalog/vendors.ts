@@ -29,6 +29,8 @@ const VENDORS: Record<string, string> = {
   cancoder: 'CTR Electronics',
   through_bore_encoder: 'REV Robotics',
   pigeon2: 'CTR Electronics',
+  navx2: 'Kauai Labs / Studica',
+  navx3: 'Studica',
   can_terminator: 'REV Robotics',
   mz80: 'Generic (E18-D80NK)',
   rev_magnetic_limit: 'REV Robotics',
