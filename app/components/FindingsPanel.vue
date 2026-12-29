@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { suggestFuses as suggested } from '../../shared/engine/fuses'
 import { manualChecks2027 } from '../../shared/engine/rules/season'
-import { RULESETS } from '../../shared/project'
 
 const emit = defineEmits<{ focus: [nodeId: string] }>()
-const { findings, project, setRuleset, suggestFuses } = useProject()
+const { findings, project, suggestFuses } = useProject()
 // Offered while findings are listed and some wired channel still has no fuse.
 const canSuggest = computed(() => !!findings.value?.length && suggested(project.value) !== project.value)
 
@@ -14,12 +13,15 @@ const warnings = computed(() => (findings.value?.length ?? 0) - errors.value)
 
 <template>
   <div class="flex flex-col gap-2 text-sm">
-    <div role="group" :aria-label="L('Kural sezonu', 'Rule season')" class="flex items-center gap-1">
-      <span class="mr-1 text-xs text-muted-foreground">{{ L('Sezon', 'Season') }}</span>
-      <ElfButton v-for="r in RULESETS" :key="r" size="sm" class="h-7 pointer-coarse:h-11" :variant="project.ruleset === r ? 'default' : 'outline'" :aria-pressed="project.ruleset === r" @click="setRuleset(r)">{{ r }}</ElfButton>
-    </div>
-    <details v-if="project.ruleset === '2027'" class="border border-border p-2 text-xs text-muted-foreground">
-      <summary class="cursor-pointer">{{ L('2027 kuralları önizlemedir; kesin kılavuz 9 Ocak 2027’de. Çizimden denetlenemeyenler:', 'The 2027 rules are a preview; the final manual comes out on January 9, 2027. What the drawing cannot show:') }}</summary>
+    <details class="border border-border p-2 text-xs text-muted-foreground">
+      <summary class="cursor-pointer">{{ L('2027 kurallarına göre denetlenir', 'Checked against the 2027 rules') }}</summary>
+      <dl class="mt-2 grid gap-1">
+        <dt class="font-mono">{{ L('2027 önizlemesi', '2027 preview') }}</dt>
+        <dd class="mb-1">{{ L('FIRST’ün 2027 için duyurduğu kural.', 'A rule FIRST has announced for 2027.') }}</dd>
+        <dt class="font-mono">{{ L('R609 (2026) gibi', 'Such as R609 (2026)') }}</dt>
+        <dd>{{ L('2027 metni henüz yayınlanmadı; 2026 kuralı aynen sürüyor sayılır.', 'The 2027 text is not out yet; the 2026 rule is taken to stay as it is.') }}</dd>
+      </dl>
+      <p class="mt-2">{{ L('Kesin kılavuz 9 Ocak 2027’de. Çizimden denetlenemeyenler:', 'The final manual comes out on January 9, 2027. What the drawing cannot show:') }}</p>
       <ul class="mt-1 list-disc pl-4">
         <li v-for="c in manualChecks2027(L)" :key="c">{{ c }}</li>
       </ul>

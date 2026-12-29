@@ -35,7 +35,7 @@ const broken = (p: Project): Project[] => [
   { ...p, wires: p.wires.slice(0, p.wires.length / 2), nodes: p.nodes.map(n => ({ ...n, slots: undefined, canId: 1, termination: false })) },
   { ...p, nodes: p.nodes.map(n => ({ ...n, termination: true, slots: n.slots && Object.fromEntries(Object.keys(n.slots).map(k => [k, 40])) })) },
   { ...p, wires: p.wires.map((w, i) => ({ ...w, to: p.wires[(i + 1) % p.wires.length]!.to })) },
-  ...['battery', 'main_breaker', 'pdh', 'roborio', 'radio', 'rsl'].map(d => ({ ...p, nodes: p.nodes.filter(n => n.device !== d), wires: p.wires.filter(w => ![w.from, w.to].some(r => p.nodes.find(n => n.id === r[0])?.device === d)) })),
+  ...['battery', 'main_breaker', 'pdh', 'systemcore', 'radio', 'rsl'].map(d => ({ ...p, nodes: p.nodes.filter(n => n.device !== d), wires: p.wires.filter(w => ![w.from, w.to].some(r => p.nodes.find(n => n.id === r[0])?.device === d)) })),
 ]
 
 test('nothing Turkish in the English guide, findings, parts list or wire info', () => {

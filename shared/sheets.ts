@@ -4,7 +4,6 @@ import { wireTotals } from './bom'
 import { AIR_ROLES, catalog, paletteGroup, shortOf } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
-import { isNewController } from './engine/rules/can'
 import { manualChecks2027 } from './engine/rules/season'
 import { validate } from './engine/validate'
 import { buildGuide, wireLine } from './guide'
@@ -158,10 +157,8 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
     ? L(`Uygulama denetimi: ${errors} hata / ${findings.length - errors} uyarı`, `App check: ${errors} ${errors === 1 ? 'error' : 'errors'} / ${findings.length - errors} ${findings.length - errors === 1 ? 'warning' : 'warnings'}`)
     : L('Uygulama denetimi: bulgu yok', 'App check: no findings')
 
-  // Rule numbers only where shared/engine/rules has the same check; a Systemcore's controller and radio values are previews.
-  const controllers = p.nodes.filter(n => roleOf(n) === 'controller')
-  const preview = p.ruleset === '2027' || controllers.some(n => isNewController(catalog[n.device]))
-  const rule = (text: string, ...ids: string[]) => (ids.length ? `${text} (${ids.join(', ')})` : text)
+  // Rule numbers only where shared/engine/rules has the same check. They are the 2026 ones (rules/season.ts).
+  const rule = (text: string, ...ids: string[]) => `${text} (2026: ${ids.join(', ')})`
   const inspection = [
     L('Akü sabitlenmiş, SB50 fişi tam oturmuş', 'Battery secured and SB50 seated'),
     L('Ana şaltere ulaşılabiliyor ve etiketli', 'Main breaker reachable and labelled'),
@@ -171,9 +168,9 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
     L('Şasi yalıtımı: 12 V uçları ile şasi arasında süreklilik yok', 'Frame isolation: no continuity between the 12 V terminals and the frame'),
     L('CAN iki ucunda da sonlandırılmış', 'CAN termination at both ends'),
     rule(L('RSL takılı ve görünüyor, köprü kablosu takılı', 'RSL mounted and visible, jumper fitted'), 'R709'),
-    rule(L('Radyo kurallara uygun besleniyor, Ethernet tam oturmuş', 'Radio powered as the rules require and Ethernet seated'), ...(preview ? ['R616'] : ['R616', 'R617', 'R703'])),
-    rule(L('Kontrolcü gücü kendine ayrılmış kanalda', 'Controller power on its dedicated channel'), ...(preview ? [] : ['R615'])),
-    L("Sensörlerin 5 V hattında kısa devre yok", 'Sensors’ 5 V not shorted'),
+    rule(L('Radyo kurallara uygun besleniyor, Ethernet tam oturmuş', 'Radio powered as the rules require and Ethernet seated'), 'R616', 'R617', 'R703'),
+    rule(L('Kontrolcü gücü kendine ayrılmış kanalda', 'Controller power on its dedicated channel'), 'R615'),
+    L('Sensörlerin besleme hattında kısa devre yok', 'Sensor supply not shorted'),
     L("LED'ler regüle 5 V'tan besleniyor", 'LEDs on a regulated 5 V supply'),
     ...(p.nodes.some(n => AIR_ROLES.includes(roleOf(n))) ? [
       L('Emniyet valfi 125 psi, kompresör ~120 psi’de duruyor, çalışma basıncı en çok 60 psi', 'Relief valve at 125 psi, compressor stops at ~120 psi, working pressure 60 psi at most'),
@@ -191,7 +188,7 @@ export function checklist(p: Project, lang: Lang = 'tr'): NonNullable<Sheet['che
     { title: L('Sensörler', 'Sensors'), items: sensors },
     { title: L('LED şeridi', 'LED strip'), items: leds },
     { title: L('Genel kontrol', 'General inspection'), items: inspection },
-    { title: L('2027 önizlemesi: gözle bakılacaklar', '2027 preview: check by eye'), items: p.ruleset === '2027' ? manualChecks2027(L) : [] },
+    { title: L('2027 önizlemesi: gözle bakılacaklar', '2027 preview: check by eye'), items: manualChecks2027(L) },
     { title: L('Otomatik denetim', 'Automatic check'), items: [result] },
   ].filter(g => g.items.length)
 }

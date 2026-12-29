@@ -13,9 +13,9 @@ export const mz80: DeviceDef = {
   id: 'mz80',
   name: 'MZ80 Infrared Proximity Sensor',
   description: 'MZ80 (E18-D80NK) kızılötesi mesafe sensörü: önünde cisim olup olmadığını dijital olarak bildirir (3–80 cm, arkadaki vidayla ayarlanır).',
-  hint: "Üç kablo: +5V'u (çoğunlukla kahverengi) DIO başlığının 5V pinine, GND'yi (mavi) GND pinine, çıkışı (siyah) S pinine bağla. Renkler üreticiye göre değişir; kendi sensöründen kontrol et.",
+  hint: "Üç kablo: +5V (çoğunlukla kahverengi) ve GND (mavi) VRM 5V çıkışına, çıkış (siyah) Smart I/O S pinine; 3,3V pini yetmez. Renkler üreticiye göre değişir; kendi sensöründen kontrol et.",
   descriptionEn: 'MZ80 (E18-D80NK) infrared proximity sensor: reports digitally whether something is in front of it (3-80 cm, set by the screw on the back).',
-  hintEn: 'Three wires: +5V (usually brown) to the 5V pin of a DIO header, GND (blue) to GND, output (black) to S. Colours differ between makers; check yours.',
+  hintEn: 'Three wires: +5V (usually brown) and GND (blue) to a VRM 5V output, output (black) to a Smart I/O S pin; the 3.3 V pin is too low. Colours differ between makers; check yours.',
   shortName: 'MZ80',
   category: 'sensor',
   width: 6, // 45 mm

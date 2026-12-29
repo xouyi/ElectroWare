@@ -22,7 +22,6 @@ export const radioV2: DeviceDef = {
   height: 7,
   image: '/devices/radio_v2.webp',
   role: 'radio',
-  legalFrom: 2027,
   supply: [4.5, 60],
   ports: [
     { id: 'ds', label: 'DS', kind: 'ethernet', x: 1.42, y: 2.85 },

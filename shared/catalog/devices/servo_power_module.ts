@@ -5,7 +5,7 @@
 // https://www.revrobotics.com/rev-11-1144/ (photo and FRC wiring example: power at one short end, outputs along one long edge, each
 //   input opposite its output; the image is our own illustration after them)
 // The order of the three pins is on the case only, not in the documents: ground at the outer edge is assumed.
-// 2026 FRC Game Manual R621 Table 8-3 (alone on a breaker of at most 20 A), R712 (its PWM inputs come from the roboRIO)
+// 2026 FRC Game Manual R621 Table 8-3 (alone on a breaker of at most 20 A), R712 (its PWM inputs come from the robot controller)
 // The 6 V pin of the inputs is left out: REV does not say whether it is connected.
 import type { DeviceDef, PortDef } from '../types'
 
@@ -27,9 +27,9 @@ export const servoPowerModule: DeviceDef = {
   name: 'REV Servo Power Module',
   abbr: 'SPM',
   description: 'REV Servo Power Module: 6 servonun PWM sinyalini geçirir ve gücünü 12V hattan ürettiği 6V ile kendisi verir (toplam 15A).',
-  hint: "12V girişini PD'de en çok 20A'lik, başka yükü olmayan bir kanala en az 18 AWG kabloyla bağla. IN n'yi roboRIO PWM'e, servoyu aynı numaralı OUT n'ye tak.",
+  hint: "12V girişini PD'de en çok 20A'lik, başka yükü olmayan bir kanala en az 18 AWG kabloyla bağla. IN n'yi Systemcore Smart I/O'ya, servoyu aynı numaralı OUT n'ye tak.",
   descriptionEn: 'REV Servo Power Module: passes on the PWM signal of 6 servos and powers them with its own 6V made from the 12V line (15 A in total).',
-  hintEn: 'Give the 12V input its own PD channel of at most 20 A, 18 AWG or thicker. Plug IN n into a roboRIO PWM port and the servo into OUT n of the same number.',
+  hintEn: 'Give the 12V input its own PD channel of at most 20 A, 18 AWG or thicker. Plug IN n into a Systemcore Smart I/O port and the servo into OUT n of the same number.',
   category: 'power',
   width: 11, // 91.4 mm
   height: 5, // 38.6 mm

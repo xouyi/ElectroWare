@@ -11,9 +11,9 @@ export const revMagneticLimit: DeviceDef = {
   id: 'rev_magnetic_limit',
   name: 'REV Magnetic Limit Switch',
   description: 'REV Magnetic Limit Switch (REV-31-1462): mıknatıs yaklaşınca sinyali GND’ye çeken Hall etkili limit anahtarı.',
-  hint: "JST PH kablosu: kırmızıyı DIO başlığının 5V pinine, siyahı GND pinine, sinyali (beyaz ya da mavi) S pinine bağla. Mıknatıs gelince değer false okunur.",
+  hint: "JST PH kablosu: kırmızıyı Systemcore Smart I/O portunun + pinine (3,3V), siyahı - pinine, sinyali (beyaz ya da mavi) S pinine bağla. Mıknatıs gelince değer false okunur.",
   descriptionEn: 'REV Magnetic Limit Switch (REV-31-1462): a Hall-effect limit switch that pulls its signal to ground near a magnet.',
-  hintEn: 'JST PH cable: red to the 5V pin of a DIO header, black to GND, the signal (white or blue) to S. It reads false when the magnet is there.',
+  hintEn: 'JST PH cable: red to the + pin (3.3 V) of a Systemcore Smart I/O port, black to -, the signal (white or blue) to S. It reads false when the magnet is there.',
   shortName: 'Mag Limit',
   category: 'sensor',
   width: 6, // 41.5 mm, widened for the pins

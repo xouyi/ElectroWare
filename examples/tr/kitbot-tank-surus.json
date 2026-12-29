@@ -1,13 +1,13 @@
 {
   "version": 1,
   "name": "Kitbot tank sürüş",
-  "ruleset": "2026",
+  "ruleset": "2027",
   "nodes": [
     {
       "id": "rio",
-      "device": "roborio",
+      "device": "systemcore",
       "x": 4,
-      "y": 2,
+      "y": 7,
       "rotation": 0
     },
     {
@@ -186,7 +186,7 @@
         "pos"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "red"
     },
     {
@@ -200,7 +200,7 @@
         "neg"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "black"
     },
     {
@@ -585,13 +585,30 @@
       "id": "w33",
       "from": [
         "rio",
-        "can_h"
+        "can_h_s0"
       ],
       "to": [
         "lf_sm",
         "can_h_1"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          11.3,
+          7
+        ],
+        [
+          11.3,
+          2.5
+        ],
+        [
+          60.5,
+          2.5
+        ],
+        [
+          60.5,
+          5.4
+        ]
+      ],
       "awg": 22,
       "color": "yellow"
     },
@@ -599,7 +616,7 @@
       "id": "w34",
       "from": [
         "rio",
-        "can_l"
+        "can_l_s0"
       ],
       "to": [
         "lf_sm",

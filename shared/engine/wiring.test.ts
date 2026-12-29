@@ -11,21 +11,21 @@ const wire = (p: Project, a: PortRef, b: PortRef, paired = false) => addWire(p, 
 const about = (p: Project, id: string) => validate(p).filter(f => f.nodeIds.includes(id))
 
 /** Reference robot plus a Through Bore Encoder with only its ABS signal on DIO 1. */
-const encBench = () => wire(withNodes(referenceRobot(), node('enc', 'through_bore_encoder', 100, 0)), ['enc', 'abs'], ['rio', 'dio1'])
-const threeWire = (p: Project, ch = 1) => wire(wire(p, ['enc', 'pos'], ['rio', `dio${ch}_5v`]), ['enc', 'neg'], ['rio', `dio${ch}_gnd`])
+const encBench = () => wire(withNodes(referenceRobot(), node('enc', 'through_bore_encoder', 100, 0)), ['enc', 'abs'], ['rio', 'io1'])
+const threeWire = (p: Project, ch = 1) => wire(wire(p, ['enc', 'pos'], ['rio', `io${ch}_3v3`]), ['enc', 'neg'], ['rio', `io${ch}_gnd`])
 
-test('an encoder wired 3-wire to a roboRIO DIO header is clean, on its own channel or another', () => {
+test('an encoder wired 3-wire to a Systemcore Smart I/O header is clean, on its own channel or another', () => {
   expect(validate(threeWire(encBench()))).toEqual([])
-  expect(validate(threeWire(encBench(), 7))).toEqual([])
+  expect(validate(threeWire(encBench(), 4))).toEqual([])
 })
 
-test('an encoder with its signal on a DIO pin but no supply is an error naming the DIO 5V and GND pins', () => {
+test('an encoder with its signal on an I/O pin but no supply is an error naming the supply pins', () => {
   const f = about(encBench(), 'enc')
   expect(f.map(x => [x.severity, x.rule])).toEqual([['error', 'iyi-uygulama']])
-  expect(f[0]!.message).toContain('5V')
+  expect(f[0]!.message).toContain('3.3V')
   expect(f[0]!.message).toContain('GND')
   // +V wired, GND left off: still not supplied.
-  expect(about(wire(encBench(), ['enc', 'pos'], ['rio', 'dio1_5v']), 'enc').map(x => x.rule)).toEqual(['iyi-uygulama'])
+  expect(about(wire(encBench(), ['enc', 'pos'], ['rio', 'io1_3v3']), 'enc').map(x => x.rule)).toEqual(['iyi-uygulama'])
 })
 
 test('an encoder powered from a VRM 5V output is clean', () => {
@@ -35,24 +35,24 @@ test('an encoder powered from a VRM 5V output is clean', () => {
   expect(validate(p)).toEqual([])
 })
 
-test('a device that is not a low-current 5V sensor on a DIO 5V pin is an error', () => {
+test('a device that is not a low-current 5V sensor on a 3.3V pin is an error', () => {
   let p = withNodes(referenceRobot(), node('ll', 'limelight_4', 100, 0))
-  p = wire(wire(p, ['ll', 'pos'], ['rio', 'dio2_5v']), ['ll', 'neg'], ['rio', 'dio2_gnd'])
+  p = wire(wire(p, ['ll', 'pos'], ['rio', 'io2_3v3']), ['ll', 'neg'], ['rio', 'io2_gnd'])
   p = wire(p, ['ll', 'ethernet'], ['radio', 'aux1'])
   const f = about(p, 'll')
   expect(f.map(x => [x.severity, x.rule])).toEqual([['error', 'iyi-uygulama']])
-  expect(f[0]!.message).toContain('DIO 5V')
+  expect(f[0]!.message).toContain('3,3V')
 })
 
-test('a jumper from a DIO 5V pin to a DIO GND pin is a short', () => {
-  const p = wire(referenceRobot(), ['rio', 'dio9_5v'], ['rio', 'dio9_gnd'])
+test('a jumper from a 3.3V pin to a DIO GND pin is a short', () => {
+  const p = wire(referenceRobot(), ['rio', 'io5_3v3'], ['rio', 'io5_gnd'])
   expect(validate(p).some(x => x.message.includes('kısa devre'))).toBe(true)
 })
 
 // RSL: WPILib wires roboRIO S -> Lb, GND -> N, La-Lb jumpered (R709 C).
 test('an RSL without the La-Lb jumper gets one R709 finding about the jumper', () => {
   const f = validate(dropWire(referenceRobot(), ['rsl', 'la'], ['rsl', 'lb']))
-  expect(f.map(x => x.rule)).toEqual(['R709'])
+  expect(f.map(x => x.rule)).toEqual(['R709 (2026)'])
   expect(f[0]!.message).toContain('La')
   expect(f[0]!.message).toContain('Lb')
   expect(f[0]!.message).toContain('köprü')
@@ -60,15 +60,15 @@ test('an RSL without the La-Lb jumper gets one R709 finding about the jumper', (
 
 test('an RSL whose GND lead is missing says to connect GND to N', () => {
   const f = validate(dropWire(referenceRobot(), ['rio', 'rsl_gnd'], ['rsl', 'n']))
-  expect(f.map(x => x.rule)).toEqual(['R709'])
-  expect(f[0]!.message).toContain('GND')
+  expect(f.map(x => x.rule)).toEqual(['R709 (2026)'])
+  expect(f[0]!.message).toContain('- ucunu')
   expect(f[0]!.message).toContain('N')
 })
 
 test('an RSL whose S lead is missing says to connect S to Lb; S on La with the jumper is fine', () => {
   const p = dropWire(referenceRobot(), ['rio', 'rsl_s'], ['rsl', 'lb'])
   const f = validate(p)
-  expect(f.map(x => x.rule)).toEqual(['R709'])
+  expect(f.map(x => x.rule)).toEqual(['R709 (2026)'])
   expect(f[0]!.message).toContain('S')
   expect(f[0]!.message).toContain('Lb')
   expect(validate(wire(p, ['rio', 'rsl_s'], ['rsl', 'la']))).toEqual([])
@@ -76,9 +76,9 @@ test('an RSL whose S lead is missing says to connect S to Lb; S on La with the j
 
 test('an RSL fed from something other than the roboRIO RSL port is an error', () => {
   let p = dropWire(dropWire(referenceRobot(), ['rio', 'rsl_s'], ['rsl', 'lb']), ['rio', 'rsl_gnd'], ['rsl', 'n'])
-  p = wire(wire(p, ['rio', 'dio0'], ['rsl', 'lb']), ['rio', 'dio1'], ['rsl', 'n'])
-  const f = validate(p).filter(x => x.rule === 'R709')
-  expect(f.some(x => x.message.includes('yalnız roboRIO'))).toBe(true)
+  p = wire(wire(p, ['rio', 'io0'], ['rsl', 'lb']), ['rio', 'io1'], ['rsl', 'n'])
+  const f = validate(p).filter(x => x.rule === 'R709 (2026)')
+  expect(f.some(x => x.message.includes('yalnız Systemcore'))).toBe(true)
 })
 
 /** Reference robot plus a Limelight on PDH ch22 (10A) and radio AUX1. */
@@ -108,8 +108,8 @@ test('a Limelight reaching the radio through a network switch is clean', () => {
 
 test('the roboRIO Ethernet must go straight to the radio RIO port (R703)', () => {
   const p = dropWire(referenceRobot(), ['rio', 'ethernet'], ['radio', 'rio'])
-  expect(validate(p).map(x => x.rule)).toEqual(['R703'])
-  expect(validate(wire(p, ['rio', 'ethernet'], ['radio', 'aux1'])).map(x => x.rule)).toEqual(['R703'])
+  expect(validate(p).map(x => x.rule)).toEqual(['R703 (2026)'])
+  expect(validate(wire(p, ['rio', 'ethernet'], ['radio', 'aux1'])).map(x => x.rule)).toEqual(['R703 (2026)'])
 })
 
 test('a project saved before 3-wire DIO still loads; its signal-only encoder gets the new finding', () => {

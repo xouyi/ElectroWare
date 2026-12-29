@@ -30,7 +30,7 @@ describe('buildGuide', () => {
     expect(new Set(itemIds).size).toBe(itemIds.length)
   })
 
-  test('reference robot: main path, fuse values and CAN from the roboRIO', () => {
+  test('reference robot: main path, fuse values and CAN from the Systemcore', () => {
     const g = buildGuide(referenceRobot())
     const step = (id: string) => g.find(s => s.id === id)!
     expect(step('main').wireIds).toHaveLength(3)
@@ -39,7 +39,7 @@ describe('buildGuide', () => {
     expect(step('rio').wireIds.length).toBeGreaterThan(0)
     const can = step('can')
     const first = can.items.find(i => i.wire)!
-    expect(first.wire!.from.label).toContain('RIO')
+    expect(first.wire!.from.label).toContain('Systemcore')
     expect(can.items.some(i => i.text.includes('TERM'))).toBe(true)
   })
 
@@ -153,8 +153,8 @@ test('kitbot: a spliced channel reads source, splice, load with the plus lead fi
   ])
   expect(stripOf(g, 'Sağ arka güç eki 1. giriş')).toMatchObject({ part: 'WAGO', stripMm: 12, act: 'kolu kaldır-tak' })
   const can = g.find(s => s.id === 'can')!.items.filter(x => x.wire).map(x => x.text)
-  expect(can.filter(t => t.includes('CANH')).map(t => t.split(' → ')[0]!.replace(/ (\d )?CANH| H \(YEL\)| CAN H/, '')))
-    .toEqual(['RIO', 'Sol ön SPARK MAX', 'Sol arka SPARK MAX', 'Sağ ön SPARK MAX', 'Sağ arka SPARK MAX'])
+  expect(can.filter(t => t.includes('CANH')).map(t => t.split(' → ')[0]!.replace(/ (\d )?CANH| H \(YEL\)| CAN( S0)? H/, '')))
+    .toEqual(['Systemcore', 'Sol ön SPARK MAX', 'Sol arka SPARK MAX', 'Sağ ön SPARK MAX', 'Sağ arka SPARK MAX'])
   expect(textOf(g, 'can').some(t => t.includes('PDH: TERM anahtarını AÇ'))).toBe(true)
   expect(stripOf(g, 'Sol ön SPARK MAX 1 CANH')).toMatchObject({ act: 'fişi tak' })
   expect(stripOf(g, 'PDH akü girişi +')!.stripMm).toBe(20)
@@ -196,9 +196,9 @@ test('swerve pair: PDH mid-chain keeps TERM off, the terminator device ends the 
   expect(stripOf(g, 'PDH 22. kanal +')!.stripMm).toBe(8)
   expect(stripOf(g, 'PDH 0. kanal +')!.stripMm).toBe(12)
   expect(stripOf(g, 'Ön sol sürüş V+')!.act).toBe('halka terminal, vidayı sık')
-  expect(textOf(g, 'io').slice(0, 3)).toEqual(['RIO DIO0 S → Kol enkoderi ABS', 'RIO DIO0 5V → Kol enkoderi +V', 'RIO DIO0 GND → Kol enkoderi GND'])
-  expect(stripOf(g, 'RIO DIO0 S')).toMatchObject({ act: '3 pinli fişi tak' })
-  expect(stripOf(g, 'RIO S')).toEqual({ label: 'RIO S', ref: ['rio', 'rsl_s'], part: 'RIO' })
+  expect(textOf(g, 'io').slice(0, 3)).toEqual(['Systemcore IO0 S → Kol enkoderi ABS', 'Systemcore IO0 + → Kol enkoderi +V', 'Systemcore IO0 - → Kol enkoderi GND'])
+  expect(stripOf(g, 'Systemcore IO0 S')).toMatchObject({ act: 'Molex SL fişi tak' })
+  expect(stripOf(g, 'Systemcore RSL +')).toMatchObject({ ref: ['rio', 'rsl_s'], part: 'Systemcore' })
 })
 
 test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight on the MPM, cables without gauge', () => {
@@ -219,7 +219,7 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   const net = g.find(s => s.id === 'net')!.items.map(i => i.wire!)
   expect(net).toHaveLength(4)
   expect(net.map(w => w.cable)).toEqual(['ethernet', 'ethernet', 'ethernet', 'usb'])
-  expect(net.at(-1)!.from.label).toBe('RIO USB')
+  expect(net.at(-1)!.from.label).toBe('Systemcore USB 0')
   const md = guideMarkdown('x', g)
   expect(md).toContain('  - Hazır USB kablosu')
   expect(md).not.toMatch(/Ethernet kablosu.*AWG/)

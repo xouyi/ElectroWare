@@ -1,6 +1,6 @@
 // Rule text checked against the 2026 FRC Game Manual, section 8.6 and R709:
 // https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
-// Systemcore (legal from 2027; the 2027 manual comes out on 2027-01-09, so its checks carry the preview tag, not a rule number):
+// The 2027 manual comes out on 2027-01-09. What the 2026 one asks of the roboRIO (R615, R703, R709) is asked of the Systemcore:
 //   only legal controller in 2027   https://community.firstinspires.org/2026-systemcore-on-sale-date-update
 //   battery voltage, no regulator   https://github.com/wpilibsuite/SystemcoreTesting#powering-on
 //   10 A, own non-switched channel  2026 R615 for the roboRIO; no 2027 value is published (the unit draws at most 40 W)
@@ -13,14 +13,14 @@ import type { Nets } from '../nets'
 import { wireColorName } from '../../wire'
 import type { Lang, Tr } from '../../i18n'
 import { runsCompressor } from './actuators'
-import { controllerName, isNewController, isPreview, onSystemcore, previewTag, usbAttached } from './can'
+import { controllerName, isSystemcore, onSystemcore, usbAttached } from './can'
 
 // R622 Table 8-4: [highest protection amps, thinnest allowed AWG]; first row that covers the value wins.
 const MIN_AWG: Record<'breaker' | 'fuse', [number, number][]> = {
   breaker: [[5, 22], [20, 18], [30, 14], [40, 12]],
   fuse: [[1, 26], [2, 24], [10, 22], [20, 18]],
 }
-/** The protection the rules ask for by load: robot controller and radio 10A (R615, R617; for a Systemcore a preview value), a VRM, PCM/PH, Servo Hub or Servo Power Module at most 20A (R621). */
+/** The protection the rules ask for by load: robot controller and radio 10A (R615, R617), a VRM, PCM/PH, Servo Hub or Servo Power Module at most 20A (R621). */
 export const LOAD_AMPS: Partial<Record<NonNullable<DeviceDef['role']>, number>> = { controller: 10, radio: 10, poe_injector: 10, regulator: 20, pneumatics: 20, servo_power: 20 }
 /** Thinnest AWG R622 allows behind a protection of `amps`; an ATO slot is read as a breaker, an ATM slot as a fuse. */
 export const minAwgFor = (type: 'ato' | 'atm', amps: number) => MIN_AWG[type === 'ato' ? 'breaker' : 'fuse'].find(([a]) => amps <= a)?.[1] ?? 12
@@ -101,7 +101,7 @@ const mainPath: Rule = ({ project: p, L }) => {
 /** A passive PoE injector feeds a radio when its PoE end is cabled to that radio's RIO port. */
 const injects = (p: Project, injector: string, radio: string) => !!wireBetween(p, [injector, 'poe'], [radio, 'rio'])
 
-/** R610 for general loads, R615 for the roboRIO, R616/R617 for the radio and its PoE injector. */
+/** R610 for general loads, R615 for the controller, R616/R617 for the radio and its PoE injector. */
 const supply: Rule = (ctx) => {
   const { L } = ctx
   const { project: p, nets, feeds } = ctx
@@ -115,8 +115,8 @@ const supply: Rule = (ctx) => {
     const pos = def?.ports.find(x => x.kind === 'power_pos')
     if (!def || !pos || NOT_LOADS.has(def.role) || MODULE_FED.has(def.role)) continue
     const neg = def.ports.find(x => x.kind === 'power_neg')
-    const preview = isNewController(def)
-    const rule = preview ? previewTag(L) : def.role === 'controller' ? 'R615' : def.role === 'radio' || def.role === 'poe_injector' ? 'R617' : 'R610'
+    const systemcore = isSystemcore(def)
+    const rule = def.role === 'controller' ? 'R615' : def.role === 'radio' || def.role === 'poe_injector' ? 'R617' : 'R610'
     const name = nameOf(p, n.id)
     if (mainNets.has(nets.of([n.id, pos.id]))) {
       out.push(err('R610', L(`${name} PD ana girişine ya da doğrudan aküye bağlı; yalnız PD'nin sigortalı bir kanalından beslenmeli.`, `${name} is on the PD main input or directly on the battery; it must be fed from a fused PD channel.`), [n.id]))
@@ -149,9 +149,13 @@ const supply: Rule = (ctx) => {
       out.push(err('R621', L(`${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; ${def.role === 'motor_controller' ? 'motor sürücüsü PD\'deki kendi sigortasına' : 'doğrudan PD\'nin sigortalı bir kanalına'} bağlı olmalı.`, `${name} is fed from an output of ${nameOf(p, f.sourceNodeId)}; ${def.role === 'motor_controller' ? 'a motor controller needs its own fuse on the PD' : 'it must be on a fused PD channel'}.`), ids, f.wireIds))
       continue
     }
-    if (preview && defOf(p, f.sourceNodeId)?.role === 'regulator') {
+    if (systemcore && defOf(p, f.sourceNodeId)?.role === 'regulator') {
       out.push(err(rule, L(`${name} ${nameOf(p, f.sourceNodeId)} çıkışından besleniyor; regülatör kullanma, akü gerilimini doğrudan bir PD kanalından ver (WPILib Systemcore notları).`, `${name} is fed from an output of ${nameOf(p, f.sourceNodeId)}; do not use a regulator, give it battery voltage straight from a PD channel (WPILib Systemcore notes).`), ids, f.wireIds))
       continue
+    }
+    // R504: the PDH's switched channel is a relay for custom circuits; the 2027 preview drops relays as actuator controls altogether.
+    if (f.slot.switched && PD_ONLY.has(def.role)) {
+      out.push(err('R504', L(`${name} ${nameOf(p, f.sourceNodeId)} anahtarlı kanalında (${channel(f.slot.group, L)}); bu kanal yalnız aktüatör olmayan özel devreler içindir. Anahtarsız bir kanala taşı.`, `${name} is on the switched channel of ${nameOf(p, f.sourceNodeId)} (${channel(f.slot.group, L)}), which is only for custom circuits that are not actuators. Move it to a non-switched channel.`), ids, f.wireIds))
     }
     if (neg && !p.wires.some(w => f.wireIds.includes(w.id) && (same(w.from, [n.id, neg.id]) || same(w.to, [n.id, neg.id])))) {
       out.push(err(rule, L(`${name} eksi ucu, beslendiği ${channel(f.slot.group, L)} eksi terminaline bağlı olmalı.`, `The negative lead of ${name} must go to the negative terminal of the ${channel(f.slot.group, L)} that feeds it.`), ids, f.wireIds))
@@ -164,7 +168,7 @@ const supply: Rule = (ctx) => {
       // A radio and the injector feeding it are one radio circuit, not two loads.
       f.loadNodeIds.some(id => id !== n.id && !injects(p, id, n.id) && !injects(p, n.id, id)) && L('kanalda başka yük var', 'another load on the channel'),
     ].filter(Boolean)
-    if (problems.length && preview) {
+    if (problems.length && systemcore) {
       out.push(warn(rule, L(`${name} için PD'de ayrı, anahtarsız, 10A sigortalı bir kanal kullan (${problems.join(', ')}). 2027 değeri yayınlanmadı; bu, roboRIO'nun 2026 kuralıdır (R615).`, `Give ${name} its own non-switched PD channel with a 10 A fuse (${problems.join(', ')}). The 2027 value is not published; this is the 2026 roboRIO rule (R615).`), [...new Set([...ids, ...f.loadNodeIds])]))
     } else if (problems.length) {
       out.push(err(rule, L(`${name} 10A sigortalı, anahtarsız bir kanala tek başına bağlı olmalı (${problems.join(', ')}).`, `${name} must be alone on a non-switched channel with a 10 A fuse (${problems.join(', ')}).`), [...ids, ...f.loadNodeIds], f.wireIds))
@@ -205,10 +209,12 @@ const oneController: Rule = ({ project: p, feeds, L }) => feeds.flatMap((f) => {
 const wireGauge: Rule = ({ project: p, feeds, L }) => feeds.flatMap((f) => {
   if (f.amps === undefined) return []
   // shortcut: ATO slots are read as breakers and ATM slots as fuses; a slot does not record which part is installed.
-  // R622 Table 8-4: VRM 2A circuits 22 AWG; VRM 500mA outputs are SIGNAL LEVEL, 28 AWG.
-  const min = defOf(p, f.sourceNodeId)?.role === 'regulator' ? (f.amps >= 2 ? 22 : 28)
+  // R622 Table 8-4: VRM 2A circuits 24 AWG; VRM 500mA outputs are SIGNAL LEVEL, 28 AWG.
+  const min = defOf(p, f.sourceNodeId)?.role === 'regulator' ? (f.amps >= 2 ? 24 : 28)
     : minAwgFor(f.slot.type, f.amps)
-  return p.wires.filter(w => f.wireIds.includes(w.id) && w.awg > min).map(w =>
+  // R622 exempts leads that come with a device behind the smallest protection: the Systemcore's Micro-Fit+ lead is 20 AWG.
+  const supplied = (w: Wire) => w.awg <= 20 && f.amps! <= 10 && [w.from, w.to].some(r => isSystemcore(defOf(p, r[0])))
+  return p.wires.filter(w => f.wireIds.includes(w.id) && w.awg > min && !supplied(w)).map(w =>
     err('R622', L(`${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)} ${f.amps}A: kablo en az ${min} AWG olmalı (şu an ${w.awg} AWG).`, `${nameOf(p, f.sourceNodeId)} ${channel(f.slot.group, L)} ${f.amps} A: wire must be at least ${min} AWG (now ${w.awg} AWG).`), [f.sourceNodeId, ...f.loadNodeIds], [w.id]))
 })
 
@@ -250,7 +256,7 @@ const reversed: Rule = (ctx) => {
 
 const signalLight: Rule = ({ project: p, nets, L }) => {
   const rsls = byRole(p, 'rsl'), rios = byRole(p, 'controller')
-  const ctl = controllerName(p), preview = isPreview(p)
+  const ctl = controllerName(p)
   const [plus, minus] = onSystemcore(p) ? ['+', '-'] : ['S', 'GND']
   if (!rsls.length) return [err('R709', L(`RSL (robot sinyal lambası) yok; en az bir RSL ${ctl} RSL portuna bağlı olmalı.`, `No RSL (robot signal light); at least one RSL must be connected to the ${ctl} RSL port.`))]
   const out: Finding[] = []
@@ -259,14 +265,13 @@ const signalLight: Rule = ({ project: p, nets, L }) => {
   const rioIds = rios.map(r => r.id)
   for (const l of rsls) {
     const name = nameOf(p, l.id)
-    // The port it hangs on is a 2027 preview check on a Systemcore; the jumper is a rule about the lamp itself.
-    const e = (message: string, rule = preview ? previewTag(L) : 'R709') => out.push(err(rule, `${name}: ${message}`, [l.id, ...rioIds]))
+    const e = (message: string) => out.push(err('R709', `${name}: ${message}`, [l.id, ...rioIds]))
     // WPILib: roboRIO S (Systemcore +) to Lb, GND (-) to N, La and Lb jumpered; with the jumper S on La is the same terminal.
     if (!rios.some(r => joined([r.id, 'rsl_s'], [l.id, 'lb']) || joined([r.id, 'rsl_s'], [l.id, 'la']))) {
       e(L(`${ctl} RSL portunun ${plus} ucunu RSL'nin Lb ucuna bağla.`, `connect ${plus} of the ${ctl} RSL port to Lb on the RSL.`))
     }
     if (!rios.some(r => joined([r.id, 'rsl_gnd'], [l.id, 'n']))) e(L(`${ctl} RSL portunun ${minus} ucunu RSL'nin N (orta) ucuna bağla.`, `connect ${minus} of the ${ctl} RSL port to N (middle) on the RSL.`))
-    if (!joined([l.id, 'la'], [l.id, 'lb'])) e(L('La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.', 'put a short jumper between La and Lb; R709 needs it for the light to stay solid.'), 'R709')
+    if (!joined([l.id, 'la'], [l.id, 'lb'])) e(L('La ile Lb arasına kısa bir köprü kablosu tak; R709 lambanın sabit yanması için bu köprüyü ister.', 'put a short jumper between La and Lb; R709 needs it for the light to stay solid.'))
     const others = [...new Set(['la', 'n', 'lb'].flatMap(x => nets.ports(nets.of([l.id, x])))
       .filter(r => r[0] !== l.id && !(rioIds.includes(r[0]) && /^rsl_/.test(r[1])) && defOf(p, r[0])?.role !== 'junction').map(r => r[0]))]
     if (others.length) e(L(`yalnız ${ctl} RSL portundan (${plus} ve ${minus}) beslenir; ${others.map(id => nameOf(p, id)).join(', ')} bağlantısını kaldır.`, `is powered only from the ${ctl} RSL port (${plus} and ${minus}); remove the connection to ${others.map(id => nameOf(p, id)).join(', ')}.`))
@@ -458,7 +463,7 @@ export const ledDriven = (p: Project, nets: Nets, id: string) =>
 const ledData: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => n.device === 'led_strip').flatMap((n) => {
   return ledDriven(p, nets, n.id)
     ? []
-    : [warn('iyi-uygulama', L(`${nameOf(p, n.id)} veri ucu (DIN) sürülmüyor; bir ${controllerName(p)} PWM sinyal pinine ya da CANdle DOUT ucuna bağla.`, `The data lead (DIN) of ${nameOf(p, n.id)} is not driven; connect it to a ${controllerName(p)} PWM signal pin or to CANdle DOUT.`), [n.id])]
+    : [warn('iyi-uygulama', L(`${nameOf(p, n.id)} veri ucu (DIN) sürülmüyor; bir ${onSystemcore(p) ? 'Systemcore Smart I/O' : 'roboRIO PWM'} sinyal pinine ya da CANdle DOUT ucuna bağla.`, `The data lead (DIN) of ${nameOf(p, n.id)} is not driven; connect it to a ${onSystemcore(p) ? 'Systemcore Smart I/O' : 'roboRIO PWM'} signal pin or to CANdle DOUT.`), [n.id])]
 })
 
 /** Amps one WS2812B LED draws at full white (Adafruit NeoPixel Uberguide, "Powering NeoPixels"). */
@@ -503,11 +508,12 @@ const mpmTotal: Rule = ({ project: p, L }) => byRole(p, 'sub_pd').flatMap((n) =>
 const controlSystem: Rule = ({ project: p, L }) => [
   ...(byRole(p, 'controller').length > 1 ? [err('R701', L(`Robotta ${byRole(p, 'controller').length} ana kontrolcü var; robotu tek bir kontrolcü yönetir.`, `The robot has ${byRole(p, 'controller').length} main controllers; exactly one controls the robot.`), byRole(p, 'controller').map(n => n.id))] : []),
   ...(byRole(p, 'controller').length ? [] : [err('R701', L(`${controllerName(p)} yok: robot tek bir ${controllerName(p)} ile kontrol edilmeli.`, `No ${controllerName(p)}: the robot is controlled by exactly one ${controllerName(p)}.`))]),
+  ...(byRole(p, 'radio').length > 1 ? [err('R702', L(`Robotta ${byRole(p, 'radio').length} radyo var; yalnız bir tane olmalı.`, `The robot has ${byRole(p, 'radio').length} radios; there may be only one.`), byRole(p, 'radio').map(n => n.id))] : []),
   ...(byRole(p, 'radio').length ? [] : [err('R702', L('Radyo yok: robotla iletişim yalnız belirtilen radyo (VH-109) üzerinden olur.', 'No radio: the robot may only communicate through the specified radio (VH-109).'))]),
 ]
 
 /**
- * R703: the roboRIO Ethernet goes straight to the radio RIO port. Every other Ethernet device must reach a radio port
+ * R703: the controller Ethernet goes straight to the radio RIO port. Every other Ethernet device must reach a radio port
  * over Ethernet wires, directly or through a switch (whose ports are one net).
  */
 const ethernet: Rule = ({ project: p, nets, L }) => {
@@ -530,12 +536,12 @@ const ethernet: Rule = ({ project: p, nets, L }) => {
     // The radio port the part's own cable reaches, directly or (RIO only) through a PoE injector (R703).
     const radioPort = () => ['rio', 'aux1', 'aux2'].find(x => radios.some(r => eth.some(q => wireBetween(p, [n.id, q.id], [r.id, x])
       || (x === 'rio' && injectors.some(i => wireBetween(p, [n.id, q.id], [i.id, 'data']) && injects(p, i.id, r.id))))))
-    if (isNewController(def)) {
+    if (isSystemcore(def)) {
       const to = radioPort()
       if (to === 'rio') return []
       return to
-        ? [warn(previewTag(L), L(`${name} Ethernet ucu radyonun AUX portunda; ${rio} portunu kullan. 2026'da AUX yalnız v1.0 radyoda serbestti (R703), 2027 kuralı yayınlanmadı.`, `The Ethernet port of ${name} is on a radio AUX port; use the ${rio} port. In 2026 AUX was allowed only on a v1.0 radio (R703); the 2027 rule is not published.`), [n.id, ...radios.map(r => r.id)])]
-        : [err(previewTag(L), L(`${name} Ethernet ucu radyonun ${rio} portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio ${rio} port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
+        ? [warn('R703', L(`${name} Ethernet ucu radyonun AUX portunda; ${rio} portunu kullan. 2026'da AUX yalnız v1.0 radyoda serbestti (R703), 2027 kuralı yayınlanmadı.`, `The Ethernet port of ${name} is on a radio AUX port; use the ${rio} port. In 2026 AUX was allowed only on a v1.0 radio (R703); the 2027 rule is not published.`), [n.id, ...radios.map(r => r.id)])]
+        : [err('R703', L(`${name} Ethernet ucu radyonun ${rio} portuna doğrudan bir Ethernet kablosuyla ya da pasif PoE enjektörü üzerinden bağlı olmalı.`, `The Ethernet port of ${name} must be connected to the radio ${rio} port, directly with one Ethernet cable or through a passive PoE injector.`), [n.id, ...radios.map(r => r.id)])]
     }
     if (def.role === 'controller') {
       return radioPort() === 'rio'

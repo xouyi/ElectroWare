@@ -82,7 +82,7 @@ export function parseClip(input: unknown): Clip {
   if (typeof c !== 'object' || c === null || c.kind !== 'electroware-selection' || c.version !== 1
     || !Array.isArray(c.nodes) || !Array.isArray(c.wires) || !Array.isArray(c.notes)
     || (!c.nodes.length && !c.notes.length) || c.nodes.length > CLIP_MAX || c.wires.length > CLIP_MAX * 4) throw new Error('Geçersiz pano içeriği.')
-  const p = parseProject({ version: 1, name: '', ruleset: '2026', nodes: c.nodes, wires: c.wires, notes: c.notes })
+  const p = parseProject({ version: 1, name: '', nodes: c.nodes, wires: c.wires, notes: c.notes })
   return { kind: 'electroware-selection', version: 1, nodes: p.nodes, wires: p.wires, notes: p.notes ?? [] }
 }
 

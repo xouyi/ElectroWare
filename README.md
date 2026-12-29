@@ -1,6 +1,6 @@
 # ElectroWare
 
-Draw your FRC robot's electrical system in the browser, check it against the 2026 game manual or the rules announced for 2027, and follow a step-by-step
+Draw your FRC robot's electrical system in the browser, check it against the electrical rules for the 2027 season, and follow a step-by-step
 build guide on your phone next to the robot. No login, no server. English and Turkish.
 
 [Türkçe](#türkçe)
@@ -28,15 +28,16 @@ build guide on your phone next to the robot. No login, no server. English and Tu
   join in, `Esc` or `I` again leaves. A view only: not saved, shared or exported.
 - **Splicing**: cut a wire and put a WAGO 221 on it, or end a new wire on an existing one. A click while drawing, a drag from a
   pin, or a dragged end of the selected wire let go on another wire splices it there, by the same rules as joining two pins.
-- **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), roboRIO, radio (12 V input and/or a passive
+- **Check**: main power path, PDH / PDP 2.0 / MPM channel protection and wire gauge (R609-R624), Systemcore, radio (12 V input and/or a passive
   PoE injector) and RSL power,
   Ethernet, CAN chains including a CANivore, a PhotonVision setup (5 V buck converter, Raspberry Pi 5, Orange Pi 5 or
   Jetson Orin Nano, USB camera), pneumatics (one compressor on a PCM or PH, its pressure switch or analog sensor, one valve coil per channel, 12 V / 24 V
-  match; R505, R621, R715, R806, R812) and servos (power only from roboRIO PWM, a Servo Hub or a Servo Power Module; R506, R712), plus good-practice advice. One click fits suggested fuses.
-- **Season**: each project is checked for 2026 or 2027 (the switch above the findings; new projects start in 2026). 2027 is a preview of
-  what FIRST has announced: Systemcore as the only controller, at most 18 motors, and the newly approved parts. Announced changes a
-  drawing cannot show (no relays, no original Talon or Victor SP…) are listed there and on the printed checklist. Rules
-  taken over from 2026 keep their number, marked `(2026)`, until the 2027 manual comes out on 2027-01-09.
+  match; R505, R621, R715, R806, R812) and servos (power only from a Servo Hub, a Servo Power Module or a goBILDA injector, never from the Systemcore; R506, R712), plus good-practice advice. One click fits suggested fuses.
+- **Season**: every project is checked for 2027; a project saved for 2026 opens and is checked the same way. What FIRST has
+  announced is tagged `2027 preview`: Systemcore as the only controller, at most 18 motors, the newly approved parts.
+  Rules whose 2027 text is not out keep their number, marked `(2026)`, until the manual comes out on 2027-01-09. Announced
+  changes a drawing cannot show (no relays, no original Talon or Victor SP…) are listed above the findings and on the
+  printed checklist.
 - **Build guide**: ordered assembly steps with strip lengths where the vendor gives them, tick boxes, print and
   Markdown download.
 - **Export**: PNG, SVG, print/PDF, parts list with wire lengths (CSV), all under **Export**; the project (JSON) under **File**.
@@ -131,7 +132,7 @@ One new file plus one image; the tests pick it up by themselves.
      `can_h…` / `can_l…`;
    - `description` (what it is) and `hint` (how it is wired) in Turkish, plus `descriptionEn` and `hintEn`, at most
      240 characters each;
-   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalFrom` / `legalUntil` (seasons), `brushed`,
+   - optional `abbr` or `shortName` (at most 12 characters), `role`, `legalUntil` (last legal season), `brushed`,
      `slots` (fused channels), `internal`
      (connected terminals), `supply` (volts), `canTermination`.
 
@@ -150,7 +151,7 @@ One new file plus one image; the tests pick it up by themselves.
 
 ## Türkçe
 
-ElectroWare, FRC robotunun elektrik tesisatını tarayıcıda çizmeni, 2026 oyun kılavuzuna göre denetlemeni ve robotun
+ElectroWare, FRC robotunun elektrik tesisatını tarayıcıda çizmeni, 2027 sezonunun elektrik kurallarına göre denetlemeni ve robotun
 başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve sunucu yok; arayüz Türkçe ve İngilizce
 (**Ayarlar**'dan değişir).
 
@@ -167,9 +168,10 @@ başında telefondan adım adım kurulum rehberini izlemeni sağlar. Giriş ve s
   gerisi karartılır. Shift+tık ekler/çıkarır, `Esc` çıkar. Yalnız görünümdür; kaydedilmez, dışa aktarılmaz.
 - **Doğrula**: sigorta, kesit, güç yolu, CAN zinciri gibi kuralları denetler. PhotonVision düzeni de çizilebilir: 5V buck dönüştürücü, Raspberry Pi 5, Orange Pi 5 ya da
   Jetson Orin Nano ve USB kamera. Pnömatikte (PCM ya da REV PH, kompresör, basınç şalteri, valfler) ve
-  servolarda (roboRIO PWM, Servo Hub, Servo Power Module) kim neyi besleyebilir, onu da denetler. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir.
-- **Sezon**: her proje 2026 ya da 2027'ye göre denetlenir (bulguların üstündeki düğmeler). 2027, FIRST'ün duyurduklarının
-  önizlemesidir: tek yasal kontrolcü Systemcore, en çok 18 motor, yeni onaylanan parçalar. Kesin kılavuz 9 Ocak 2027'de.
+  servolarda (Servo Hub, Servo Power Module, goBILDA enjektörü; Systemcore servo beslemez) kim neyi besleyebilir, onu da denetler. Radyo gücü 12V girişinden ve/veya pasif PoE enjektöründen denetlenir.
+- **Sezon**: her proje 2027'ye göre denetlenir; 2026 için kaydedilmiş projeler de açılır ve aynı biçimde denetlenir.
+  FIRST'ün duyurdukları `2027 önizlemesi` diye işaretlenir: tek yasal kontrolcü Systemcore, en çok 18 motor, yeni onaylanan
+  parçalar. 2027 metni henüz çıkmayan kurallar `(2026)` işaretiyle geçerli sayılır. Kesin kılavuz 9 Ocak 2027'de.
 - **Akü**: her motorun besleme akım sınırını gir; tahmini akü gerilimini, robotun brownout yaşayıp yaşamayacağını
   (6,75 V altı) ve en çok kaybettiren kabloları gösterir. Çalışan bütün motorları aynı anda sınırda sayar; sigorta,
   konnektör ve motor fazı kayıpları dahil değildir.
@@ -259,5 +261,6 @@ of these manufacturers or by *FIRST*.
 | REV Analog Pressure Sensor (`rev_pressure_sensor.webp`) | REV Robotics product photo (REV-11-1107) | Own illustration |
 | Solenoid valves (`solenoid_*.webp`) | Generic valves | Own illustration |
 | REV Smart Robot Servo (`servo.webp`) | Published body size | Own illustration |
+| goBILDA 6V Servo Power Injector (`servo_injector.webp`) | goBILDA drawing and product photo (3125-0001-0001) | Own illustration |
 | REV Servo Hub (`servo_hub.webp`) | REV Robotics product render (REV-11-1855) | Own illustration |
 | REV Servo Power Module (`servo_power_module.webp`) | REV Robotics product photos (REV-11-1144) | Own illustration |

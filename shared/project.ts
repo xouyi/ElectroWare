@@ -95,14 +95,13 @@ export const defaultNoteSize = (zoom: number) => {
   return { w: fit(160, 10, 40), h: fit(80, 5, 20) }
 }
 
-/** Seasons a project can be checked against; '2027' covers what FIRST has announced ahead of the manual (engine/rules/season.ts). */
-export const RULESETS = ['2026', '2027'] as const
-export type Ruleset = (typeof RULESETS)[number]
+/** The season every project is checked against (engine/rules/season.ts); saved in the file so a later season can tell. */
+export const RULESET = '2027'
 
 export interface Project {
   version: 1
   name: string
-  ruleset: Ruleset
+  ruleset: typeof RULESET
   nodes: ProjectNode[]
   wires: Wire[]
   zones?: Zone[]
@@ -110,7 +109,7 @@ export interface Project {
   battery?: BatteryModel
 }
 
-export const emptyProject = (lang: Lang = 'tr'): Project => ({ version: 1, name: translator(lang)('Yeni proje', 'New project'), ruleset: '2026', nodes: [], wires: [] })
+export const emptyProject = (lang: Lang = 'tr'): Project => ({ version: 1, name: translator(lang)('Yeni proje', 'New project'), ruleset: RULESET, nodes: [], wires: [] })
 
 /** A short random part id not used in `p`. */
 export const newNodeId = (p: Project) => {
@@ -201,9 +200,8 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
       ids.add(n.id)
     }
   }
-  // Files from before the season choice, or with a season this version does not know, are read as 2026.
-  const ruleset: Ruleset = input.ruleset === '2027' ? '2027' : '2026'
-  return { ...input, ruleset, wires } as unknown as Project
+  // Files saved for an earlier season open too and are checked against the current one.
+  return { ...input, ruleset: RULESET, wires } as unknown as Project
 }
 
 /** Size of a node's box in cells, rotation included. */

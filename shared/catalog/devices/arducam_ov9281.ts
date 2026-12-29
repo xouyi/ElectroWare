@@ -9,9 +9,9 @@ export const arducamOv9281: DeviceDef = {
   id: 'arducam_ov9281',
   name: 'Arducam OV9281',
   description: 'Arducam OV9281: global shutter, siyah-beyaz USB kamera; PhotonVision ile AprilTag takibinde kullanılır.',
-  hint: "USB kablosunu koprosesörün (Raspberry Pi, Jetson) ya da roboRIO'nun USB portuna tak; güç de buradan gelir.",
+  hint: "USB kablosunu koprosesörün (Raspberry Pi, Jetson) ya da Systemcore'un USB portuna tak; güç de buradan gelir.",
   descriptionEn: 'Arducam OV9281: a global-shutter monochrome USB camera, used with PhotonVision for AprilTag tracking.',
-  hintEn: 'Plug its USB lead into a USB port of the coprocessor (Raspberry Pi, Jetson) or the roboRIO; it also supplies power.',
+  hintEn: 'Plug its USB lead into a USB port of the coprocessor (Raspberry Pi, Jetson) or the Systemcore; it also supplies power.',
   shortName: 'OV9281',
   category: 'sensor',
   width: 5, // 38 mm

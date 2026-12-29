@@ -22,7 +22,6 @@ export const koors40Can: DeviceDef = {
   image: '/devices/koors40_can.webp',
   role: 'motor_controller',
   brushed: true,
-  legalFrom: 2027,
   supply: [6, 18],
   ports: [
     { id: 'm_neg', label: 'M-', kind: 'motor_phase', x: 0.2, y: 1.05 },

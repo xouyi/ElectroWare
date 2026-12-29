@@ -1,18 +1,18 @@
 // Pneumatics and servos. Rule text checked against the 2026 FRC Game Manual, sections 8.5-8.8:
 // https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm
-//   R505 Table 8-2 (compressor and valves on a PCM/PH, one valve per channel), R506 (what may power a servo), R621 Table 8-3 (breakers),
-//   R622 Table 8-4 (compressor output 18 AWG), R712 (SPM inputs), R715 (PCM, PH, Servo Hub on the roboRIO CAN), R806, R812
-// Vendor limits are cited in the device files. A Spike or Automation Direct relay may also run a compressor; the catalog has none.
+//   R505 Table 8-2 (compressor and valves on a PCM/PH, one valve per channel), R621 Table 8-3 (breakers),
+//   R622 Table 8-4 (compressor output 18 AWG), R712 (SPM inputs), R715 (PCM, PH, Servo Hub on the controller's own CAN), R806, R812
+// Announced for 2027 (rules/season.ts): relays are out, so a compressor runs from a PCM or PH only; a Systemcore does not power servos,
+// which take their 6 V from a Servo Hub, a Servo Power Module, a goBILDA 6V Servo Power Injector or a Studica Servo Power Block.
+// Vendor limits are cited in the device files.
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
 import { DEFAULT_SOLENOID_VOLTS } from '../../project'
 import type { PortRef, Project } from '../../project'
 import type { Nets } from '../nets'
 import type { Ctx, Finding, Rule } from '../validate'
-import { controllerName, isPreview, previewTag } from './can'
+import { controllerName, previewTag } from './can'
 
-/** Amps the roboRIO gives on its 6 V PWM rail (2026 manual, note under R501). */
-const RIO_SERVO_AMPS = 2.2
 const COMPRESSOR_AWG = 18
 const MODULE_AMPS = 20
 
@@ -114,7 +114,7 @@ const solenoids: Rule = ({ project: p, nets, L }) => {
   return out
 }
 
-/** R621 Table 8-3 for a PCM/PH and a Servo Hub or Servo Power Module. Channels that also hold a VRM are `regulatorBreaker`'s. */
+/** R621 Table 8-3 for a PCM/PH and a servo power part. Channels that also hold a VRM are `regulatorBreaker`'s. */
 const moduleBreaker: Rule = ({ project: p, nets, feeds, L }) => feeds.flatMap((f) => {
   if (roleOf(p, f.sourceNodeId) !== 'pd' || f.loadNodeIds.some(id => roleOf(p, id) === 'regulator')) return []
   const own = f.loadNodeIds.filter(id => ['pneumatics', 'servo_power'].includes(roleOf(p, id) ?? ''))
@@ -132,54 +132,39 @@ const moduleBreaker: Rule = ({ project: p, nets, feeds, L }) => feeds.flatMap((f
     : []
 })
 
-/** R715: a PCM, PH or Servo Hub takes its commands from the roboRIO's own CAN bus. The 2027 text is not published. */
-const ownBus: Rule = ({ project: p, nets, L }) => isPreview(p) ? [] : p.nodes.filter((n) => {
+/** R715: a PCM, PH or Servo Hub takes its commands from the controller's own CAN bus, not from a CANivore. */
+const ownBus: Rule = ({ project: p, nets, L }) => p.nodes.filter((n) => {
   const role = roleOf(p, n.id)
   if ((role !== 'pneumatics' && role !== 'servo_power') || !defOf(p, n.id)!.ports.some(x => x.id === 'can_h_1')) return false
   const roots = nets.ports(nets.of([n.id, 'can_h_1'])).map(r => roleOf(p, r[0]))
   return roots.includes('can_bridge') && !roots.includes('controller')
-}).map(n => finding('error', 'R715', L(`${nameOf(p, n.id)} CANivore hattında; roboRIO'nun kendi CAN hattına bağlı olmalı.`, `${nameOf(p, n.id)} is on a CANivore bus; it must be on the roboRIO's own CAN bus.`), [n.id]))
+}).map(n => finding('error', 'R715', L(`${nameOf(p, n.id)} CANivore hattında; ${controllerName(p)} üzerindeki kendi CAN hattına bağlı olmalı.`, `${nameOf(p, n.id)} is on a CANivore bus; it must be on a CAN bus of the ${controllerName(p)} itself.`), [n.id]))
 
-/** The header or channel a servo's signal lead is on, with the supply pins that belong to it. */
+/** The channel a servo's signal lead is on, with the supply pins that belong to it. */
 interface Header { at: PortRef; pos: string; neg: string }
 const headersOf = (p: Project, nets: Nets, servo: string): Header[] => [
-  ...reach(p, nets, [servo, 'sig'], 'controller', /^pwm\d+$/).map(at => ({ at, pos: `${at[1]}_6v`, neg: `${at[1]}_gnd` })),
   ...reach(p, nets, [servo, 'sig'], 'servo_power', /^servo\d+$/).map(at => ({ at, pos: `${at[1]}_pos`, neg: `${at[1]}_neg` })),
 ]
-const servoSupply = (p: Project, nets: Nets, servo: string): PortRef[] => [
-  ...reach(p, nets, [servo, 'pos'], 'controller', /^pwm\d+_6v$/),
-  ...reach(p, nets, [servo, 'pos'], 'servo_power', /^servo\d+_pos$/),
-]
+const servoSupply = (p: Project, nets: Nets, servo: string): PortRef[] => reach(p, nets, [servo, 'pos'], 'servo_power', /^servo\d+_pos$/)
 
 const servos: Rule = ({ project: p, nets, L }) => byRole(p, 'servo').flatMap(({ id }) => {
   const name = nameOf(p, id)
   if (!servoSupply(p, nets, id).length) {
-    // A Systemcore has no 6 V pins, so there the header is no option.
-    const rio = controllerName(p) === 'Systemcore' ? '' : L('roboRIO PWM başlığından, ', 'a roboRIO PWM header, ')
-    return [finding('error', 'R506', L(`${name} 6V ucu yalnız ${rio}Servo Hub'dan ya da Servo Power Module'den beslenebilir.`, `The 6V lead of ${name} may be fed only from ${rio}a Servo Hub or a Servo Power Module.`), [id])]
+    return [finding('error', previewTag(L), L(`${name} 6V ucu yalnız bir servo güç parçasından beslenebilir: Servo Hub, Servo Power Module, goBILDA 6V Servo Power Injector ya da Studica Servo Power Block. Kontrolcü servoyu doğrudan besleyemez.`, `The 6V lead of ${name} may be fed only from a servo power part: a Servo Hub, a Servo Power Module, a goBILDA 6V Servo Power Injector or a Studica Servo Power Block. The controller cannot power a servo directly.`), [id])]
   }
   const plugged = headersOf(p, nets, id).some(h => joined(nets, [id, 'pos'], [h.at[0], h.pos]) && joined(nets, [id, 'neg'], [h.at[0], h.neg]))
   return plugged
     ? []
-    : [finding('error', PRACTICE, L(`${name} S, 6V ve GND uçlarının üçü de aynı PWM başlığında ya da servo kanalında olmalı (tek fiş).`, `S, 6V and GND of ${name} must all be on the same PWM header or servo channel (one plug).`), [id])]
+    : [finding('error', PRACTICE, L(`${name} S, 6V ve GND uçlarının üçü de aynı servo kanalında olmalı (tek fiş).`, `S, 6V and GND of ${name} must all be on the same servo channel (one plug).`), [id])]
 })
 
-/** Servos on the roboRIO's 6 V rail, all stalled, against what it gives. */
-const servoCurrent: Rule = ({ project: p, nets, L }) => byRole(p, 'controller').flatMap(({ id }) => {
-  const mine = byRole(p, 'servo').filter(s => reach(p, nets, [s.id, 'pos'], 'controller', /^pwm\d+_6v$/).some(r => r[0] === id))
-  const amps = Math.round(mine.reduce((s, n) => s + (catalog[n.device]!.stallAmps ?? 0), 0) * 10) / 10
-  if (amps <= RIO_SERVO_AMPS) return []
-  const a = (x: number) => String(x).replace('.', L(',', '.'))
-  return [finding('warning', 'R501', L(`${mine.map(n => nameOf(p, n.id)).join(', ')} sıkışınca toplam ${a(amps)}A çeker; roboRIO 6V hattı en çok ${a(RIO_SERVO_AMPS)}A verir. Servoları bir Servo Hub'a ya da Servo Power Module'e taşı.`, `${mine.map(n => nameOf(p, n.id)).join(', ')} draw ${a(amps)} A in total when stalled; the roboRIO 6V rail gives at most ${a(RIO_SERVO_AMPS)} A. Move the servos to a Servo Hub or Servo Power Module.`), [...mine.map(n => n.id), id])]
-})
-
-/** A Servo Power Module only passes a signal on: each used output needs its input on a controller PWM (Systemcore: Smart I/O) port. */
+/** A Servo Power Module or an injector only passes a signal on: each used output needs its input on a controller PWM (Systemcore: Smart I/O) port. */
 const servoInputs: Rule = ({ project: p, nets, L }: Ctx) => byRole(p, 'servo_power').flatMap(({ id }) => {
   const header = controllerName(p) === 'Systemcore' ? 'Smart I/O' : 'PWM'
   const channels = defOf(p, id)!.ports.flatMap(x => /^in(\d+)$/.exec(x.id)?.[1] ?? [])
   return channels.filter(n => nets.ports(nets.of([id, `servo${n}`])).some(r => roleOf(p, r[0]) === 'servo')
     && !(reach(p, nets, [id, `in${n}`], 'controller', /^(pwm|io)\d+$/).length && reach(p, nets, [id, `in${n}_gnd`], 'controller', /_gnd$/).length))
-    .map(n => finding('error', isPreview(p) ? previewTag(L) : 'R712', L(`${nameOf(p, id)} IN${n} girişinin S ve GND uçlarını ${controllerName(p)} ${header} portuna bağla; OUT${n} çıkışındaki servo sinyalini oradan alır.`, `Connect S and GND of input IN${n} on ${nameOf(p, id)} to a ${controllerName(p)} ${header} port; the servo on OUT${n} gets its signal from there.`), [id]))
+    .map(n => finding('error', 'R712', L(`${nameOf(p, id)} IN${n} girişinin S ve GND uçlarını ${controllerName(p)} ${header} portuna bağla; OUT${n} çıkışındaki servo sinyalini oradan alır.`, `Connect S and GND of input IN${n} on ${nameOf(p, id)} to a ${controllerName(p)} ${header} port; the servo on OUT${n} gets its signal from there.`), [id]))
 })
 
-export const actuatorRules: Rule[] = [compressors, pressure, solenoids, moduleBreaker, ownBus, servos, servoCurrent, servoInputs]
+export const actuatorRules: Rule[] = [compressors, pressure, solenoids, moduleBreaker, ownBus, servos, servoInputs]

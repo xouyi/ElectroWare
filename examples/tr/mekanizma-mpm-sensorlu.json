@@ -1,11 +1,11 @@
 {
   "version": 1,
   "name": "Mekanizma robotu: MPM, Limelight, CANivore",
-  "ruleset": "2026",
+  "ruleset": "2027",
   "nodes": [
     {
       "id": "rio",
-      "device": "roborio",
+      "device": "systemcore",
       "x": 4,
       "y": 2,
       "rotation": 0
@@ -187,7 +187,7 @@
         "pos"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "red"
     },
     {
@@ -201,7 +201,7 @@
         "neg"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "black"
     },
     {
@@ -478,7 +478,7 @@
       ],
       "to": [
         "rio",
-        "usb"
+        "usb0"
       ],
       "waypoints": [],
       "awg": 22,
@@ -530,7 +530,7 @@
       "id": "w29",
       "from": [
         "rio",
-        "can_h"
+        "can_h_s0"
       ],
       "to": [
         "flex",
@@ -544,7 +544,7 @@
       "id": "w30",
       "from": [
         "rio",
-        "can_l"
+        "can_l_s0"
       ],
       "to": [
         "flex",
@@ -642,7 +642,7 @@
   "zones": [
     {
       "name": "Kontrol",
-      "description": "roboRIO, radyo, MPM, switch, CANivore",
+      "description": "Systemcore, radyo, MPM, switch, CANivore",
       "x": 1,
       "y": 0,
       "w": 46,
@@ -673,7 +673,7 @@
   ],
   "notes": [
     {
-      "text": "CANivore hattı roboRIO hattından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.",
+      "text": "CANivore hattı Systemcore hatlarından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.",
       "x": 50,
       "y": 42,
       "w": 16,

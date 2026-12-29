@@ -3,14 +3,14 @@
 import { translator } from '../i18n'
 import type { Lang } from '../i18n'
 import { addNote, addWire, addZone, emptyProject, nodesInZone } from '../project'
-import type { PortRef, Project, ProjectNode, Ruleset } from '../project'
+import type { PortRef, Project, ProjectNode } from '../project'
 import { outgoingWires, setVirtual } from '../virtual'
 
 interface Opts { paired?: boolean; awg?: number; color?: string }
 
 /** Small builder: `node` places a part, `wire` adds a wire (and its pair) and throws when the project refuses it. */
-function builder(lang: Lang, name: string, ruleset: Ruleset = '2026') {
-  let p: Project = { ...emptyProject(lang), name, ruleset }
+function builder(lang: Lang, name: string) {
+  let p: Project = { ...emptyProject(lang), name }
   const node = (id: string, device: string, x: number, y: number, extra: Partial<ProjectNode> = {}) => {
     p = { ...p, nodes: [...p.nodes, { id, device, x, y, rotation: 0, ...extra }] }
   }
@@ -30,7 +30,7 @@ function builder(lang: Lang, name: string, ruleset: Ruleset = '2026') {
     wire([brk, 'aux'], [pdh, 'main_pos'])
     wire([bat, 'neg'], [pdh, 'main_neg'])
   }
-  /** roboRIO RSL: S to Lb, GND to N, La-Lb jumper (R709). */
+  /** Systemcore RSL: + to Lb, - to N, La-Lb jumper (R709). */
   const rsl = (rio: string, lamp: string) => {
     wire([rio, 'rsl_s'], [lamp, 'lb'])
     wire([rio, 'rsl_gnd'], [lamp, 'n'])
@@ -43,7 +43,7 @@ function builder(lang: Lang, name: string, ruleset: Ruleset = '2026') {
 export function kitbotRobot(lang: Lang = 'tr'): Project {
   const L = translator(lang)
   const b = builder(lang, L('Kitbot tank sürüş', 'Kitbot tank drive'))
-  b.node('rio', 'roborio', 4, 2)
+  b.node('rio', 'systemcore', 4, 7)
   b.node('radio', 'radio', 4, 22)
   b.node('rsl', 'rsl', 24, 22)
   b.node('bat', 'battery', 4, 44)
@@ -56,7 +56,7 @@ export function kitbotRobot(lang: Lang = 'tr'): Project {
   })
   b.node('splice', 'wago_221_612', 56, 38, { label: L('Sağ arka güç eki', 'Back right power splice') })
   b.main('bat', 'brk', 'pdh')
-  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 20 })
   b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
   drives.forEach(([k], i) => {
     if (k === 'rb') return
@@ -69,24 +69,26 @@ export function kitbotRobot(lang: Lang = 'tr'): Project {
   for (const [k] of drives) for (const ph of ['a', 'b', 'c']) b.wire([`${k}_sm`, ph], [`${k}_neo`, ph])
   b.wire(['rio', 'ethernet'], ['radio', 'rio'])
   b.rsl('rio', 'rsl')
-  // CAN: roboRIO -> LF -> LB -> RF -> RB -> PDH (TERM on).
-  b.can('rio', '', 'lf_sm', '_1')
+  // CAN: Systemcore S0 -> LF -> LB -> RF -> RB -> PDH (TERM on).
+  b.can('rio', '_s0', 'lf_sm', '_1')
   b.can('lf_sm', '_2', 'lb_sm', '_1')
   b.can('lb_sm', '_2', 'rf_sm', '_1')
   b.can('rf_sm', '_2', 'rb_sm', '_1')
   b.can('rb_sm', '_2', 'pdh', '_1')
-  return b.p
+  // S0's H and L pins sit one above the other: H goes round the outside of L instead of down across the controller.
+  const waypoints: [number, number][] = [[11.3, 7], [11.3, 2.5], [60.5, 2.5], [60.5, 5.4]]
+  return { ...b.p, wires: b.p.wires.map(w => (w.from[0] === 'rio' && w.from[1] === 'can_h_s0' ? { ...w, waypoints } : w)) }
 }
 
 /**
  * Swerve corner pair: front left and front right modules (drive + steer Kraken X60, CANcoder), Pigeon 2, VRM on a 10 A
  * low-current channel feeding the Pigeon and CANcoders (12 V) and a second encoder (5 V), a through-bore encoder 3-wire on
- * DIO 0. CAN: roboRIO -> FL -> FR -> PDH (TERM off, mid-chain) -> Pigeon -> 120 Ω terminator.
+ * Smart I/O 0. CAN: Systemcore -> FL -> FR -> PDH (TERM off, mid-chain) -> Pigeon -> 120 Ω terminator.
  */
 export function swervePairRobot(lang: Lang = 'tr'): Project {
   const L = translator(lang)
   const b = builder(lang, L('Swerve çift modül ve VRM', 'Swerve module pair and VRM'))
-  b.node('rio', 'roborio', 40, 2)
+  b.node('rio', 'systemcore', 40, 2)
   b.node('radio', 'radio', 40, 24)
   b.node('rsl', 'rsl', 62, 24)
   b.node('bat', 'battery', 4, 70)
@@ -104,7 +106,7 @@ export function swervePairRobot(lang: Lang = 'tr'): Project {
     b.node(`${k}_cc`, 'cancoder', x + 20, y + 4, { canId: 10 * i + 3, label: `${name} CANcoder` })
   }
   b.main('bat', 'brk', 'pdh')
-  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 20 })
   b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
   b.wire(['pdh', 'ch22_pos'], ['vrm', 'pos'], { paired: true, awg: 18 })
   b.wire(['pdh', 'ch00_pos'], ['fl_drive', 'pos'], { paired: true })
@@ -120,15 +122,15 @@ export function swervePairRobot(lang: Lang = 'tr'): Project {
   vrm('out_12v_2a', 'fl_cc')
   vrm('out_12v_2a', 'fr_cc', '_2')
   vrm('out_5v_2a', 'enc2')
-  // Through-bore encoder 3-wire on DIO 0 (S, 5V, GND); the second encoder gives only its signal to DIO 1.
-  b.wire(['rio', 'dio0'], ['enc1', 'abs'], { awg: 22 })
-  b.wire(['rio', 'dio0_5v'], ['enc1', 'pos'], { awg: 22 })
-  b.wire(['rio', 'dio0_gnd'], ['enc1', 'neg'], { awg: 22 })
-  b.wire(['rio', 'dio1'], ['enc2', 'abs'], { awg: 22 })
+  // Through-bore encoder 3-wire on Smart I/O 0 (S, 3.3V, GND); the second encoder gives only its signal to Smart I/O 1.
+  b.wire(['rio', 'io0'], ['enc1', 'abs'], { awg: 22 })
+  b.wire(['rio', 'io0_3v3'], ['enc1', 'pos'], { awg: 22 })
+  b.wire(['rio', 'io0_gnd'], ['enc1', 'neg'], { awg: 22 })
+  b.wire(['rio', 'io1'], ['enc2', 'abs'], { awg: 22 })
   b.wire(['rio', 'ethernet'], ['radio', 'rio'])
   b.rsl('rio', 'rsl')
-  // CAN: roboRIO -> FL drive -> FL steer -> FL CANcoder -> FR drive -> FR steer -> FR CANcoder -> PDH -> Pigeon -> terminator.
-  b.can('rio', '', 'fl_drive', '_1')
+  // CAN: Systemcore S0 -> FL drive -> FL steer -> FL CANcoder -> FR drive -> FR steer -> FR CANcoder -> PDH -> Pigeon -> terminator.
+  b.can('rio', '_s0', 'fl_drive', '_1')
   b.can('fl_drive', '_2', 'fl_steer', '_1')
   b.can('fl_steer', '_2', 'fl_cc', '_1')
   b.can('fl_cc', '_2', 'fr_drive', '_1')
@@ -145,13 +147,13 @@ export function swervePairRobot(lang: Lang = 'tr'): Project {
 
 /**
  * Mechanism robot: MPM on a 15 A PDH channel feeding the Ethernet switch and Limelight 4, SPARK Flex + NEO Vortex shooter,
- * Kraken X44 intake alone on a CANivore bus (USB to the roboRIO). Zones Shooter, Intake, Kontrol and a note.
- * CAN: roboRIO -> SPARK Flex -> PDH (TERM on); CANivore (term on) -> Kraken X44 -> 120 Ω terminator.
+ * Kraken X44 intake alone on a CANivore bus (USB to the Systemcore). Zones Shooter, Intake, Kontrol and a note.
+ * CAN: Systemcore S0 -> SPARK Flex -> PDH (TERM on); CANivore (term on) -> Kraken X44 -> 120 Ω terminator.
  */
 export function mechanismRobot(lang: Lang = 'tr'): Project {
   const L = translator(lang)
   const b = builder(lang, L('Mekanizma robotu: MPM, Limelight, CANivore', 'Mechanism robot: MPM, Limelight, CANivore'))
-  b.node('rio', 'roborio', 4, 2)
+  b.node('rio', 'systemcore', 4, 2)
   b.node('radio', 'radio', 4, 22)
   b.node('rsl', 'rsl', 24, 22)
   b.node('mpm', 'mpm', 28, 2, { slots: { ch00: 3, ch01: 5 } })
@@ -167,7 +169,7 @@ export function mechanismRobot(lang: Lang = 'tr'): Project {
   b.node('x44', 'kraken_x44', 72, 36, { canId: 6, label: 'Intake Kraken X44' })
   b.node('term', 'can_terminator', 98, 38, { label: L('CAN sonlandırıcı', 'CAN terminator') })
   b.main('bat', 'brk', 'pdh')
-  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 20 })
   b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
   b.wire(['pdh', 'ch22_pos'], ['mpm', 'pos'], { awg: 14 })
   b.wire(['pdh', 'ch22_neg'], ['mpm', 'neg'], { awg: 14 })
@@ -183,22 +185,22 @@ export function mechanismRobot(lang: Lang = 'tr'): Project {
   b.wire(['rio', 'ethernet'], ['radio', 'rio'])
   b.wire(['radio', 'aux1'], ['sw', 'eth1'])
   b.wire(['sw', 'eth2'], ['ll', 'ethernet'])
-  b.wire(['civ', 'usb'], ['rio', 'usb'])
+  b.wire(['civ', 'usb'], ['rio', 'usb0'])
   b.rsl('rio', 'rsl')
-  b.can('rio', '', 'flex', '_1')
+  b.can('rio', '_s0', 'flex', '_1')
   b.can('flex', '_2', 'pdh', '_1')
   b.can('civ', '', 'x44', '_1')
   b.can('x44', '_2', 'term', '')
   let p = b.p
-  p = addZone(p, { name: L('Kontrol', 'Control'), description: L('roboRIO, radyo, MPM, switch, CANivore', 'roboRIO, radio, MPM, switch, CANivore'), x: 1, y: 0, w: 46, h: 50, color: 'slate' })
+  p = addZone(p, { name: L('Kontrol', 'Control'), description: L('Systemcore, radyo, MPM, switch, CANivore', 'Systemcore, radio, MPM, switch, CANivore'), x: 1, y: 0, w: 46, h: 50, color: 'slate' })
   p = addZone(p, { name: 'Shooter', description: 'SPARK Flex, NEO Vortex, Limelight', x: 68, y: 0, w: 42, h: 30, color: 'red' })
   p = addZone(p, { name: 'Intake', description: 'Kraken X44', x: 68, y: 33, w: 42, h: 14, color: 'green' })
-  p = addNote(p, { text: L('CANivore hattı roboRIO hattından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.', 'The CANivore bus is separate from the roboRIO bus: only the intake Kraken X44 is on it. Both ends of each bus must be terminated.'), x: 50, y: 42, w: 16, h: 10, color: 'amber' })
+  p = addNote(p, { text: L('CANivore hattı Systemcore hatlarından ayrıdır: yalnız Intake Kraken X44 orada. Her iki hattın iki ucu da sonlandırılmalı.', 'The CANivore bus is separate from the Systemcore buses: only the intake Kraken X44 is on it. Both ends of each bus must be terminated.'), x: 50, y: 42, w: 16, h: 10, color: 'amber' })
   return p
 }
 
 /**
- * Virtual wires as subsystems use them: PDH and roboRIO in the middle, swerve, shooter and intake each in a zone, every
+ * Virtual wires as subsystems use them: PDH and Systemcore in the middle, swerve, shooter and intake each in a zone, every
  * wire that leaves a zone virtual. Four drive/steer modules with CANcoders, two shooter Krakens, one intake NEO.
  */
 export function virtualRobot(lang: Lang = 'tr'): Project {
@@ -209,7 +211,7 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
   // PDH channels: the left edge (10-19) faces the swerve zone, the right edge (0-9) the shooter and intake.
   const slots = Object.fromEntries([...[0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17].map(n => [ch(n), 40]), ...[18, 19, 20, 21, 22, 23].map(n => [ch(n), 10])])
   b.node('pdh', 'pdh', 76, 30, { termination: true, canId: 1, slots })
-  b.node('rio', 'roborio', 74, 0)
+  b.node('rio', 'systemcore', 74, 0)
   b.node('radio', 'radio', 104, 70)
   b.node('rsl', 'rsl', 126, 70)
   b.node('bat', 'battery', 50, 88)
@@ -226,7 +228,7 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
   b.node('in_neo', 'neo', 142, 32, { label: L('Intake motoru', 'Intake motor') })
 
   b.main('bat', 'brk', 'pdh')
-  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 18 })
+  b.wire(['pdh', 'ch20_pos'], ['rio', 'pos'], { paired: true, awg: 20 })
   b.wire(['pdh', 'ch21_pos'], ['radio', 'pos'], { paired: true, awg: 18 })
   b.wire(['rio', 'ethernet'], ['radio', 'rio'])
   b.rsl('rio', 'rsl')
@@ -239,8 +241,8 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
   b.wire(['pdh', 'ch01_pos'], ['sh_bot', 'pos'], { paired: true })
   b.wire(['pdh', 'ch02_pos'], ['in_sm', 'pos'], { paired: true })
   for (const ph of ['a', 'b', 'c']) b.wire(['in_sm', ph], ['in_neo', ph])
-  // CAN: roboRIO -> shooter -> intake -> the four modules -> PDH (terminated).
-  b.can('rio', '', 'sh_top', '_1')
+  // CAN: Systemcore S0 -> shooter -> intake -> the four modules -> PDH (terminated).
+  b.can('rio', '_s0', 'sh_top', '_1')
   b.can('sh_top', '_2', 'sh_bot', '_1')
   b.can('sh_bot', '_2', 'in_sm', '_1')
   let last = 'in_sm'
@@ -268,7 +270,7 @@ export function virtualRobot(lang: Lang = 'tr'): Project {
  */
 export function competitionRobot(lang: Lang = 'tr'): Project {
   const L = translator(lang)
-  const b = builder(lang, L('Systemcore yarışma robotu', 'Systemcore competition robot'), '2027')
+  const b = builder(lang, L('Systemcore yarışma robotu', 'Systemcore competition robot'))
   const slots = { ...Object.fromEntries(['00', '01', '02', '03', '10', '11', '12', '13'].map(n => [`ch${n}`, 40])),
     ...Object.fromEntries(['09', '20', '21', '22', '23'].map(n => [`ch${n}`, 10])) }
   // Middle: power and control.

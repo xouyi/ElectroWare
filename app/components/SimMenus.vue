@@ -45,7 +45,7 @@ const sheet = computed(() => touch.value && typeof navigator.share === 'function
     <component :is="compact ? ElfDropdownMenuSubContent : ElfDropdownMenuContent" :align="compact ? undefined : 'end'" class="w-64" :class="compact && '[&_[role=menuitem]]:min-h-11'">
       <ElfDropdownMenuItem @select="actions.example('swerve')">{{ L('Swerve şasi', 'Swerve chassis') }}</ElfDropdownMenuItem>
       <ElfDropdownMenuItem @select="actions.example('competition')">{{ L('Systemcore yarışma robotu', 'Systemcore competition robot') }}</ElfDropdownMenuItem>
-      <ElfDropdownMenuItem @select="actions.example('systemcore')">{{ L('Systemcore robotu (2027)', 'Systemcore robot (2027)') }}</ElfDropdownMenuItem>
+      <ElfDropdownMenuItem @select="actions.example('systemcore')">{{ L('Systemcore robotu', 'Systemcore robot') }}</ElfDropdownMenuItem>
       <ElfDropdownMenuItem @select="actions.example('virtual')">{{ L('Sanal kablolu robot', 'Virtual-wire robot') }}</ElfDropdownMenuItem>
     </component>
   </component>

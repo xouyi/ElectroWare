@@ -32,7 +32,7 @@ describe('connector choice', () => {
   })
   test('wire kinds and compatibility', () => {
     expect(wireKind(p, wire(p, ['pdh', 'ch00_pos'], ['kr1', 'pos']))).toBe('power_pos')
-    expect(wireKind(p, wire(p, ['rio', 'can_h'], ['wh', 'p1']))).toBe('can_h')
+    expect(wireKind(p, wire(p, ['rio', 'can_h_s0'], ['wh', 'p1']))).toBe('can_h')
     expect(spliceCompatible('power_pos', 'can_h')).toBe(false)
     expect(spliceCompatible('power_pos', 'power_pos')).toBe(true)
     expect(spliceCompatible('any', 'can_h')).toBe(true)
@@ -201,7 +201,7 @@ describe('dragging a wire end elsewhere', () => {
   const p = referenceRobot()
   const lead = wire(p, ['pdh', 'ch00_pos'], ['kr1', 'pos'])
   const other = wire(p, ['pdh', 'ch01_pos'], ['sm1', 'pos'])
-  const can = wire(p, ['rio', 'can_h'], ['wh', 'p1'])
+  const can = wire(p, ['rio', 'can_h_s0'], ['wh', 'p1'])
   const end = lead.to[0] === 'kr1' ? 'to' as const : 'from' as const
   const fixed = lead[end === 'to' ? 'from' : 'to']
 

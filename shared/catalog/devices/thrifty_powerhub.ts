@@ -49,7 +49,6 @@ export const thriftyPowerhub: DeviceDef = {
   height: 30, // 232.1 mm
   image: '/devices/thrifty_powerhub.webp',
   role: 'pd',
-  legalFrom: 2027,
   ports: [
     { id: 'main_neg', label: '-', kind: 'power_neg', x: 4.6, y: 0.75, awg: [0, 6] },
     { id: 'main_pos', label: '+', kind: 'power_pos', x: 10.4, y: 0.75, awg: [0, 6] },

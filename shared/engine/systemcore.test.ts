@@ -4,7 +4,7 @@ import { buildGuide, guideMarkdown } from '../guide'
 import { routeAll } from '../routeAll'
 import { addWire, parseProject } from '../project'
 import type { PortRef, Project, ProjectNode } from '../project'
-import { dropWire, referenceRobot, setSlot } from './fixtures'
+import { dropWire, setSlot } from './fixtures'
 import { suggestFuses } from './fuses'
 import { competitionRobot } from './guideSchematics'
 import { litStrips } from './lit'
@@ -25,14 +25,9 @@ const rest = (p: Project) => validate(p)
 const fed = (p: Project, src: PortRef, neg: PortRef) =>
   wire(wire(dropWire(dropWire(p, ['pdh', 'ch20_pos'], ['sc', 'pos']), ['pdh', 'ch20_neg'], ['sc', 'neg']), src, ['sc', 'pos']), neg, ['sc', 'neg'])
 
-test('the Systemcore robot passes as a 2027 project; as a 2026 one it gets only the season notice, which does not block', () => {
-  const p = systemcoreRobot(), old = (lang?: 'en') => ({ ...systemcoreRobot(lang), ruleset: '2026' as const })
-  expect(p.ruleset).toBe('2027')
+test('the Systemcore robot passes', () => {
+  const p = systemcoreRobot()
   expect(validate(p)).toEqual([])
-  const f = validate(old())
-  expect(f.map(x => [x.severity, x.rule, x.nodeIds])).toEqual([['warning', 'R701', ['sc']]])
-  expect(f[0]!.message).toContain('2026')
-  expect(validate(old('en'), 'en')[0]!.message).toContain('not legal in official 2026 matches')
   expect(p.wires.every(w => !w.waypoints.length)).toBe(true)
   expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
 })
@@ -45,8 +40,6 @@ test.each(['tr', 'en'] as const)('the competition robot (%s) passes, lights its 
   expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
 })
 
-test('a roboRIO robot gets no season notice', () => { expect(validate(referenceRobot())).toEqual([]) })
-
 test('a roboRIO and a Systemcore together break R701', () => {
   const f = validate(add(systemcoreRobot(), ['rio', 'roborio'])).filter(x => x.rule === 'R701 (2026)' && x.severity === 'error')
   expect(f).toHaveLength(1)
@@ -58,23 +51,23 @@ describe('power', () => {
     const p = suggestFuses(setSlot(systemcoreRobot(), 'pdh', 'ch20', undefined))
     expect(p.nodes.find(n => n.id === 'pdh')!.slots!.ch20).toBe(10)
   })
-  test('another fuse, the switched channel and a shared channel are preview warnings', () => {
+  test('another fuse, the switched channel and a shared channel are warnings', () => {
     const f = rest(setSlot(systemcoreRobot(), 'pdh', 'ch20', 15))
-    expect(f.filter(x => x.rule === PREVIEW).map(x => x.severity)).toEqual(['warning'])
+    expect(f.filter(x => x.rule === 'R615 (2026)').map(x => x.severity)).toEqual(['warning'])
     const sw = rest(setSlot(fed(systemcoreRobot(), ['pdh', 'ch23_pos'], ['pdh', 'ch23_neg']), 'pdh', 'ch23', 10))
-    expect(sw.map(x => [x.severity, x.rule])).toEqual([['warning', PREVIEW]])
+    expect(sw.map(x => [x.severity, x.rule])).toEqual([['warning', 'R615 (2026)']])
     expect(sw[0]!.message).toContain('anahtarlı')
   })
   test('unpowered is an error', () => {
     const p = dropWire(systemcoreRobot(), ['pdh', 'ch20_pos'], ['sc', 'pos'])
-    expect(rest(p).some(x => x.severity === 'error' && x.rule === PREVIEW && x.nodeIds.includes('sc'))).toBe(true)
+    expect(rest(p).some(x => x.severity === 'error' && x.rule === 'R615 (2026)' && x.nodeIds.includes('sc'))).toBe(true)
   })
   test.each(['out_12v_2a', 'out_5v_2a'])('a regulator output (%s) is an error', (out) => {
     let p = add(systemcoreRobot(), ['vrm', 'vrm'])
     p = setSlot(wire(p, ['pdh', 'ch22_pos'], ['vrm', 'pos'], true), 'pdh', 'ch22', 10)
     p = fed(p, ['vrm', `${out}_pos`], ['vrm', `${out}_neg`])
     const f = rest(p).filter(x => x.nodeIds.includes('sc'))
-    expect(f.map(x => [x.severity, x.rule])).toEqual([['error', PREVIEW]])
+    expect(f.map(x => [x.severity, x.rule])).toEqual([['error', 'R615 (2026)']])
     expect(f[0]!.message).toContain('regülatör')
   })
 })
@@ -82,15 +75,14 @@ describe('power', () => {
 describe('Ethernet and RSL', () => {
   const moved = (port: string) => wire(dropWire(systemcoreRobot(), ['sc', 'ethernet'], ['radio', 'rio']), ['sc', 'ethernet'], ['radio', port])
   test('RIO is right, AUX is a warning, DS and nothing are errors', () => {
-    expect(rest(moved('aux1')).map(x => [x.severity, x.rule])).toEqual([['warning', PREVIEW]])
-    expect(rest(moved('ds')).map(x => [x.severity, x.rule])).toEqual([['error', PREVIEW]])
+    expect(rest(moved('aux1')).map(x => [x.severity, x.rule])).toEqual([['warning', 'R703 (2026)']])
+    expect(rest(moved('ds')).map(x => [x.severity, x.rule])).toEqual([['error', 'R703 (2026)']])
     expect(rest(dropWire(systemcoreRobot(), ['sc', 'ethernet'], ['radio', 'rio'])).map(x => x.severity)).toEqual(['error'])
   })
   test('the RSL must be on the Systemcore RSL port, in the right order', () => {
     const f = rest(dropWire(systemcoreRobot(), ['sc', 'rsl_s'], ['rsl', 'lb']))
-    expect(f.map(x => x.rule)).toEqual([PREVIEW])
+    expect(f.map(x => x.rule)).toEqual(['R709 (2026)'])
     expect(f[0]!.message).toContain('Systemcore RSL portunun + ucunu')
-    // The jumper is a rule about the lamp itself.
     expect(rest(dropWire(systemcoreRobot(), ['rsl', 'la'], ['rsl', 'lb'])).map(x => x.rule)).toEqual(['R709 (2026)'])
   })
 })
@@ -162,7 +154,7 @@ describe('Smart I/O', () => {
 test('no text about a Systemcore robot names the roboRIO as its controller', () => {
   for (const lang of ['tr', 'en'] as const) {
     const bare = { ...systemcoreRobot(lang), wires: [] }
-    const texts = [...validate(bare, lang).filter(f => f.rule !== 'R701').map(f => f.message), guideMarkdown('', buildGuide(systemcoreRobot(lang), lang)).split(/## (Kaynaklar|Sources)/)[0]!]
+    const texts = [...validate(bare, lang).filter(f => f.rule !== 'R701 (2026)').map(f => f.message), guideMarkdown('', buildGuide(systemcoreRobot(lang), lang)).split(/## (Kaynaklar|Sources)/)[0]!]
     for (const t of texts) expect(t).not.toMatch(/roboRIO/)
   }
 })

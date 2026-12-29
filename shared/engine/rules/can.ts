@@ -1,7 +1,6 @@
 // CAN wiring practice: WPILib/CTRE/REV docs (daisy chain, two 120 ohm terminators, H = yellow, L = green).
-// Second bus: 2026 Game Manual R717 (a CANivore on the roboRIO USB adds a CAN bus; each bus is checked on its own).
 // Systemcore: five separate buses S0-S4, each with 120 ohm inside, so each needs its own far-end terminator:
-// https://docs.wpilib.org/en/latest/docs/hardware/hardware-basics/can-wiring-basics.html ; a CANivore stays legal on it in 2027:
+// https://docs.wpilib.org/en/latest/docs/hardware/hardware-basics/can-wiring-basics.html ; a CANivore on its USB may add a bus in 2027 (2026: R717):
 // https://community.firstinspires.org/2026-event-robot-rule-preview-for-2027-season-part-1
 import { catalog } from '../../catalog'
 import type { DeviceDef } from '../../catalog'
@@ -21,18 +20,16 @@ const finding = (severity: Finding['severity'], message: string, nodeIds: string
 const canPorts = (d: DeviceDef | undefined, kind: 'can_h' | 'can_l') => (d?.ports ?? []).filter(x => x.kind === kind)
 const hasCanWire = (p: Project, id: string) => p.wires.some(w => [w.from, w.to].some(r => r[0] === id && /^can_[hl]/.test(r[1])))
 
-/** What the robot's controller is called in messages: "roboRIO" or "Systemcore"; with none placed, the one the season asks for. */
-export const controllerName = (p: Project): string => p.nodes.map(n => catalog[n.device]).find(d => d?.role === 'controller')?.name.split(' ')[0] ?? (p.ruleset === '2027' ? 'Systemcore' : 'roboRIO')
-/** Tag of a finding taken from 2027 blog posts and vendor docs: the 2027 manual has no published rule numbers yet. */
+/** What the robot's controller is called in messages: Systemcore, or roboRIO in a project from an earlier season. */
+export const controllerName = (p: Project): string => p.nodes.map(n => catalog[n.device]).find(d => d?.role === 'controller')?.name.split(' ')[0] ?? 'Systemcore'
+/** Tag of a finding FIRST has announced for 2027: the 2027 manual has no published rule numbers yet. */
 export const previewTag = (L: Tr) => L('2027 önizlemesi', '2027 preview')
-/** A robot controller of the 2027 control system (Systemcore), not covered by the 2026 manual. */
-export const isNewController = (d: DeviceDef | undefined) => d?.role === 'controller' && d.legalFrom !== undefined
-/** The robot runs on a Systemcore: its headers and terminals differ from a roboRIO's. */
-export const onSystemcore = (p: Project) => p.nodes.some(n => isNewController(catalog[n.device]))
-/** 2026 rule numbers do not fit this robot's control wiring: a 2027 project, or a Systemcore in a 2026 one. */
-export const isPreview = (p: Project) => p.ruleset === '2027' || onSystemcore(p)
+/** The Systemcore, whose headers and terminals differ from a roboRIO's. */
+export const isSystemcore = (d: DeviceDef | undefined) => d?.id === 'systemcore'
+/** The robot runs on a Systemcore, or on nothing yet. */
+export const onSystemcore = (p: Project) => controllerName(p) === 'Systemcore'
 
-/** The `usb` lead of a part reaches a USB port (not just any signal pin) of a host: by default the controller only (CANivore, R717). */
+/** The `usb` lead of a part reaches a USB port (not just any signal pin) of a host: by default the controller only (CANivore). */
 export const usbAttached = (p: Project, nets: Nets, id: string, hosts: DeviceDef['role'][] = ['controller']) =>
   nets.ports(nets.of([id, 'usb'])).some(r => hosts.includes(defOf(p, r[0])?.role) && /^usb\d*$/.test(r[1]))
 
@@ -48,7 +45,7 @@ const pairWired = (p: Project, id: string, c: { h: string; l: string }) =>
 const NOT_DEVICES = new Set<DeviceDef['role']>(['controller', 'can_bridge', 'junction', 'terminator'])
 
 /**
- * The controller's buses (one on a roboRIO, one per wired S0-S4 pair on a Systemcore) and one bus per CANivore that is on
+ * The controller's buses (one per wired S0-S4 pair on a Systemcore, one on a roboRIO) and one bus per CANivore that is on
  * the controller's USB or has a CAN wire. A controller bus exists once a wire touches its CAN ports, or with no wire when a CAN device sits on no CANivore bus (so that device is reported).
  * A CAN-wired CANivore off the USB still gets the per-bus checks; `usbHost` reports the lead.
  */
@@ -77,7 +74,7 @@ const missing: Rule = (ctx) => {
   const { L } = ctx
   const { list, canNodes, devices } = buses(ctx)
   const p = ctx.project
-  // With no roboRIO at all, R701 already reports it.
+  // With no controller at all, R701 already reports it.
   if (!list.length || !p.nodes.some(n => defOf(p, n.id)?.role === 'controller')) return []
   const roots = list.map(b => b.name).join(L(' ya da ', ' or '))
   // A controller with bare CAN ports is not on any chain by choice; another bus's root says nothing about it.
@@ -222,9 +219,9 @@ const joined: Rule = ({ project: p, nets, L }) => p.nodes.filter(n => defOf(p, n
     : []
 })
 
-/** R717: a CANivore bus reaches the controller only through its USB lead. */
+/** Announced for 2027 (2026: R717): a CANivore bus reaches the controller only through its USB lead. */
 const usbHost: Rule = ({ project: p, nets, L }) => p.nodes
   .filter(n => defOf(p, n.id)?.role === 'can_bridge' && hasCanWire(p, n.id) && !usbAttached(p, nets, n.id))
-  .map(n => ({ ...finding('error', L(`${nameOf(p, n.id)} USB ucu ${controllerName(p)} USB portuna bağlı değil; bu CAN hattındaki cihazlar kontrolcüye ulaşamaz.`, `The USB lead of ${nameOf(p, n.id)} is not on a ${controllerName(p)} USB port; devices on this CAN bus cannot reach the controller.`), [n.id]), rule: isPreview(p) ? previewTag(L) : 'R717' }))
+  .map(n => ({ ...finding('error', L(`${nameOf(p, n.id)} USB ucu ${controllerName(p)} USB portuna bağlı değil; bu CAN hattındaki cihazlar kontrolcüye ulaşamaz.`, `The USB lead of ${nameOf(p, n.id)} is not on a ${controllerName(p)} USB port; devices on this CAN bus cannot reach the controller.`), [n.id]), rule: previewTag(L) }))
 
 export const canRules: Rule[] = [missing, swapped, joined, termination, star, duplicateIds, unsetIds, usbHost]

@@ -64,8 +64,6 @@ export interface DeviceDef {
     | 'pneumatics' | 'compressor' | 'pressure_switch' | 'pressure_sensor' | 'solenoid' | 'servo' | 'servo_power'
   /** Output port groups of a part that is itself fed from the PD: their voltage and current limit in amps. */
   outputs?: { group: string; volts: number; maxAmps: number }[]
-  /** First FRC season (year) the part is legal in, when that is after 2026. */
-  legalFrom?: number
   /** Last FRC season (year) the part is legal in, when a later one is announced to drop it. */
   legalUntil?: number
   canTermination?: 'fixed' | 'switch'
@@ -81,8 +79,6 @@ export interface DeviceDef {
   brushedOutputs?: string[]
   /** Accepted supply voltage [min, max] in volts, when the device does not run on the 12V system voltage. */
   supply?: [number, number]
-  /** Amps a servo draws when stalled, at 6 V. */
-  stallAmps?: number
   /** Draws little enough to run from a controller's sensor supply pin (LaserCAN: 40 mA), though it is not a header sensor. */
   headerPower?: boolean
   /** Steady current in amps, only where the vendor states one. */

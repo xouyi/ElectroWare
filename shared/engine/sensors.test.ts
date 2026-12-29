@@ -26,24 +26,25 @@ test.each(NEW)('%s wired the normal way has no findings at all', (id) => {
 })
 
 describe('DIO sensors', () => {
-  const mz = () => wire(bench(node('s', 'mz80')), [['s', 'out'], ['rio', 'dio3']])
+  const mz = () => wire(bench(node('s', 'mz80')), [['s', 'out'], ['rio', 'io3']])
 
-  test('a signal without supply is an error; with 5V and GND it is clean', () => {
+  test('a signal without supply is an error; on the 3.3V pin it is too; with 5V from a VRM it is clean', () => {
     expect(about(mz(), 's').map(f => f.severity)).toEqual(['error'])
-    expect(validate(wire(mz(), [['s', 'pos'], ['rio', 'dio3_5v']], [['s', 'neg'], ['rio', 'dio3_gnd']]))).toEqual([])
+    expect(about(wire(mz(), [['s', 'pos'], ['rio', 'io3_3v3']], [['s', 'neg'], ['rio', 'io3_gnd']]), 's').some(f => f.message.includes('3,3V'))).toBe(true)
+    expect(validate(deviceRobot('mz80'))).toEqual([])
   })
   test('a two-wire limit switch needs ground only', () => {
-    const p = wire(bench(node('s', 'limit_switch')), [['s', 'no'], ['rio', 'dio3']])
+    const p = wire(bench(node('s', 'limit_switch')), [['s', 'no'], ['rio', 'io3']])
     expect(about(p, 's').map(f => f.severity)).toEqual(['error'])
-    expect(validate(wire(p, [['s', 'com'], ['rio', 'dio3_gnd']]))).toEqual([])
+    expect(validate(wire(p, [['s', 'com'], ['rio', 'io3_gnd']]))).toEqual([])
   })
   test('the break beam emitter needs its own supply', () => {
-    const p = wire(bench(node('s', 'ir_break_beam')), [['s', 'out'], ['rio', 'dio3']],
-      [['s', 'pos'], ['rio', 'dio3_5v']], [['s', 'neg'], ['rio', 'dio3_gnd']])
+    const p = wire(bench(node('s', 'ir_break_beam')), [['s', 'out'], ['rio', 'io3']],
+      [['s', 'pos'], ['rio', 'io3_3v3']], [['s', 'neg'], ['rio', 'io3_gnd']])
     expect(about(p, 's').map(f => f.severity)).toEqual(['error'])
   })
   test('header power and ground wires default to 22 AWG', () => {
-    const p = wire(bench(node('s', 'mz80')), [['s', 'pos'], ['rio', 'dio3_5v']], [['s', 'neg'], ['rio', 'dio3_gnd']])
+    const p = wire(bench(node('s', 'mz80')), [['s', 'pos'], ['rio', 'io3_3v3']], [['s', 'neg'], ['rio', 'io3_gnd']])
     expect(p.wires.slice(-2).map(w => w.awg)).toEqual([22, 22])
   })
 })
@@ -57,15 +58,15 @@ describe('CAN distance sensors', () => {
   test('an unpowered CANrange is flagged', () => {
     const p = deviceRobot('canrange')
     const dry = { ...p, wires: p.wires.filter(w => !(w.to[0] === 'zzdut' && ['pos', 'neg'].includes(w.to[1]))) }
-    expect(about(dry, 'zzdut').some(f => f.severity === 'error' && f.rule === 'R610')).toBe(true)
+    expect(about(dry, 'zzdut').some(f => f.severity === 'error' && f.rule === 'R610 (2026)')).toBe(true)
   })
 })
 
-test('a LaserCAN runs from a roboRIO 5V pin', () => {
+test('a LaserCAN needs more than the 3.3V of a Systemcore pin', () => {
   const p = deviceRobot('lasercan')
   const dry = { ...p, wires: p.wires.filter(w => !(w.to[0] === 'zzdut' && ['pos', 'neg'].includes(w.to[1]))) }
   expect(dry.wires.length).toBe(p.wires.length - 2)
-  expect(validate(wire(dry, [['rio', 'dio3_5v'], ['zzdut', 'pos']], [['rio', 'dio3_gnd'], ['zzdut', 'neg']]))).toEqual([])
+  expect(validate(wire(dry, [['rio', 'io3_3v3'], ['zzdut', 'pos']], [['rio', 'io3_gnd'], ['zzdut', 'neg']])).map(f => [f.severity, f.message.includes('3,3V')])).toEqual([['error', true]])
 })
 
 describe('LED strip', () => {
@@ -77,12 +78,12 @@ describe('LED strip', () => {
     expect(found[0]!.message).toContain('12')
   })
   test('12V on the strip is an error', () => {
-    let p = wire(bench(node('s', 'led_strip')), [['pdh', 'ch02_pos'], ['s', 'pos']], [['pdh', 'ch02_neg'], ['s', 'neg']], [['rio', 'pwm0'], ['s', 'din']])
+    let p = wire(bench(node('s', 'led_strip')), [['pdh', 'ch02_pos'], ['s', 'pos']], [['pdh', 'ch02_neg'], ['s', 'neg']], [['rio', 'io0'], ['s', 'din']])
     p = setSlot(p, 'pdh', 'ch02', 10)
     expect(about(p, 's').some(f => f.severity === 'error' && f.message.includes('12V'))).toBe(true)
   })
   test('the roboRIO 5V pin cannot feed it', () => {
-    const p = wire(bench(node('s', 'led_strip')), [['rio', 'dio3_5v'], ['s', 'pos']], [['rio', 'dio3_gnd'], ['s', 'neg']], [['rio', 'pwm0'], ['s', 'din']])
+    const p = wire(bench(node('s', 'led_strip')), [['rio', 'io3_3v3'], ['s', 'pos']], [['rio', 'io3_gnd'], ['s', 'neg']], [['rio', 'io0'], ['s', 'din']])
     expect(about(p, 's').map(f => f.severity)).toEqual(['error'])
   })
   test('fed and driven by a CANdle it is clean', () => {
@@ -94,7 +95,7 @@ describe('LED strip', () => {
   })
   test('without a data wire it is a warning', () => {
     const p = deviceRobot('led_strip')
-    expect(about(dropWire(p, ['rio', 'pwm0'], ['zzdut', 'din']), 'zzdut').map(f => f.severity)).toEqual(['warning'])
+    expect(about(dropWire(p, ['rio', 'io0'], ['zzdut', 'din']), 'zzdut').map(f => f.severity)).toEqual(['warning'])
   })
 })
 
@@ -105,9 +106,11 @@ describe('colour sensor', () => {
     p = wire(p, [['rio', 'i2c0_sda'], ['zzdut', 'scl']], [['rio', 'i2c0_scl'], ['zzdut', 'sda']])
     expect(about(p, 'zzdut').map(f => f.severity)).toEqual(['error', 'error'])
   })
-  test('the 5V DIO pin is too much for it', () => {
-    const p = dropWire(deviceRobot('rev_color_v3'), ['rio', 'i2c0_3v3'], ['zzdut', 'pos'])
-    expect(about(wire(p, [['rio', 'dio3_5v'], ['zzdut', 'pos']]), 'zzdut').some(f => f.message.includes('5V'))).toBe(true)
+  test('a 5V supply is too much for it', () => {
+    let p = dropWire(dropWire(deviceRobot('rev_color_v3'), ['rio', 'i2c0_3v3'], ['zzdut', 'pos']), ['rio', 'i2c0_gnd'], ['zzdut', 'neg'])
+    p = { ...p, nodes: [...p.nodes, node('v', 'vrm')] }
+    p = wire(p, [['pdh', 'ch22_pos'], ['v', 'pos']], [['pdh', 'ch22_neg'], ['v', 'neg']], [['v', 'out_5v_2a_pos'], ['zzdut', 'pos']], [['v', 'out_5v_2a_neg'], ['zzdut', 'neg']])
+    expect(about(p, 'zzdut').some(f => f.message.includes('5V'))).toBe(true)
   })
 })
 
@@ -135,16 +138,16 @@ describe('PhotonVision setup', () => {
 
   test('the converter output feeds the Pi at its 4 A rating, without the VRM breaker rule', () => {
     const p = setSlot(pi(), 'pdh', 'ch22', 40)
-    expect(validate(p).map(f => f.rule)).not.toContain('R621')
+    expect(validate(p).map(f => f.rule)).not.toContain('R621 (2026)')
     const feed = traceFeeds(p, buildNets(p)).find(f => f.sourceNodeId === 'reg')!
     expect([feed.amps, feed.loadNodeIds]).toEqual([4, ['zzdut']])
   })
-  test('a Pi on 12V or on a roboRIO 5V pin is an error', () => {
+  test('a Pi on 12V or on a Systemcore 3.3V pin is an error', () => {
     const bare = without(pi(), 'pos', 'neg')
     const twelve = setSlot(wire(bare, [['pdh', 'ch02_pos'], ['zzdut', 'pos']], [['pdh', 'ch02_neg'], ['zzdut', 'neg']]), 'pdh', 'ch02', 10)
     expect(about(twelve, 'zzdut').some(f => f.severity === 'error' && f.message.includes('12V'))).toBe(true)
-    const rail = wire(bare, [['rio', 'dio3_5v'], ['zzdut', 'pos']], [['rio', 'dio3_gnd'], ['zzdut', 'neg']])
-    expect(about(rail, 'zzdut').some(f => f.severity === 'error' && f.message.includes('DIO'))).toBe(true)
+    const rail = wire(bare, [['rio', 'io3_3v3'], ['zzdut', 'pos']], [['rio', 'io3_gnd'], ['zzdut', 'neg']])
+    expect(about(rail, 'zzdut').some(f => f.severity === 'error' && f.message.includes('3,3V'))).toBe(true)
   })
   test('a coprocessor reaches the radio directly or through the switch', () => {
     const off = without(pi(), 'ethernet')

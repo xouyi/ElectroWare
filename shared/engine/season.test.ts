@@ -1,16 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { catalog } from '../catalog'
-import { deviceRobot } from '../catalog/testProject'
-import { parseProject } from '../project'
-import type { Project, Ruleset } from '../project'
+import { baseRobot, deviceRobot } from '../catalog/testProject'
+import { addWire, parseProject } from '../project'
+import type { Project } from '../project'
 import { checklist } from '../sheets'
-import { referenceRobot } from './fixtures'
 import { MAX_MOTORS_2027, manualChecks2027 } from './rules/season'
 import { systemcoreRobot } from './systemcoreFixtures'
 import { validate } from './validate'
 
 const PREVIEW = '2027 önizlemesi'
-const as = (p: Project, ruleset: Ruleset): Project => ({ ...p, ruleset })
 /** `n` loose parts of one device next to a passing 2027 robot. */
 const withParts = (device: string, n: number) => {
   const p = systemcoreRobot()
@@ -19,25 +16,21 @@ const withParts = (device: string, n: number) => {
 const overLimit = (p: Project) => validate(p).filter(f => f.message.includes(`en çok ${MAX_MOTORS_2027} motor`))
 
 describe('season of a project', () => {
-  test('is kept when saved; an unknown or missing one is read as 2026', () => {
+  test('is 2027 whatever season the file was saved for', () => {
     const p = systemcoreRobot()
-    expect(parseProject(JSON.parse(JSON.stringify(p))).ruleset).toBe('2027')
-    expect(parseProject({ ...p, ruleset: '2031' }).ruleset).toBe('2026')
-    expect(parseProject({ ...p, ruleset: undefined }).ruleset).toBe('2026')
+    for (const ruleset of ['2026', '2027', '2031', undefined]) expect(parseProject({ ...p, ruleset })).toEqual(p)
   })
-  test('a roboRIO passes in 2026 and is an error in 2027', () => {
-    expect(validate(as(referenceRobot(), '2026'))).toEqual([])
-    const f = validate(as(referenceRobot(), '2027'))
-    expect(f.map(x => [x.severity, x.rule])).toEqual([['error', PREVIEW]])
-    expect(catalog[referenceRobot().nodes.find(n => n.id === f[0]!.nodeIds[0])!.device]!.id).toBe('roborio')
+  test('a robot saved with a roboRIO still opens and gets one error for it', () => {
+    const old = parseProject(JSON.parse(JSON.stringify({ ...baseRobot(false, 'roborio'), ruleset: '2026' })))
+    const f = validate(old)
+    expect(f.map(x => [x.severity, x.rule, x.nodeIds])).toEqual([['error', PREVIEW, ['rio']]])
+    expect(f[0]!.message).toContain('Systemcore')
   })
-  test('with no controller the message names the one the season asks for', () => {
-    const bare = { ...referenceRobot(), nodes: referenceRobot().nodes.filter(n => n.device !== 'roborio'), wires: [] }
-    const missing = (r: Ruleset) => validate(as(bare, r)).find(f => f.rule.startsWith('R701'))!
-    expect(missing('2026').message).toContain('roboRIO yok')
-    expect(missing('2027')).toMatchObject({ rule: 'R701 (2026)', message: expect.stringContaining('Systemcore yok') })
+  test('with no controller the message asks for a Systemcore', () => {
+    const p = systemcoreRobot()
+    expect(validate({ ...p, nodes: p.nodes.filter(n => n.device !== 'systemcore'), wires: [] }).find(f => f.rule === 'R701 (2026)')!.message).toContain('Systemcore yok')
   })
-  test('a 2026 rule number in a 2027 project says so', () => {
+  test('a rule taken over from the 2026 manual says so', () => {
     const p = { ...systemcoreRobot(), nodes: systemcoreRobot().nodes.filter(n => n.device !== 'radio') }
     const rules = validate({ ...p, wires: p.wires.filter(w => w.from[0] !== 'radio' && w.to[0] !== 'radio') }).map(f => f.rule)
     expect(rules).toContain('R702 (2026)')
@@ -52,25 +45,32 @@ describe('18 motors', () => {
     const f = overLimit(withParts('kraken_x60', MAX_MOTORS_2027 - 1))
     expect(f.map(x => [x.severity, x.rule, x.nodeIds.length])).toEqual([['error', PREVIEW, MAX_MOTORS_2027 + 1]])
   })
-  test('controllers without a motor do not count, and 2026 has no limit', () => {
+  test('controllers without a motor do not count', () => {
     expect(overLimit(withParts('spark_max', 30))).toEqual([])
-    expect(overLimit(as(withParts('kraken_x60', 30), '2026'))).toEqual([])
   })
 })
 
-test('parts new in 2027 get a notice in a 2026 project only', () => {
-  const fresh = Object.values(catalog).filter(d => d.legalFrom === 2027 && d.role !== 'controller')
-  for (const d of fresh) {
-    const notice = (r: Ruleset) => validate(as(deviceRobot(d.id), r)).filter(f => f.message.includes('2027 sezonu için onaylandı'))
-    expect({ id: d.id, y2026: notice('2026').map(f => f.severity), y2027: notice('2027') }).toEqual({ id: d.id, y2026: ['warning'], y2027: [] })
-  }
+test('two radios break R702', () => {
+  const f = validate(withParts('radio', 1)).filter(x => x.rule === 'R702 (2026)')
+  expect(f.map(x => [x.severity, x.nodeIds])).toEqual([['error', ['radio', 'x0']]])
 })
 
-test('the printed checklist lists what a drawing cannot show, for 2027 only', () => {
-  const items = (r: Ruleset) => checklist(as(systemcoreRobot(), r)).flatMap(g => g.items)
-  const eye = manualChecks2027(tr => tr)
-  expect(items('2027')).toEqual(expect.arrayContaining(eye))
-  expect(items('2026').filter(i => eye.includes(i))).toEqual([])
+test('a motor controller on the switched channel of a PDH breaks R504', () => {
+  let p = systemcoreRobot()
+  p = { ...p, wires: p.wires.filter(w => !['ch01_pos', 'ch01_neg'].includes(w.from[1])), nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, slots: { ...n.slots, ch23: 10 } } : n)) }
+  p = addWire(p, ['pdh', 'ch23_pos'], ['sm1', 'pos'], true)
+  expect(validate(p).filter(x => x.rule === 'R504 (2026)').map(x => x.nodeIds)).toEqual([['sm1', 'pdh']])
+})
+
+test('the 20 AWG lead of a Systemcore is fine behind a 10 A breaker, a thinner one is not', () => {
+  const p = baseRobot(false, 'systemcore', 'pdp2')
+  const at = (awg: number) => validate({ ...p, wires: p.wires.map(w => (w.to[0] === 'rio' && w.to[1] === 'pos' ? { ...w, awg } : w)) }).map(f => f.rule)
+  expect(at(20)).toEqual([])
+  expect(at(22)).toEqual(['R622 (2026)'])
+})
+
+test('the printed checklist lists what a drawing cannot show', () => {
+  expect(checklist(systemcoreRobot()).flatMap(g => g.items)).toEqual(expect.arrayContaining(manualChecks2027(tr => tr)))
 })
 
 describe('brushed motors', () => {
@@ -98,6 +98,6 @@ test('radio messages name the port as printed on the radio in use', () => {
   for (const [device, port] of [['radio', 'RIO'], ['radio_v2', 'ROBOT']] as const) {
     const p = deviceRobot(device)
     const cut = { ...p, wires: p.wires.filter(w => w.to[1] !== 'rio' && w.from[1] !== 'rio') }
-    expect(validate(cut).find(f => f.rule === 'R703')!.message).toContain(`radyonun ${port} portuna`)
+    expect(validate(cut).find(f => f.rule === 'R703 (2026)')!.message).toContain(`radyonun ${port} portuna`)
   }
 })

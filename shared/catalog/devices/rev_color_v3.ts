@@ -9,9 +9,9 @@ export const revColorV3: DeviceDef = {
   id: 'rev_color_v3',
   name: 'REV Color Sensor V3',
   description: 'REV Color Sensor V3: rengi ve yakındaki cismin uzaklığını ölçer; I2C ile okunur.',
-  hint: "3.3V, GND, SCL ve SDA'yı roboRIO'nun I2C portunda aynı adlı pinlere bağla (REV I2C adaptör kablosu). 5V verme: sensör bozulur.",
+  hint: "3.3V, GND, SCL ve SDA'yı kontrolcünün I2C portunda aynı adlı pinlere bağla (REV I2C adaptör kablosu). 5V verme: sensör bozulur.",
   descriptionEn: 'REV Color Sensor V3: measures colour and the distance of a near object; read over I2C.',
-  hintEn: 'Connect 3.3V, GND, SCL and SDA to the pins of the same name on the roboRIO I2C port (REV I2C adapter cable). Never give it 5V.',
+  hintEn: 'Connect 3.3V, GND, SCL and SDA to the pins of the same name on the controller I2C port (REV I2C adapter cable). Never give it 5V.',
   shortName: 'Color V3',
   category: 'sensor',
   width: 6, // 41.7 mm, widened for the pins

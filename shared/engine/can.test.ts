@@ -24,13 +24,13 @@ test('CAN devices with no CAN wire at all are each reported off the chain', () =
 })
 
 test('a project with no CAN device gives no CAN finding', () => {
-  expect(can({ ...emptyProject(), nodes: [{ id: 'rio', device: 'roborio', x: 0, y: 0, rotation: 0 }] })).toEqual([])
+  expect(can({ ...emptyProject(), nodes: [{ id: 'rio', device: 'systemcore', x: 0, y: 0, rotation: 0 }] })).toEqual([])
 })
 
 test('CAN devices without a roboRIO give one error, R701, and no CAN duplicate', () => {
   const p = removeNode(referenceRobot(), 'rio')
   expect(can(p)).toEqual([])
-  expect(validate(p).filter(x => x.rule !== 'R709').map(x => [x.severity, x.rule])).toEqual([['error', 'R701']])
+  expect(validate(p).filter(x => x.rule !== 'R709 (2026)').map(x => [x.severity, x.rule])).toEqual([['error', 'R701 (2026)']])
 })
 
 test('a terminated device with a device chained past it is an error', () => {
@@ -89,7 +89,7 @@ test('a mid-chain splice with a single-device stub is not a star', () => {
   p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
   p = add(p, ['pg1', 'pigeon2'])
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
-    p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+    p = wire(p, ['rio', `can_${s}_s0`], ['pdh', `can_${s}_1`])
     p = wire(p, ['pdh', `can_${s}_2`], [w, 'p1'])
     p = wire(p, [w, 'p2'], ['kr1', `can_${s}_1`])
     p = wire(p, [w, 'p3'], ['sm1', `can_${s}_1`])
@@ -135,7 +135,7 @@ test('a terminator on a WAGO stub in the middle of the bus is an error', () => {
   p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
   p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
-    p = wire(p, ['rio', `can_${s}`], ['kr1', `can_${s}_1`])
+    p = wire(p, ['rio', `can_${s}_s0`], ['kr1', `can_${s}_1`])
     p = wire(p, ['kr1', `can_${s}_2`], [w, 'p1'])
     p = wire(p, [w, 'p2'], ['t1', `can_${s}`])
     p = wire(p, [w, 'p3'], ['sm1', `can_${s}_1`])
@@ -162,7 +162,7 @@ test('a terminator next to the roboRIO on one WAGO, with the chain on another ar
   p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
   p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
-    p = wire(p, ['rio', `can_${s}`], [w, 'p1'])
+    p = wire(p, ['rio', `can_${s}_s0`], [w, 'p1'])
     p = wire(p, [w, 'p2'], ['t1', `can_${s}`])
     p = wire(p, [w, 'p3'], ['kr1', `can_${s}_1`])
     p = wire(p, ['kr1', `can_${s}_2`], ['sm1', `can_${s}_1`])
@@ -177,7 +177,7 @@ test('a terminator on a one-part WAGO stub at the far end is fine', () => {
   p = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => /^can_/.test(r[1]) || r[0] === 'wh' || r[0] === 'wl')) }
   p = { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
   for (const [w, s] of [['wh', 'h'], ['wl', 'l']] as const) {
-    p = wire(p, ['rio', `can_${s}`], ['kr1', `can_${s}_1`])
+    p = wire(p, ['rio', `can_${s}_s0`], ['kr1', `can_${s}_1`])
     p = wire(p, ['kr1', `can_${s}_2`], ['sm1', `can_${s}_1`])
     p = wire(p, ['sm1', `can_${s}_2`], [w, 'p1'])
     p = wire(p, [w, 'p2'], ['t1', `can_${s}`])

@@ -12,14 +12,14 @@ const withWago = (p: Project, id: string): Project =>
 
 test('reference robot has no findings', () => { expect(validate(referenceRobot())).toEqual([]) })
 test('roboRIO on a 40A breaker fails R615', () => {
-  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch20', 20))).toContain('R615')
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch20', 20))).toContain('R615 (2026)')
 })
 test('roboRIO on the switched channel fails R615', () => {
   let p = dropWire(referenceRobot(), ['pdh', 'ch20_pos'], ['rio', 'pos'])
   p = dropWire(p, ['pdh', 'ch20_neg'], ['rio', 'neg'])
   p = setSlot(setSlot(p, 'pdh', 'ch20', undefined), 'pdh', 'ch23', 10)
   p = addWire(p, ['pdh', 'ch23_pos'], ['rio', 'pos'], true)
-  expect(rules(p)).toEqual(['R615'])
+  expect(rules(p)).toEqual(['R615 (2026)'])
 })
 test('wired channel without a breaker is an error', () => {
   const f = validate(setSlot(referenceRobot(), 'pdh', 'ch00', undefined))
@@ -36,16 +36,16 @@ test('two motor controllers on one breaker fail R621', () => {
     p = addWire(p, [w, 'p3'], ['sm1', s], false)
   }
   p = setSlot(p, 'pdh', 'ch01', undefined)
-  expect(rules(p)).toEqual(['R621'])
+  expect(rules(p)).toEqual(['R621 (2026)'])
 })
 test('14 AWG on a 40A breaker fails R622', () => {
-  expect(rules(setWire(referenceRobot(), ['pdh', 'ch00_pos'], ['kr1', 'pos'], { awg: 14 }))).toContain('R622')
+  expect(rules(setWire(referenceRobot(), ['pdh', 'ch00_pos'], ['kr1', 'pos'], { awg: 14 }))).toContain('R622 (2026)')
 })
 test('black positive wire fails R624', () => {
-  expect(rules(setWire(referenceRobot(), ['pdh', 'ch00_pos'], ['kr1', 'pos'], { color: 'black' }))).toContain('R624')
+  expect(rules(setWire(referenceRobot(), ['pdh', 'ch00_pos'], ['kr1', 'pos'], { color: 'black' }))).toContain('R624 (2026)')
 })
 test('thin main wire fails R609', () => {
-  expect(rules(setWire(referenceRobot(), ['bat', 'pos'], ['brk', 'batt'], { awg: 12 }))).toContain('R609')
+  expect(rules(setWire(referenceRobot(), ['bat', 'pos'], ['brk', 'batt'], { awg: 12 }))).toContain('R609 (2026)')
 })
 test('load wired to the PD main input fails R610', () => {
   let p = withWago(referenceRobot(), 'wm')
@@ -54,9 +54,9 @@ test('load wired to the PD main input fails R610', () => {
   p = addWire(p, ['brk', 'aux'], ['wm', 'p1'], false)
   p = addWire(p, ['wm', 'p2'], ['pdh', 'main_pos'], false)
   p = addWire(p, ['wm', 'p3'], ['kr1', 'pos'], false)
-  expect(rules(p)).toContain('R610')
+  expect(rules(p)).toContain('R610 (2026)')
 })
-test('missing RSL fails R709', () => { expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709') })
+test('missing RSL fails R709', () => { expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709 (2026)') })
 test('controller without a motor is a warning', () => {
   const f = validate(removeNode(referenceRobot(), 'neo1'))
   expect(f.every(x => x.severity === 'warning')).toBe(true)
@@ -89,24 +89,24 @@ test('crossed, partial and split phases give three distinct errors', () => {
 })
 test('two batteries fail R601', () => {
   const p = referenceRobot()
-  expect(rules({ ...p, nodes: [...p.nodes, { id: 'bat2', device: 'battery', x: 0, y: 90, rotation: 0 }] })).toContain('R601')
+  expect(rules({ ...p, nodes: [...p.nodes, { id: 'bat2', device: 'battery', x: 0, y: 90, rotation: 0 }] })).toContain('R601 (2026)')
 })
 test('an unpowered radio fails R616; a radio on 15A fails R617', () => {
   const p = dropWire(dropWire(referenceRobot(), ['pdh', 'ch21_pos'], ['radio', 'pos']), ['pdh', 'ch21_neg'], ['radio', 'neg'])
-  expect(rules(p)).toContain('R616')
-  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch21', 15))).toContain('R617')
+  expect(rules(p)).toContain('R616 (2026)')
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch21', 15))).toContain('R617 (2026)')
 })
 test('two wires on one PDH terminal (imported) fail R618', () => {
   const p = referenceRobot()
   const extra = { id: 'wx', from: ['pdh', 'ch20_pos'] as PortRef, to: ['radio', 'pos'] as PortRef, awg: 18, color: 'red', waypoints: [] }
-  expect(rules({ ...p, wires: [...p.wires, extra] })).toContain('R618')
+  expect(rules({ ...p, wires: [...p.wires, extra] })).toContain('R618 (2026)')
 })
 test('a 50A breaker fails R619; a 20A fuse fails R620', () => {
-  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch00', 50))).toContain('R619')
-  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch20', 20))).toContain('R620')
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch00', 50))).toContain('R619 (2026)')
+  expect(rules(setSlot(referenceRobot(), 'pdh', 'ch20', 20))).toContain('R620 (2026)')
 })
 test('a red negative wire fails R624 and names the colour in Turkish', () => {
-  const f = validate(setWire(referenceRobot(), ['pdh', 'ch00_neg'], ['kr1', 'neg'], { color: 'red' })).filter(x => x.rule === 'R624')
+  const f = validate(setWire(referenceRobot(), ['pdh', 'ch00_neg'], ['kr1', 'neg'], { color: 'red' })).filter(x => x.rule === 'R624 (2026)')
   expect(f).toHaveLength(1)
   expect(f[0]!.message).toContain('kırmızı')
   expect(f[0]!.message).not.toContain('red')
@@ -129,13 +129,13 @@ test('swapped main breaker studs give one finding without port ids', () => {
 
 test('an empty project gives no finding', () => { expect(validate(emptyProject())).toEqual([]) })
 test('a robot without a roboRIO fails R701, without a radio fails R702', () => {
-  expect(validate(removeNode(referenceRobot(), 'rio')).filter(x => x.rule === 'R701' && x.severity === 'error')).toHaveLength(1)
-  expect(validate(removeNode(referenceRobot(), 'radio')).map(x => [x.rule, x.severity])).toEqual([['R702', 'error']])
+  expect(validate(removeNode(referenceRobot(), 'rio')).filter(x => x.rule === 'R701 (2026)' && x.severity === 'error')).toHaveLength(1)
+  expect(validate(removeNode(referenceRobot(), 'radio')).map(x => [x.rule, x.severity])).toEqual([['R702 (2026)', 'error']])
 })
 test('a robot without a battery, main breaker or RSL still fails R601, R609 and R709', () => {
-  expect(rules(removeNode(referenceRobot(), 'bat'))).toContain('R601')
-  expect(rules(removeNode(referenceRobot(), 'brk'))).toContain('R609')
-  expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709')
+  expect(rules(removeNode(referenceRobot(), 'bat'))).toContain('R601 (2026)')
+  expect(rules(removeNode(referenceRobot(), 'brk'))).toContain('R609 (2026)')
+  expect(rules(removeNode(referenceRobot(), 'rsl'))).toContain('R709 (2026)')
 })
 
 test('a load on VRM pair 2 is fed and checked exactly like one on pair 1', () => {
@@ -166,8 +166,8 @@ test('a WAGO on a circuit with a breaker above its rating gets a warning', () =>
 })
 
 test('a robot on a PDP 2.0 validates like one on a PDH', () => {
-  const found = (pd: string) => validate(baseRobot(false, 'roborio', pd)).map(f => `${f.severity} ${f.rule}`)
+  const found = (pd: string) => validate(baseRobot(false, 'systemcore', pd)).map(f => `${f.severity} ${f.rule}`)
   expect(found('pdp2')).toEqual(found('pdh'))
-  const step = buildGuide(baseRobot(false, 'roborio', 'pdp2'), 'en').find(s => s.id === 'main')!
+  const step = buildGuide(baseRobot(false, 'systemcore', 'pdp2'), 'en').find(s => s.id === 'main')!
   expect(step.intro).toContain('PDP 2.0 +')
 })

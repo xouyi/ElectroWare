@@ -59,7 +59,7 @@ export function wireInfo(p: Project, wireId: string, withFuse = true, lang: Lang
     const peer = nets.ports(nets.of(w.from)).map(ref).find(r => r && r.port.kind !== 'any')
     kind = peer?.port.kind
   }
-  const usb = [a.port, b.port].some(x => x.id === 'usb')
+  const usb = [a.port, b.port].some(x => /^usb\d*$/.test(x.id))
   const named = kind && TITLES[kind]
   const title = usb ? 'USB' : named ? L(...named) : L('Kablo', 'Wire')
   let fuse: string | undefined

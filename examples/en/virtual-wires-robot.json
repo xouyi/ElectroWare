@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Virtual-wire robot",
-  "ruleset": "2026",
+  "ruleset": "2027",
   "nodes": [
     {
       "id": "pdh",
@@ -33,7 +33,7 @@
     },
     {
       "id": "rio",
-      "device": "roborio",
+      "device": "systemcore",
       "x": 74,
       "y": 0,
       "rotation": 0
@@ -264,7 +264,7 @@
         "pos"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "red"
     },
     {
@@ -278,7 +278,7 @@
         "neg"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "black"
     },
     {
@@ -861,7 +861,7 @@
       "id": "w45",
       "from": [
         "rio",
-        "can_h"
+        "can_h_s0"
       ],
       "to": [
         "sh_top",
@@ -876,7 +876,7 @@
       "id": "w46",
       "from": [
         "rio",
-        "can_l"
+        "can_l_s0"
       ],
       "to": [
         "sh_top",

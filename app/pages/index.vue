@@ -36,7 +36,7 @@ const steps = [
   { src: 'guide', fit: `${CROP} max-sm:object-right` },
 ]
 // Where each hero label sits, in % of the picture.
-const HERO_TAGS = { rio: 'left-[14%] top-[25%]', pdh: 'left-[50%] top-[12.5%]', motors: 'left-[81%] top-[66%]', battery: 'left-[13.5%] top-[94%]', breaker: 'left-[35%] top-[94%]' } as const
+const HERO_TAGS = { rio: 'left-[14%] top-[33.5%]', pdh: 'left-[50%] top-[12.5%]', motors: 'left-[81%] top-[66%]', battery: 'left-[13.5%] top-[94%]', breaker: 'left-[35%] top-[94%]' } as const
 
 const sections = computed(() => [
   ['how', t.value.nav.how], ['phone', t.value.nav.phone], ['tools', t.value.nav.tools],

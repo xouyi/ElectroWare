@@ -23,7 +23,6 @@ export const sparkLite: DeviceDef = {
   height: 5, // 38.1 mm
   image: '/devices/spark_lite.webp',
   role: 'motor_controller',
-  legalFrom: 2027,
   supply: [6.5, 21],
   brushedOutputs: ['a', 'b'], // product photo: A red, B black
   ports: [

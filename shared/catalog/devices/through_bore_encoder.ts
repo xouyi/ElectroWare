@@ -7,8 +7,7 @@
 // end of the connector +V is at relative to the housing; +V is drawn toward the bearing. Checked 2026-12-22: the
 // application-examples wiring figures (https://docs.revrobotics.com/rev-crossover-products/sensors/tbe/application-examples)
 // show the cable plug detached from the housing, so they do not settle it either. The real pins are 2 mm apart;
-// they are spread here so they can be clicked. The supply normally comes from the roboRIO DIO header's own 5V/GND pins,
-// which the catalog does not model: power is wired implicitly once a signal output reaches a DIO port.
+// they are spread here so they can be clicked. The supply normally comes from the + and - pins of the same Smart I/O port.
 import type { DeviceDef } from '../types'
 
 export const throughBoreEncoder: DeviceDef = {
@@ -16,9 +15,9 @@ export const throughBoreEncoder: DeviceDef = {
   name: 'REV Through Bore Encoder',
   shortName: 'Through Bore',
   description: 'REV Through Bore Encoder: içinden mil geçen, dönüşü ve mutlak açıyı ölçen enkoder.',
-  hint: "Üç kablo: ABS (ya da ENC A) ucunu roboRIO DIO başlığının S pinine, +V'yi aynı başlığın 5V pinine, GND'yi GND pinine bağla.",
+  hint: "Üç kablo: ABS (ya da ENC A) ucunu Systemcore Smart I/O portunun S pinine, +V'yi aynı portun + (3,3V) pinine, GND'yi - pinine bağla.",
   descriptionEn: 'REV Through Bore Encoder: a shaft goes through it; measures rotation and absolute angle.',
-  hintEn: 'Three wires: ABS (or ENC A) to the S pin of a roboRIO DIO header, +V to the 5V pin of the same header, GND to GND.',
+  hintEn: 'Three wires: ABS (or ENC A) to the S pin of a Systemcore Smart I/O port, +V to the + (3.3 V) pin of the same port, GND to -.',
   category: 'sensor',
   width: 6, // 50.0 mm
   height: 7, // 57.5 mm

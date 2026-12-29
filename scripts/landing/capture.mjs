@@ -113,7 +113,7 @@ const jobs = {
       const at = [PALETTE + 230, HEADER + 300]
       await b.move(...at); await r.add(0.6)
       let p = at
-      for (const [id, x, y] of [['battery', 3, 45], ['main_breaker', 32, 44], ['pdh', 38, 9], ['roborio', 7, 12]]) {
+      for (const [id, x, y] of [['battery', 3, 45], ['main_breaker', 32, 44], ['pdh', 38, 9], ['systemcore', 7, 12]]) {
         const from = await b.js(`(() => { const el = document.querySelector('aside button img[src$="/${id}.webp"]').closest('button'); el.scrollIntoView({ block: 'nearest' }); return __mid(el) })()`)
         p = await glide(b, r, p, from, { steps: 8 })
         await b.click(...p); await b.sleep(250)
@@ -162,7 +162,8 @@ const jobs = {
       const b = await session({ w: 448, h: 652, lang, theme, project: `(() => { const p = __fixtures.referenceRobot('${lang}')
         const slots = p.nodes.find(x => x.id === 'pdh').slots
         slots.ch20 = 15; delete slots.ch01
-        p.wires = p.wires.filter(w => !(w.from[0] === 'rsl' && w.to[0] === 'rsl'))
+        // 18 AWG on the controller's feed, so the 15 A fuse is the only thing wrong there.
+        p.wires = p.wires.filter(w => !(w.from[0] === 'rsl' && w.to[0] === 'rsl')).map(w => (/^ch20_/.test(w.from[1]) || /^ch20_/.test(w.to[1]) ? { ...w, awg: 18 } : w))
         return p })()` })
       await b.js(CURSOR)
       const clip = [320, HEADER + 172, 704, 480]

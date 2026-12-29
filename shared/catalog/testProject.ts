@@ -22,12 +22,12 @@ function wire(p: Project, a: PortRef, b: PortRef, paired = false): Project {
   return next
 }
 
-/** roboRIO -> a WAGO per CAN line -> `end`, with the single CAN pair of `id` on the WAGOs' third port. */
+/** Systemcore -> a WAGO per CAN line -> `end`, with the single CAN pair of `id` on the WAGOs' third port. */
 function spliced(p: Project, id: string, end: string): Project {
   p = { ...p, nodes: [...p.nodes, node('wh', 'wago', 70, 60), node('wl', 'wago', 76, 60)] }
   const endPort = p.nodes.find(n => n.id === end)!.device === 'can_terminator' ? '' : '_1'
   for (const [s, w] of [['h', 'wh'], ['l', 'wl']] as const) {
-    p = wire(p, ['rio', `can_${s}`], [w, 'p1'])
+    p = wire(p, ['rio', `can_${s}_s0`], [w, 'p1'])
     p = wire(p, [w, 'p2'], [end, `can_${s}${endPort}`])
     p = wire(p, [w, 'p3'], [id, `can_${s}`])
   }
@@ -35,7 +35,7 @@ function spliced(p: Project, id: string, end: string): Project {
 }
 
 /** Battery, breaker, PD (a PDH unless `pd` says otherwise), controller, radio and RSL, with CAN from the controller to the terminated PDH. Validates clean. */
-export function baseRobot(skipCan = false, controller = 'roborio', pd = 'pdh', radio = 'radio'): Project {
+export function baseRobot(skipCan = false, controller = 'systemcore', pd = 'pdh', radio = 'radio'): Project {
   // A PD with two CAN pairs ends the chain itself; one with a single pair (Thrifty PowerHub) is spliced in.
   const pdCan = catalog[pd]!.ports.some(x => x.id === 'can_h_1')
   const pdSplice = !pdCan && catalog[pd]!.ports.some(x => x.id === 'can_h')
@@ -70,9 +70,9 @@ const portsOf = (d: DeviceDef, kind: PortDef['kind']) => d.ports.filter(x => x.k
 const powerInput = (d: DeviceDef) => portsOf(d, 'power_pos').find(x => partnerPort(d, x.id) && !d.slots?.some(s => s.group === x.group))
 
 /** Which parts of the base robot already are this device. */
-const IN_BASE: Record<string, string> = { battery: 'bat', main_breaker: 'brk', pdh: 'pdh', roborio: 'rio', radio: 'radio', rsl: 'rsl' }
+const IN_BASE: Record<string, string> = { battery: 'bat', main_breaker: 'brk', pdh: 'pdh', systemcore: 'rio', radio: 'radio', rsl: 'rsl' }
 
-/** A junction carries the roboRIO's positive lead: PDH -> connector -> roboRIO. */
+/** A junction carries the Systemcore's positive lead: PDH -> connector -> Systemcore. */
 function throughJunction(d: DeviceDef): Project {
   let p = baseRobot()
   p = { ...p, nodes: [...p.nodes, node(DUT, d.id, 90, 10)], wires: p.wires.filter(w => !(w.from[1] === 'ch20_pos' && w.to[0] === 'rio')) }
@@ -80,50 +80,50 @@ function throughJunction(d: DeviceDef): Project {
   return wire(p, [DUT, d.ports[1]!.id], ['rio', 'pos'])
 }
 
-/** Puts CAN device `id` between the roboRIO and the PDH; a device with a single pair is the end of the bus. */
+/** Puts CAN device `id` between the Systemcore and the PDH; a device with a single pair is the end of the bus. */
 function onCan(p: Project, d: DeviceDef, id: string): Project {
   const pairs = portsOf(d, 'can_h').length
   if (d.role === 'can_bridge') {
-    for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
-    return wire(p, [id, 'usb'], ['rio', 'usb'])
+    for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}_s0`], ['pdh', `can_${s}_1`])
+    return wire(p, [id, 'usb'], ['rio', 'usb0'])
   }
   // In id order, so "_1" is the incoming pair and "_2" the outgoing one whatever order the file lists them in.
   const byId = (a: PortDef, b: PortDef) => a.id.localeCompare(b.id)
   const [h1, h2] = portsOf(d, 'can_h').sort(byId), [l1, l2] = portsOf(d, 'can_l').sort(byId)
   if (pairs > 1) {
-    p = wire(p, ['rio', 'can_h'], [id, h1!.id])
-    p = wire(p, ['rio', 'can_l'], [id, l1!.id])
+    p = wire(p, ['rio', 'can_h_s0'], [id, h1!.id])
+    p = wire(p, ['rio', 'can_l_s0'], [id, l1!.id])
     p = wire(p, [id, h2!.id], ['pdh', 'can_h_1'])
     return wire(p, [id, l2!.id], ['pdh', 'can_l_1'])
   }
   // One terminal per line that takes two wires: chained through it.
   if (h1!.maxWires === 2) {
-    p = wire(p, ['rio', 'can_h'], [id, h1!.id])
-    p = wire(p, ['rio', 'can_l'], [id, l1!.id])
+    p = wire(p, ['rio', 'can_h_s0'], [id, h1!.id])
+    p = wire(p, ['rio', 'can_l_s0'], [id, l1!.id])
     p = wire(p, [id, h1!.id], ['pdh', 'can_h_1'])
     return wire(p, [id, l1!.id], ['pdh', 'can_l_1'])
   }
   // A single pair without a terminator hangs off a splice: the PDH keeps the end of the chain.
   if (!d.canTermination && d.role === 'motor_controller') return spliced(p, id, 'pdh')
-  // End of the chain: roboRIO -> PDH (termination off) -> device.
-  for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}`], ['pdh', `can_${s}_1`])
+  // End of the chain: Systemcore -> PDH (termination off) -> device.
+  for (const s of ['h', 'l']) p = wire(p, ['rio', `can_${s}_s0`], ['pdh', `can_${s}_1`])
   p = wire(p, ['pdh', 'can_h_2'], [id, h1!.id])
   p = wire(p, ['pdh', 'can_l_2'], [id, l1!.id])
   return { ...p, nodes: p.nodes.map(n => (n.id === 'pdh' ? { ...n, termination: false } : n)) }
 }
 
-/** Powers node `id` from PDH channel 0, or from the roboRIO's DIO 5 V when the device does not take 12 V. */
+/** Powers node `id` from PDH channel 0, or from the Systemcore's 3.3 V when the device does not take 12 V. */
 function powered(p: Project, d: DeviceDef, id: string): Project {
   const pos = powerInput(d)
   // A two-wire switch takes its ground only.
-  if (!pos) return d.ports.some(x => x.id === 'com') ? wire(p, ['rio', 'dio0_gnd'], [id, 'com']) : p
+  if (!pos) return d.ports.some(x => x.id === 'com') ? wire(p, ['rio', 'io0_gnd'], [id, 'com']) : p
   if (d.supply && d.supply[1] < 12) {
     if (d.ports.some(x => x.id === 'sda')) {
       p = wire(p, ['rio', 'i2c0_3v3'], [id, pos.id])
       return wire(p, ['rio', 'i2c0_gnd'], [id, partnerPort(d, pos.id)!])
     }
-    // A load that is not a sensor takes 5 V from a VRM output.
-    if (d.category !== 'sensor') {
+    // A load that is not a sensor, or a sensor that needs more than 3.3 V, takes 5 V from a VRM output.
+    if (d.category !== 'sensor' || d.supply[0] > 3.3) {
       // A coprocessor draws more than a VRM output gives: it gets the buck converter.
       const [reg, out] = d.role === 'coprocessor' ? ['zinc_v', 'out_5v'] : ['vrm', 'out_5v_2a']
       p = { ...p, nodes: [...p.nodes, node('reg', reg, 100, 30)] }
@@ -132,8 +132,8 @@ function powered(p: Project, d: DeviceDef, id: string): Project {
       return wire(p, ['reg', `${out}_neg`], [id, partnerPort(d, pos.id)!])
     }
     portsOf(d, 'power_pos').forEach((x, i) => {
-      p = wire(p, ['rio', `dio${i}_5v`], [id, x.id])
-      p = wire(p, ['rio', `dio${i}_gnd`], [id, partnerPort(d, x.id)!])
+      p = wire(p, ['rio', `io${i}_3v3`], [id, x.id])
+      p = wire(p, ['rio', `io${i}_gnd`], [id, partnerPort(d, x.id)!])
     })
     return p
   }
@@ -169,17 +169,17 @@ function air(d: DeviceDef): Project {
 
 /**
  * The happy path for one device: powered from a PDH channel with a suggested fuse, CAN chained and terminated, motors on
- * a controller (`controller`), signals on roboRIO DIO, Ethernet on the radio.
+ * a controller (`controller`), signals on Systemcore Smart I/O, Ethernet on the radio.
  */
 export function deviceRobot(deviceId: string, controller = 'spark_max'): Project {
   const d = catalog[deviceId]!
   if (deviceId in IN_BASE) return baseRobot()
-  if (d.role === 'pd') return baseRobot(false, 'roborio', deviceId)
-  if (d.role === 'radio') return baseRobot(false, 'roborio', 'pdh', deviceId)
+  if (d.role === 'pd') return baseRobot(false, 'systemcore', deviceId)
+  if (d.role === 'radio') return baseRobot(false, 'systemcore', 'pdh', deviceId)
   if (d.role === 'controller') return baseRobot(false, deviceId)
   if (d.role === 'junction') return throughJunction(d)
   const hasCan = portsOf(d, 'can_h').length > 0
-  // A motor has no CAN itself, but its controller takes the roboRIO's line.
+  // A motor has no CAN itself, but its controller takes the Systemcore's line.
   let p = baseRobot(hasCan || d.role === 'motor')
   p = { ...p, nodes: [...p.nodes, node(DUT, d.id, 80, 10, { ...(hasCan ? { canId: 10 } : {}), ...(d.canTermination === 'switch' ? { termination: true } : {}) })] }
   if (d.role === 'motor') {
@@ -195,8 +195,11 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
   }
   if (['compressor', 'solenoid', 'pressure_switch', 'pressure_sensor'].includes(d.role ?? '')) return air(d)
   if (d.role === 'servo') {
-    p = wire(wire(p, ['rio', 'pwm0'], [DUT, 'sig']), ['rio', 'pwm0_6v'], [DUT, 'pos'])
-    return suggestFuses(wire(p, ['rio', 'pwm0_gnd'], [DUT, 'neg']))
+    // A Systemcore does not power servos: a Servo Power Module does.
+    p = { ...p, nodes: [...p.nodes, node('spm', 'servo_power_module', 100, 10)] }
+    p = wire(p, ['pdh', 'ch00_pos'], ['spm', 'pos'], true)
+    p = wire(wire(p, ['rio', 'io0'], ['spm', 'in0']), ['rio', 'io0_gnd'], ['spm', 'in0_gnd'])
+    return suggestFuses(wire(wire(p, ['spm', 'servo0'], [DUT, 'sig']), ['spm', 'servo0_pos'], [DUT, 'pos'], true))
   }
   p = powered(p, d, DUT)
   if (hasCan) p = onCan(p, d, DUT)
@@ -208,8 +211,8 @@ export function deviceRobot(deviceId: string, controller = 'spark_max'): Project
   }
   const signal = d.role ? undefined : d.ports.find(x => x.kind === 'signal')
   if (d.ports.some(x => x.id === 'sda')) for (const s of ['scl', 'sda']) p = wire(p, ['rio', `i2c0_${s}`], [DUT, s])
-  else if (signal) p = wire(p, ['rio', d.id === 'led_strip' ? 'pwm0' : 'dio0'], [DUT, signal.id])
-  if (d.role === 'usb_camera') p = wire(p, ['rio', 'usb'], [DUT, 'usb'])
+  else if (signal) p = wire(p, ['rio', d.id === 'led_strip' ? 'io0' : 'io0'], [DUT, signal.id])
+  if (d.role === 'usb_camera') p = wire(p, ['rio', 'usb0'], [DUT, 'usb'])
   // The injector sits between the controller and the radio's RIO port, in place of the direct cable.
   if (d.role === 'poe_injector') {
     p = { ...p, wires: p.wires.filter(w => !(w.from[1] === 'ethernet' && w.to[1] === 'rio')) }

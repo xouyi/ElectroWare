@@ -58,6 +58,7 @@ const VENDORS: Record<string, string> = {
   servo: 'REV Robotics',
   servo_hub: 'REV Robotics',
   servo_power_module: 'REV Robotics',
+  servo_injector: 'goBILDA',
 }
 
 export const vendorOf = (deviceId: string): string => VENDORS[deviceId] ?? (deviceId.startsWith('wago') ? 'WAGO' : '')

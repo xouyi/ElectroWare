@@ -43,6 +43,7 @@ import { roborio } from './devices/roborio'
 import { rsl } from './devices/rsl'
 import { servo } from './devices/servo'
 import { servoHub } from './devices/servo_hub'
+import { servoInjector } from './devices/servo_injector'
 import { servoPowerModule } from './devices/servo_power_module'
 import { solenoidDouble, solenoidSingle } from './devices/solenoid'
 import { sparkFlex } from './devices/spark_flex'
@@ -74,6 +75,6 @@ export const catalog: Record<string, DeviceDef> = Object.fromEntries(
     sparkFlex, neoVortex, cancoder, throughBoreEncoder, pigeon2, limelight4, networkSwitch, wago, ...wagoFamily, canTerminator,
     mz80, revMagneticLimit, limitSwitch, irBreakBeam, canrange, lasercan, ledStrip, candle, revColorV3, talonFxs, minion, koors40Can, cim,
     zincV, raspberryPi5, orangePi5, jetsonOrinNano, arducamOv9281,
-    pcm, ph, compressor, pressureSwitch, revPressureSensor, solenoidSingle, solenoidDouble, servo, servoHub, servoPowerModule]
+    pcm, ph, compressor, pressureSwitch, revPressureSensor, solenoidSingle, solenoidDouble, servo, servoHub, servoPowerModule, servoInjector]
     .map(d => [d.id, d]),
 )

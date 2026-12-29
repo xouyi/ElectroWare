@@ -7,7 +7,7 @@ import type { Finding } from '../../shared/engine/validate'
 import { relocalize } from '../../shared/builtins'
 import { createHistory } from '../../shared/history'
 import { addNote, addWire, newNodeId, addZone, emptyProject, moveNote, nodesInZone, parseProject, recolorNote, recolorZone, removeNote, removeZone, renameZone, resizeNote, resizeZone, setNoteText, setZoneDescription } from '../../shared/project'
-import type { BatteryModel, Ruleset, Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
+import type { BatteryModel, Note, PortRef, Project, ProjectNode, Rotation, Wire, Zone, ZoneColor } from '../../shared/project'
 
 import { followParts, isolated } from '../../shared/isolate'
 import { dropStaleCorners, outgoingWires, setVirtual, virtualizeNew } from '../../shared/virtual'
@@ -343,12 +343,6 @@ export function useProject() {
     suggestFuses() {
       const had = findings.value !== null
       commit(suggestFuses)
-      if (had) findings.value = validate(project.value, uiLang.value)
-    },
-    /** The season the project is checked against (one undo step); findings on screen are written again. */
-    setRuleset(ruleset: Ruleset) {
-      const had = findings.value !== null
-      commit(p => ruleset === p.ruleset ? p : { ...p, ruleset })
       if (had) findings.value = validate(project.value, uiLang.value)
     },
     renameProject: (name: string) => {

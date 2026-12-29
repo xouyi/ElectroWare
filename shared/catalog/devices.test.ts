@@ -48,7 +48,7 @@ const NO_END_FACT: Record<string, string> = {
 }
 
 /** Devices whose happy path cannot validate clean, and why. */
-const SMOKE_EXCEPTIONS: Record<string, string> = {}
+const SMOKE_EXCEPTIONS: Record<string, string> = { roborio: 'not legal in 2027; kept so that older projects open' }
 
 test('every device file is registered in the catalog under a unique id', async () => {
   const exported: DeviceDef[] = []

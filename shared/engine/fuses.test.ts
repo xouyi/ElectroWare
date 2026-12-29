@@ -6,7 +6,7 @@ import { validate } from './validate'
 import type { Project } from '../project'
 
 const bare = (p: Project): Project => ({ ...p, nodes: p.nodes.map(({ slots: _s, ...n }) => n) })
-const FUSE_RULES = new Set(['R615', 'R617', 'R619', 'R620', 'R621', 'R622'])
+const FUSE_RULES = new Set(['R615 (2026)', 'R617 (2026)', 'R619 (2026)', 'R620 (2026)', 'R621 (2026)', 'R622 (2026)'])
 
 test.each([['reference', referenceRobot], ['swerve', swerveRobot], ['subsystem', subsystemRobot], ['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot], ['competition', competitionRobot]])(
   '%s: every wired channel gets a fuse the rules accept',

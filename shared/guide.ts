@@ -77,6 +77,7 @@ export const GUIDE_SOURCES: GuideSource[] = [
   { id: 'rev-pressure-sensor', title: 'REV analog basınç sensörü (3 pinli PWM tipi konnektör)', en: 'REV analog pressure sensor (3-pin PWM-style connector)', url: 'https://www.revrobotics.com/rev-11-1107/' },
   { id: 'rev-servo-hub', title: 'REV Servo Hub (WAGO terminaller, 3 telli servo fişi)', en: 'REV Servo Hub (WAGO terminals, 3-wire servo connector)', url: 'https://docs.revrobotics.com/rev-crossover-products/servo/servo-hub' },
   { id: 'rev-spm', title: 'REV Servo Power Module (vidalı güç girişi, 3 telli servo fişi)', en: 'REV Servo Power Module (screw power input, 3-wire servo connector)', url: 'https://docs.revrobotics.com/rev-crossover-products/servo/spm' },
+  { id: 'gobilda-injector', title: 'goBILDA 6V Servo Power Injector (XT30 güç girişi, 3 pinli servo fişi)', en: 'goBILDA 6V Servo Power Injector (XT30 power input, 3-pin servo connector)', url: 'https://www.gobilda.com/6v-servo-power-injector-6-channel-8-15v-input/' },
   { id: 'frc-manual-radio', title: 'FRC 2026 oyun kılavuzu, R616/R617/R703 (radyo gücü ve pasif PoE enjektörü)', en: 'FRC 2026 Game Manual, R616/R617/R703 (radio power and passive PoE injector)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
   { id: 'vivid-radio', title: 'Vivid-Hosting VH-109: radyonun kablolanması (RIO portunda pasif PoE)', en: 'Vivid-Hosting VH-109: wiring your radio (passive PoE on the RIO port)', url: 'https://frc-radio.vivid-hosting.net/overview/wiring-your-radio' },
   { id: 'frc-manual', title: 'FRC 2026 oyun kılavuzu, R622 (sigorta değerine göre en ince kablo)', en: 'FRC 2026 Game Manual, R622 (thinnest wire per fuse rating)', url: 'https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm' },
@@ -196,6 +197,8 @@ const FACTS: Row[] = [
   { dev: /^servo_hub$/, port: /^servo/, act: ['3 pinli servo fişini tak', 'plug in the 3-pin servo connector'], src: 'rev-servo-hub' },
   { dev: /^servo_hub$/, stripMm: 8, stripIn: 0.33, act: LEVER, src: 'rev-servo-hub' },
   { dev: /^servo_power_module$/, port: /^(pos|neg)$/, act: ['halka ya da çatal pabuç, vidayı sık', 'ring or fork terminal, tighten the screw'], src: 'rev-spm' },
+  { dev: /^servo_injector$/, port: /^(pos|neg)$/, act: ['XT30 fişi tak', 'plug in the XT30 connector'], src: 'gobilda-injector' },
+  { dev: /^servo_injector$/, act: ['3 pinli servo fişini tak', 'plug in the 3-pin servo connector'], src: 'gobilda-injector' },
   { dev: /^servo_power_module$/, act: ['3 pinli servo fişini tak', 'plug in the 3-pin servo connector'], src: 'rev-spm' },
   { dev: /^(rev_magnetic_limit|rev_color_v3)$/, act: ['JST PH fişi tak', 'plug in the JST PH connector'], src: 'rev-jst-ph' },
 ]
@@ -294,7 +297,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
   }
 
   const cableOf = (w: Wire): GuideWire['cable'] =>
-    [w.from, w.to].some(r => r[1] === 'usb') ? 'usb' : [w.from, w.to].some(r => r[1] === 'jst') ? 'sensor' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
+    [w.from, w.to].some(r => /^usb\d*$/.test(r[1])) ? 'usb' : [w.from, w.to].some(r => r[1] === 'jst') ? 'sensor' : [w.from, w.to].some(r => port(r)?.kind === 'ethernet') ? 'ethernet' : undefined
   const wireItem = (stepId: string, w: Wire): GuideItem => {
     const colorName = wireColorName(w.color, lang)
     const [a, b] = flipped.has(w.id) ? [w.to, w.from] : [w.from, w.to]
@@ -475,7 +478,7 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
     L(`${vrms.map(n => nameOf(n.id)).join(', ')} çıkışlarına yalnız aşağıdaki cihazları bağla.`, `Connect only the devices below to the outputs of ${vrms.map(n => nameOf(n.id)).join(', ')}.`), vrms.map(n => n.id))
 
   add('leds', L('LED şeridi kabloları', 'LED strip wires'), wireItems('leds', wiresOf('leds', byPower)),
-    L("Şeride 5V'u regülatörden ya da CANdle'dan ver, roboRIO'dan değil; veri ve GND'yi süren cihazla ortakla.", 'Feed the strip 5V from a regulator or a CANdle, not the roboRIO; data and ground come from the device that drives it.'))
+    L("Şeride 5V'u regülatörden ya da CANdle'dan ver, kontrolcüden değil; veri ve GND'yi süren cihazla ortakla.", 'Feed the strip 5V from a regulator or a CANdle, not the robot controller; data and ground come from the device that drives it.'))
 
   add('rio', L(`${ctl}, radyo ve RSL gücü`, `${ctl}, radio and RSL power`), wireItems('rio', wiresOf('rio', byPower)),
     L(`${ctl} ve radyoyu 10 A kanallardan besle; RSL'de La ile Lb arasına kısa bir köprü tak.`, `Feed the ${ctl} and radio from 10 A channels; put a short jumper between La and Lb on the RSL.`))

@@ -12,6 +12,7 @@ import { canRules } from './rules/can'
 import { powerRules } from './rules/power'
 import { validate } from './validate'
 
+const PREVIEW = '2027 önizlemesi'
 const run = (rules: typeof powerRules, p: Project) => {
   const nets = buildNets(p)
   return rules.flatMap(r => r({ project: p, nets, feeds: traceFeeds(p, nets), L: translator('tr') }))
@@ -112,16 +113,17 @@ test('VRM on a 30A breaker fails R621; 20A is fine', () => {
   const p = swerveRobot()
   const vrm = p.nodes.find(n => n.device === 'vrm')!.id
   const f = traceFeeds(p, buildNets(p)).find(x => x.loadNodeIds.includes(vrm))!
-  expect(validate(setSlot(p, f.sourceNodeId, f.slot.id, 30)).map(x => x.rule)).toContain('R621')
+  expect(validate(setSlot(p, f.sourceNodeId, f.slot.id, 30)).map(x => x.rule)).toContain('R621 (2026)')
 })
 
-test('a 24 AWG wire on a VRM 2A output fails R622 (22 AWG minimum)', () => {
+test('a 26 AWG wire on a VRM 2A output fails R622, 24 AWG is enough', () => {
   const p = swerveRobot()
   const w = p.wires.find(x => x.from[1] === 'out_12v_2a_pos' || x.to[1] === 'out_12v_2a_pos')!
-  expect(validate(setWire(p, w.from, w.to, { awg: 24 })).map(x => x.rule)).toEqual(['R622'])
+  expect(validate(setWire(p, w.from, w.to, { awg: 24 }))).toEqual([])
+  expect(validate(setWire(p, w.from, w.to, { awg: 26 })).map(x => x.rule)).toEqual(['R622 (2026)'])
 })
 
-test('an encoder wired to a roboRIO DIO port gets no finding; one without a signal wire is a warning only', () => {
+test('an encoder wired to a Systemcore I/O port gets no finding; one without a signal wire is a warning only', () => {
   const p = swerveRobot()
   const enc = p.nodes.find(n => n.device === 'through_bore_encoder')!.id
   const bare = { ...p, wires: p.wires.filter(w => w.from[0] !== enc && w.to[0] !== enc) }
@@ -130,13 +132,13 @@ test('an encoder wired to a roboRIO DIO port gets no finding; one without a sign
   expect(f[0]).toMatchObject({ severity: 'warning', rule: 'iyi-uygulama', nodeIds: [enc] })
 })
 
-/** Reference robot with a CANivore on the roboRIO USB port and two Pigeons on its own bus. */
+/** Reference robot with a CANivore on the Systemcore USB port and two Pigeons on its own bus. */
 function canivoreBench(): Project {
   let p = withNodes(referenceRobot(),
     node('cv', 'canivore', 100, 0, { termination: true }),
     node('pa', 'pigeon2', 110, 0, { canId: 1 }), node('pb', 'pigeon2', 120, 0, { canId: 2 }),
     node('tz', 'can_terminator', 130, 0))
-  p = wire(p, ['rio', 'usb'], ['cv', 'usb'])
+  p = wire(p, ['rio', 'usb0'], ['cv', 'usb'])
   for (const s of ['h', 'l']) {
     p = wire(p, ['cv', `can_${s}`], ['pa', `can_${s}_1`])
     p = wire(p, ['pa', `can_${s}_2`], ['pb', `can_${s}_1`])
@@ -147,7 +149,7 @@ function canivoreBench(): Project {
 
 test('a CANivore bus wired and terminated at both ends gives no CAN finding', () => { expect(can(canivoreBench())).toEqual([]) })
 
-test('a CANivore bus with one terminator is an error that leaves the roboRIO bus alone', () => {
+test('a CANivore bus with one terminator is an error that leaves the Systemcore bus alone', () => {
   const p = canivoreBench()
   const f = can({ ...p, nodes: p.nodes.map(n => (n.id === 'cv' ? { ...n, termination: false } : n)) })
   expect(f).toHaveLength(1)
@@ -155,14 +157,14 @@ test('a CANivore bus with one terminator is an error that leaves the roboRIO bus
   expect(f[0]!.nodeIds).toEqual(['tz'])
 })
 
-test('a CANivore off the roboRIO USB port is the one R717 error; its devices are not also reported missing', () => {
-  const f = can(dropWire(canivoreBench(), ['rio', 'usb'], ['cv', 'usb']))
-  expect(f.map(x => [x.rule, x.nodeIds])).toEqual([['R717', ['cv']]])
+test('a CANivore off the Systemcore USB port is one error; its devices are not also reported missing', () => {
+  const f = can(dropWire(canivoreBench(), ['rio', 'usb0'], ['cv', 'usb']))
+  expect(f.map(x => [x.rule, x.nodeIds])).toEqual([[PREVIEW, ['cv']]])
 })
 
 test('the same CAN id on two buses is not a warning; on one bus it is', () => {
   const p = canivoreBench()
-  // The reference roboRIO bus has no Pigeon, so move pa's id onto a second roboRIO-bus Pigeon.
+  // The reference Systemcore bus has no Pigeon, so move pa's id onto a second Systemcore-bus Pigeon.
   let q = withNodes(p, node('pc', 'pigeon2', 140, 0, { canId: 1 }))
   q = dropWire(dropWire(q, ['sm1', 'can_h_2'], ['pdh', 'can_h_1']), ['sm1', 'can_l_2'], ['pdh', 'can_l_1'])
   for (const s of ['h', 'l']) {
@@ -182,45 +184,45 @@ test('the print sheet lists PD channels only', () => {
   expect(b.channels.length).toBe(16)
 })
 
-/** A CANivore bus only: the roboRIO's own CAN ports are bare. */
+/** A CANivore bus only: the Systemcore's own CAN ports are bare. */
 const canivoreOnly = (): Project => {
   const p = canivoreBench()
   return { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => ['rio', 'wh', 'wl', 'kr1', 'sm1', 'pdh'].includes(r[0]) && /^(can_|p\d)/.test(r[1]))) }
 }
 
-test('a roboRIO with bare CAN ports gets no finding from a CANivore bus', () => {
+test('a Systemcore with bare CAN ports gets no finding from a CANivore bus', () => {
   const p = canivoreOnly()
   expect(can(p).some(x => x.nodeIds.includes('rio'))).toBe(false)
 })
 
 test('a CANivore with CAN wires but no USB lead is an error, and its bus is still checked', () => {
-  const p = dropWire(canivoreOnly(), ['rio', 'usb'], ['cv', 'usb'])
+  const p = dropWire(canivoreOnly(), ['rio', 'usb0'], ['cv', 'usb'])
   const f = can(p)
-  expect(f.some(x => x.severity === 'error' && x.rule === 'R717' && x.nodeIds.includes('cv'))).toBe(true)
+  expect(f.some(x => x.severity === 'error' && x.rule === PREVIEW && x.nodeIds.includes('cv'))).toBe(true)
   const cut = can({ ...p, nodes: p.nodes.map(n => (n.id === 'cv' ? { ...n, termination: false } : n)) })
   expect(cut.some(x => x.message.includes('sonlandırma') && x.nodeIds.includes('tz'))).toBe(true)
 })
 
 test('a USB-less CANivore with no V+ wire is not powered', () => {
-  const p = dropWire(canivoreBench(), ['rio', 'usb'], ['cv', 'usb'])
+  const p = dropWire(canivoreBench(), ['rio', 'usb0'], ['cv', 'usb'])
   expect(power(p).some(x => x.nodeIds.includes('cv'))).toBe(true)
   expect(power(canivoreBench()).some(x => x.nodeIds.includes('cv'))).toBe(false)
 })
 
-test('a CANivore USB lead on a roboRIO DIO pin does not make a bus root', () => {
-  const p = wire(dropWire(canivoreOnly(), ['rio', 'usb'], ['cv', 'usb']), ['rio', 'dio0'], ['cv', 'usb'])
-  expect(can(p).some(x => x.rule === 'R717' && x.nodeIds.includes('cv'))).toBe(true)
+test('a CANivore USB lead on a Systemcore I/O pin does not make a bus root', () => {
+  const p = wire(dropWire(canivoreOnly(), ['rio', 'usb0'], ['cv', 'usb']), ['rio', 'io0'], ['cv', 'usb'])
+  expect(can(p).some(x => x.rule === PREVIEW && x.nodeIds.includes('cv'))).toBe(true)
 })
 
-test('the swerve chain with both roboRIO CAN leads removed reports every device off the chain', () => {
+test('the swerve chain with both Systemcore CAN leads removed reports every device off the chain', () => {
   const p = swerveRobot()
   const q = { ...p, wires: p.wires.filter(w => ![w.from, w.to].some(r => r[0] === 'rio' && /^can_/.test(r[1]))) }
   const off = validate(q).filter(x => x.severity === 'error' && x.message.includes('CAN zincirine bağlı değil'))
   expect(off.length).toBe(13) // 8 Krakens, 4 CANcoders and the Pigeon; the PDH is a warning
 })
 
-/** The swerve example with the encoder's DIO 5V and GND leads removed. */
-const unpowered = () => dropWire(dropWire(swerveRobot(), ['rio', 'dio0_5v'], ['enc', 'pos']), ['rio', 'dio0_gnd'], ['enc', 'neg'])
+/** The swerve example with the encoder's I/O supply and GND leads removed. */
+const unpowered = () => dropWire(dropWire(swerveRobot(), ['rio', 'io0_3v3'], ['enc', 'pos']), ['rio', 'io0_gnd'], ['enc', 'neg'])
 
 test('an encoder supply on a 12V PDH channel is an error; on a VRM 5V output it is fine', () => {
   const p = setSlot(unpowered(), 'pdh', 'ch02', 40)
@@ -285,7 +287,7 @@ test('the swerve wiring keeps every wire on its own lane and no corner inside a 
       const [k1, k2] = vert ? ['y', 'x'] as const : ['x', 'y'] as const
       const lo = Math.max(Math.min(a[k1], b[k1]), Math.min(c[k1], d[k1])), hi = Math.min(Math.max(a[k1], b[k1]), Math.max(c[k1], d[k1]))
       if (hi <= lo) continue
-      // Stacked roboRIO pins (power, RSL) force a shared approach, allowed only within that part's own body.
+      // Stacked Systemcore pins (CAN, RSL, Smart I/O) force a shared approach, allowed only within that part's own body.
       const mid = (lo + hi) / 2, at = vert ? [a[k2], lo, a[k2], hi] : [lo, a[k2], hi, a[k2]]
       if (shared.includes('rio') && inside('rio', at[0]!, at[1]!, true) && inside('rio', at[2]!, at[3]!, true)) continue
       overlaps.push(`${w.id}/${v.id} at ${k2}=${a[k2] / CELL} around ${mid / CELL}`)

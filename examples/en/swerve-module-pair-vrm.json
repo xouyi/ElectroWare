@@ -1,11 +1,11 @@
 {
   "version": 1,
   "name": "Swerve module pair and VRM",
-  "ruleset": "2026",
+  "ruleset": "2027",
   "nodes": [
     {
       "id": "rio",
-      "device": "roborio",
+      "device": "systemcore",
       "x": 40,
       "y": 2,
       "rotation": 0
@@ -204,7 +204,7 @@
         "pos"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "red"
     },
     {
@@ -218,7 +218,7 @@
         "neg"
       ],
       "waypoints": [],
-      "awg": 18,
+      "awg": 20,
       "color": "black"
     },
     {
@@ -505,7 +505,7 @@
       "id": "w26",
       "from": [
         "rio",
-        "dio0"
+        "io0"
       ],
       "to": [
         "enc1",
@@ -519,7 +519,7 @@
       "id": "w27",
       "from": [
         "rio",
-        "dio0_5v"
+        "io0_3v3"
       ],
       "to": [
         "enc1",
@@ -533,7 +533,7 @@
       "id": "w28",
       "from": [
         "rio",
-        "dio0_gnd"
+        "io0_gnd"
       ],
       "to": [
         "enc1",
@@ -547,7 +547,7 @@
       "id": "w29",
       "from": [
         "rio",
-        "dio1"
+        "io1"
       ],
       "to": [
         "enc2",
@@ -617,7 +617,7 @@
       "id": "w34",
       "from": [
         "rio",
-        "can_h"
+        "can_h_s0"
       ],
       "to": [
         "fl_drive",
@@ -631,7 +631,7 @@
       "id": "w35",
       "from": [
         "rio",
-        "can_l"
+        "can_l_s0"
       ],
       "to": [
         "fl_drive",

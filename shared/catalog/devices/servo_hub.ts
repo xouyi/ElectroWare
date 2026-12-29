@@ -5,7 +5,7 @@
 //   the centre; ports 0, 1, 2 are mirrored by 3, 4, 5)
 // https://www.revrobotics.com/rev-11-1855/ (top-view render: terminal block at the bottom, H L H L + -; port x/y measured from it,
 //   the image is our own illustration after it)
-// 2026 FRC Game Manual R621 Table 8-3 (alone on a breaker of at most 20 A), R715 (controlled over the roboRIO CAN bus)
+// 2026 FRC Game Manual R621 Table 8-3 (alone on a breaker of at most 20 A), R715 (on a CAN bus of the robot controller itself)
 // The USB-C and RS-485 connectors are left out.
 import type { DeviceDef, PortDef } from '../types'
 

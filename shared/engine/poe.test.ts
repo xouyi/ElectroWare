@@ -26,21 +26,21 @@ describe('radio power over a PoE injector', () => {
     expect(errors(deviceRobot('poe_injector'))).toEqual([])
   })
   test('(1) an injector badly fed is an error: R617 channel rules, R616 when not fed', () => {
-    expect(rules(setSlot(poeOnly(), 'pdh', 'ch21', 20))).toContain('R617')
+    expect(rules(setSlot(poeOnly(), 'pdh', 'ch21', 20))).toContain('R617 (2026)')
     const loose = wire(dropWire(dropWire(poeOnly(), ['pdh', 'ch21_pos'], ['poe', 'pos']), ['pdh', 'ch21_neg'], ['poe', 'neg']), [['poe', 'pos'], ['rsl', 'la']])
-    expect(rules(loose)).toContain('R616')
+    expect(rules(loose)).toContain('R616 (2026)')
   })
   test('(2) the controller reaches RIO through the injector, not through half of it', () => {
-    expect(rules(poeOnly())).not.toContain('R703')
-    expect(rules(dropWire(poeOnly(), ['rio', 'ethernet'], ['poe', 'data']))).toEqual(['R703'])
-    expect(rules(dropWire(both(), ['poe', 'poe'], ['radio', 'rio']))).toEqual(['R703'])
+    expect(rules(poeOnly())).not.toContain('R703 (2026)')
+    expect(rules(dropWire(poeOnly(), ['rio', 'ethernet'], ['poe', 'data']))).toEqual(['R703 (2026)'])
+    expect(rules(dropWire(both(), ['poe', 'poe'], ['radio', 'rio']))).toEqual(['R703 (2026)'])
   })
   test('(2) an injector used only as a data adapter needs no supply', () => {
     expect(validate(dataOnly())).toEqual(validate(referenceRobot()))
   })
   test('(3) neither 12V nor PoE is still an error', () => {
     const p = radio12(dataOnly())
-    expect(errors(p).filter(f => f.nodeIds.includes('radio')).map(f => f.rule)).toEqual(['R616'])
+    expect(errors(p).filter(f => f.nodeIds.includes('radio')).map(f => f.rule)).toEqual(['R616 (2026)'])
   })
   test('(4) fed both ways, on two channels or one spliced, has no finding', () => {
     expect(validate(both())).toEqual(validate(referenceRobot()))
