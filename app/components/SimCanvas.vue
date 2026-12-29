@@ -13,8 +13,7 @@ import { pinsInReach } from '../../shared/pinReach'
 import { TAG_MIN_ZOOM, chipSummaries, layoutTags, tagLength, tagText } from '../../shared/virtual'
 import type { Tag, TagEnd } from '../../shared/virtual'
 import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
-import { swerveRobot } from '../../shared/engine/fixtures'
-import { competitionRobot } from '../../shared/engine/guideSchematics'
+import { EXAMPLES } from '../../shared/examples'
 import type { Project } from '../../shared/project'
 import { dropRefusal, moveEnd, spliceDevice, spliceName } from '../../shared/splice'
 import { elbow, simplify } from '../../shared/wireEdit'
@@ -1523,9 +1522,11 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
               <li>{{ L('Bitince üstteki "Doğrula" ile devreyi denetle.', 'When done, press “Check” above to verify the circuit.') }}</li>
             </ol>
             <div class="mb-1 text-xs text-muted-foreground">{{ L('Ya da hazır bir örnekle başla:', 'Or start from an example:') }}</div>
-            <div class="flex flex-wrap gap-2">
-              <ElfButton size="sm" variant="outline" @click="openExample(swerveRobot)">{{ L('Örnek aç: Swerve şasi', 'Open example: Swerve chassis') }}</ElfButton>
-              <ElfButton size="sm" variant="outline" @click="openExample(competitionRobot)">{{ L('Örnek aç: Systemcore yarışma robotu', 'Open example: Systemcore competition robot') }}</ElfButton>
+            <div class="grid gap-2" :class="slim && 'grid-cols-2'">
+              <ElfButton v-for="e in EXAMPLES" :key="e.file.en" variant="outline" class="h-auto flex-col items-start gap-0 py-1.5 text-left whitespace-normal" @click="openExample(e.make)">
+                <span>{{ e.name[uiLang] }}</span>
+                <span class="text-xs font-normal text-muted-foreground">{{ e.about[uiLang] }}</span>
+              </ElfButton>
             </div>
           </div>
         </div>

@@ -55,7 +55,7 @@ build guide on your phone next to the robot. No login, no server. English and Tu
 - **Wire labels (PDF)**: two cut-out labels per wire, one for each end, naming both pins, the gauge, the protecting
   channel and the CAN ID. A4 portrait.
 - **Settings**: paired wiring, language, dark or light theme, metric or inch.
-- **Examples**: a swerve chassis, a shooter with intake and a virtual-wire robot under **Examples**; more projects in `examples/en/` and `examples/tr/`
+- **Examples**: a kitbot, a swerve chassis, a pneumatic robot and a full competition robot under **Examples**; the same four are files in `examples/en/` and `examples/tr/`
   (open with **File → Open…**; regenerate with `bun scripts/build-examples.ts`).
 
 It is a study and planning tool: the inspectors and the current game manual have the last word.

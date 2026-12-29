@@ -3,9 +3,6 @@ useHead({ title: () => L('Devre Tasarımı', 'Circuit design') })
 
 import { toast } from '@xouyi/elfui'
 import { diagramImage, downloadUrl, exportDiagram, slug } from '../utils/exportDiagram'
-import { swerveRobot } from '../../shared/engine/fixtures'
-import { competitionRobot, virtualRobot } from '../../shared/engine/guideSchematics'
-import { systemcoreRobot } from '../../shared/engine/systemcoreFixtures'
 import { bomCsv } from '../../shared/bom'
 import { emptyProject } from '../../shared/project'
 import type { Pt } from '../../shared/route'
@@ -118,10 +115,6 @@ async function onFile(e: Event) {
 }
 
 const blank = () => emptyProject(uiLang.value)
-const swerve = () => swerveRobot(uiLang.value)
-const competition = () => competitionRobot(uiLang.value)
-const systemcore = () => systemcoreRobot(uiLang.value)
-const virtual = () => virtualRobot(uiLang.value)
 // Puts another project on the canvas and shows it whole. It asks only when the open one could not be kept.
 let pending = () => {}
 async function show(load: () => void) {
@@ -136,14 +129,13 @@ function ask(load: () => void) {
 }
 const askNew = (start: () => Project) => ask(() => newProject(start))
 
-const EXAMPLES = { swerve, competition, systemcore, virtual }
 const actions: Actions = {
   newProject: () => askNew(blank),
   openFile: () => fileInput.value?.click(),
   saveProject,
   share: copyLink,
   openRecent: id => ask(() => openRecent(id)),
-  example: name => askNew(EXAMPLES[name]),
+  example: make => askNew(() => make(uiLang.value)),
   image: (format, light) => run(() => exportDiagram(format, project.value.name, light)),
   print,
   printSheets,

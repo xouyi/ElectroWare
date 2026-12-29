@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test'
 import { swerveRobot } from './engine/fixtures'
-import { parseProject } from './project'
+import { swervePairRobot } from './engine/guideSchematics'
 import { layoutMetrics, layoutOrder, routeAll } from './routeAll'
 import type { End } from './routeAll'
-import { readFileSync } from 'node:fs'
 
 const end = (x: number, y: number, dx: number, dy: number): End => ({ p: { x, y }, dir: { x: dx, y: dy }, box: { x: 0, y: 0, w: 1, h: 1 }, pins: [] })
 
@@ -25,8 +24,7 @@ test('rows of different parts or edges keep their own order', () => {
 test('automatic layout: no wire through a part, overlaps do not regress, and it stays fast', () => {
   // The swerve went from 10 to 14 with the Systemcore, whose CAN and Smart I/O pins are stacked and share their way out.
   // rehber-2 went from 13 to 15 when the roboRIO gained its I2C and PWM pins, which the router steers around.
-  const rehber = parseProject(JSON.parse(readFileSync(new URL('../examples/tr/swerve-cift-modul-vrm.json', import.meta.url), 'utf8')))
-  for (const [name, p, maxOverlaps, maxMs] of [['swerve', swerveRobot(), 14, 400], ['rehber-2', rehber, 15, 1500]] as const) {
+  for (const [name, p, maxOverlaps, maxMs] of [['swerve', swerveRobot(), 14, 400], ['rehber-2', swervePairRobot(), 15, 1500]] as const) {
     const t0 = performance.now()
     const routes = routeAll(p)
     const ms = performance.now() - t0

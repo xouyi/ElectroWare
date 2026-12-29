@@ -2,14 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { catalog } from './catalog'
 import { swerveRobot } from './engine/fixtures'
-import { competitionRobot, kitbotRobot, mechanismRobot, virtualRobot } from './engine/guideSchematics'
+import { competitionRobot, kitbotRobot, mechanismRobot, pneumaticRobot, virtualRobot } from './engine/guideSchematics'
 import { systemcoreRobot } from './engine/systemcoreFixtures'
 import { nodeBox, nodesInZone } from './project'
 import type { Project } from './project'
 import { routeAll } from './routeAll'
 import { checklist, sheetProjects, sheetRows } from './sheets'
 
-const ROBOTS = [competitionRobot('en'), virtualRobot('en'), mechanismRobot('en'), swerveRobot('en'), systemcoreRobot('en')]
+const ROBOTS = [competitionRobot('en'), virtualRobot('en'), mechanismRobot('en'), pneumaticRobot('en'), swerveRobot('en'), systemcoreRobot('en')]
 const role = (p: Project, id: string) => catalog[p.nodes.find(n => n.id === id)!.device]!.role
 
 test('page order and titles, zoned and unzoned', () => {

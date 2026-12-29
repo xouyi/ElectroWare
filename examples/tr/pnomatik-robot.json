@@ -1,0 +1,1222 @@
+{
+  "version": 1,
+  "name": "Pnömatik robot",
+  "ruleset": "2027",
+  "nodes": [
+    {
+      "id": "rio",
+      "device": "systemcore",
+      "x": 4,
+      "y": 7,
+      "rotation": 0
+    },
+    {
+      "id": "radio",
+      "device": "radio",
+      "x": 4,
+      "y": 22,
+      "rotation": 0
+    },
+    {
+      "id": "rsl",
+      "device": "rsl",
+      "x": 24,
+      "y": 22,
+      "rotation": 0
+    },
+    {
+      "id": "bat",
+      "device": "battery",
+      "x": 4,
+      "y": 46,
+      "rotation": 0
+    },
+    {
+      "id": "brk",
+      "device": "main_breaker",
+      "x": 30,
+      "y": 42,
+      "rotation": 0
+    },
+    {
+      "id": "pdh",
+      "device": "pdh",
+      "x": 40,
+      "y": 6,
+      "rotation": 0,
+      "termination": true,
+      "canId": 1,
+      "slots": {
+        "ch09": 40,
+        "ch08": 40,
+        "ch07": 40,
+        "ch06": 40,
+        "ch02": 20,
+        "ch20": 10,
+        "ch21": 10
+      }
+    },
+    {
+      "id": "lf",
+      "device": "kraken_x60",
+      "x": 67,
+      "y": 4,
+      "rotation": 0,
+      "canId": 11,
+      "label": "Sol ön sürüş"
+    },
+    {
+      "id": "lb",
+      "device": "kraken_x60",
+      "x": 80,
+      "y": 4,
+      "rotation": 0,
+      "canId": 12,
+      "label": "Sol arka sürüş"
+    },
+    {
+      "id": "rf",
+      "device": "kraken_x60",
+      "x": 93,
+      "y": 4,
+      "rotation": 0,
+      "canId": 13,
+      "label": "Sağ ön sürüş"
+    },
+    {
+      "id": "rb",
+      "device": "kraken_x60",
+      "x": 106,
+      "y": 4,
+      "rotation": 0,
+      "canId": 14,
+      "label": "Sağ arka sürüş"
+    },
+    {
+      "id": "ph",
+      "device": "ph",
+      "x": 74,
+      "y": 27,
+      "rotation": 180,
+      "canId": 2,
+      "label": "Pnömatik kontrol modülü"
+    },
+    {
+      "id": "comp",
+      "device": "compressor",
+      "x": 97,
+      "y": 24,
+      "rotation": 0,
+      "label": "Kompresör (havayı basar)"
+    },
+    {
+      "id": "psw",
+      "device": "pressure_switch",
+      "x": 97,
+      "y": 45,
+      "rotation": 0,
+      "label": "Basınç şalteri"
+    },
+    {
+      "id": "v_claw",
+      "device": "solenoid_double",
+      "x": 84,
+      "y": 60,
+      "rotation": 0,
+      "label": "Kıskaç valfi (çift bobin)"
+    },
+    {
+      "id": "v_in",
+      "device": "solenoid_single",
+      "x": 84,
+      "y": 69,
+      "rotation": 0,
+      "label": "Intake valfi (tek bobin)"
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "from": [
+        "bat",
+        "pos"
+      ],
+      "to": [
+        "brk",
+        "batt"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "red"
+    },
+    {
+      "id": "w2",
+      "from": [
+        "brk",
+        "aux"
+      ],
+      "to": [
+        "pdh",
+        "main_pos"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "red"
+    },
+    {
+      "id": "w3",
+      "from": [
+        "bat",
+        "neg"
+      ],
+      "to": [
+        "pdh",
+        "main_neg"
+      ],
+      "waypoints": [],
+      "awg": 6,
+      "color": "black"
+    },
+    {
+      "id": "w4",
+      "from": [
+        "pdh",
+        "ch20_pos"
+      ],
+      "to": [
+        "rio",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 20,
+      "color": "red"
+    },
+    {
+      "id": "w5",
+      "from": [
+        "pdh",
+        "ch20_neg"
+      ],
+      "to": [
+        "rio",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 20,
+      "color": "black"
+    },
+    {
+      "id": "w6",
+      "from": [
+        "pdh",
+        "ch21_pos"
+      ],
+      "to": [
+        "radio",
+        "pos"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "red"
+    },
+    {
+      "id": "w7",
+      "from": [
+        "pdh",
+        "ch21_neg"
+      ],
+      "to": [
+        "radio",
+        "neg"
+      ],
+      "waypoints": [],
+      "awg": 18,
+      "color": "black"
+    },
+    {
+      "id": "w8",
+      "from": [
+        "rio",
+        "ethernet"
+      ],
+      "to": [
+        "radio",
+        "rio"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w9",
+      "from": [
+        "rio",
+        "rsl_s"
+      ],
+      "to": [
+        "rsl",
+        "lb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w10",
+      "from": [
+        "rio",
+        "rsl_gnd"
+      ],
+      "to": [
+        "rsl",
+        "n"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w11",
+      "from": [
+        "rsl",
+        "la"
+      ],
+      "to": [
+        "rsl",
+        "lb"
+      ],
+      "waypoints": [],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w12",
+      "from": [
+        "pdh",
+        "ch09_pos"
+      ],
+      "to": [
+        "rb",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          56,
+          8.81
+        ],
+        [
+          56,
+          -4.5
+        ],
+        [
+          115.18,
+          -4.5
+        ],
+        [
+          115.18,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w13",
+      "from": [
+        "pdh",
+        "ch09_neg"
+      ],
+      "to": [
+        "rb",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          56.8,
+          9.663
+        ],
+        [
+          56.8,
+          -3.7
+        ],
+        [
+          104.82,
+          -3.7
+        ],
+        [
+          104.82,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w14",
+      "from": [
+        "pdh",
+        "ch08_pos"
+      ],
+      "to": [
+        "rf",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          57.6,
+          10.516
+        ],
+        [
+          57.6,
+          -2.9
+        ],
+        [
+          102.18,
+          -2.9
+        ],
+        [
+          102.18,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w15",
+      "from": [
+        "pdh",
+        "ch08_neg"
+      ],
+      "to": [
+        "rf",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          58.4,
+          11.369
+        ],
+        [
+          58.4,
+          -2.0999999999999996
+        ],
+        [
+          91.82,
+          -2.0999999999999996
+        ],
+        [
+          91.82,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w16",
+      "from": [
+        "pdh",
+        "ch07_pos"
+      ],
+      "to": [
+        "lb",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          59.2,
+          12.222
+        ],
+        [
+          59.2,
+          -1.2999999999999998
+        ],
+        [
+          89.18,
+          -1.2999999999999998
+        ],
+        [
+          89.18,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w17",
+      "from": [
+        "pdh",
+        "ch07_neg"
+      ],
+      "to": [
+        "lb",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          60,
+          13.075
+        ],
+        [
+          60,
+          -0.5
+        ],
+        [
+          78.82,
+          -0.5
+        ],
+        [
+          78.82,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w18",
+      "from": [
+        "pdh",
+        "ch06_pos"
+      ],
+      "to": [
+        "lf",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          60.8,
+          13.928
+        ],
+        [
+          60.8,
+          0.3000000000000007
+        ],
+        [
+          76.18,
+          0.3000000000000007
+        ],
+        [
+          76.18,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "red"
+    },
+    {
+      "id": "w19",
+      "from": [
+        "pdh",
+        "ch06_neg"
+      ],
+      "to": [
+        "lf",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          61.6,
+          14.781
+        ],
+        [
+          61.6,
+          1.1000000000000005
+        ],
+        [
+          65.82,
+          1.1000000000000005
+        ],
+        [
+          65.82,
+          10
+        ]
+      ],
+      "awg": 12,
+      "color": "black"
+    },
+    {
+      "id": "w20",
+      "from": [
+        "pdh",
+        "ch02_pos"
+      ],
+      "to": [
+        "ph",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          59,
+          21.11
+        ],
+        [
+          59,
+          30.740000000000002
+        ]
+      ],
+      "awg": 14,
+      "color": "red"
+    },
+    {
+      "id": "w21",
+      "from": [
+        "pdh",
+        "ch02_neg"
+      ],
+      "to": [
+        "ph",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          58.2,
+          21.96
+        ],
+        [
+          58.2,
+          31.18
+        ]
+      ],
+      "awg": 14,
+      "color": "black"
+    },
+    {
+      "id": "w22",
+      "from": [
+        "rio",
+        "can_h_s0"
+      ],
+      "to": [
+        "rb",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          11.3,
+          8.09
+        ],
+        [
+          11.3,
+          -9
+        ],
+        [
+          118.1,
+          -9
+        ],
+        [
+          118.1,
+          15.1
+        ],
+        [
+          109,
+          15.1
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w23",
+      "from": [
+        "rio",
+        "can_l_s0"
+      ],
+      "to": [
+        "rb",
+        "can_l_1"
+      ],
+      "waypoints": [
+        [
+          11.809999999999999,
+          -8.4
+        ],
+        [
+          117.5,
+          -8.4
+        ],
+        [
+          117.5,
+          14.5
+        ],
+        [
+          110.62,
+          14.5
+        ]
+      ],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w24",
+      "from": [
+        "rb",
+        "can_h_2"
+      ],
+      "to": [
+        "rf",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          109.38,
+          16.3
+        ],
+        [
+          96,
+          16.3
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w25",
+      "from": [
+        "rb",
+        "can_l_2"
+      ],
+      "to": [
+        "rf",
+        "can_l_1"
+      ],
+      "waypoints": [
+        [
+          111,
+          15.7
+        ],
+        [
+          97.62,
+          15.7
+        ]
+      ],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w26",
+      "from": [
+        "rf",
+        "can_h_2"
+      ],
+      "to": [
+        "lb",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          96.38,
+          16.3
+        ],
+        [
+          83,
+          16.3
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w27",
+      "from": [
+        "rf",
+        "can_l_2"
+      ],
+      "to": [
+        "lb",
+        "can_l_1"
+      ],
+      "waypoints": [
+        [
+          98,
+          15.7
+        ],
+        [
+          84.62,
+          15.7
+        ]
+      ],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w28",
+      "from": [
+        "lb",
+        "can_h_2"
+      ],
+      "to": [
+        "lf",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          83.38,
+          16.3
+        ],
+        [
+          70,
+          16.3
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w29",
+      "from": [
+        "lb",
+        "can_l_2"
+      ],
+      "to": [
+        "lf",
+        "can_l_1"
+      ],
+      "waypoints": [
+        [
+          85,
+          15.7
+        ],
+        [
+          71.62,
+          15.7
+        ]
+      ],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w30",
+      "from": [
+        "lf",
+        "can_h_2"
+      ],
+      "to": [
+        "ph",
+        "can_h_2"
+      ],
+      "waypoints": [
+        [
+          70.38,
+          28.98
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w31",
+      "from": [
+        "lf",
+        "can_l_2"
+      ],
+      "to": [
+        "ph",
+        "can_l_2"
+      ],
+      "waypoints": [
+        [
+          72,
+          29.42
+        ]
+      ],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w32",
+      "from": [
+        "ph",
+        "can_h_1"
+      ],
+      "to": [
+        "pdh",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          64,
+          29.86
+        ],
+        [
+          64,
+          36.6
+        ],
+        [
+          43.93,
+          36.6
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
+    },
+    {
+      "id": "w33",
+      "from": [
+        "ph",
+        "can_l_1"
+      ],
+      "to": [
+        "pdh",
+        "can_l_1"
+      ],
+      "waypoints": [
+        [
+          64.6,
+          30.3
+        ],
+        [
+          64.6,
+          37.2
+        ],
+        [
+          44.31,
+          37.2
+        ]
+      ],
+      "awg": 22,
+      "color": "green"
+    },
+    {
+      "id": "w34",
+      "from": [
+        "ph",
+        "comp_pos"
+      ],
+      "to": [
+        "comp",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          86.05,
+          25.6
+        ],
+        [
+          93.4,
+          25.6
+        ],
+        [
+          93.4,
+          29
+        ]
+      ],
+      "awg": 14,
+      "color": "red"
+    },
+    {
+      "id": "w35",
+      "from": [
+        "ph",
+        "comp_neg"
+      ],
+      "to": [
+        "comp",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          85.57,
+          24.8
+        ],
+        [
+          94.2,
+          24.8
+        ],
+        [
+          94.2,
+          30.2
+        ]
+      ],
+      "awg": 14,
+      "color": "black"
+    },
+    {
+      "id": "w36",
+      "from": [
+        "ph",
+        "psw_1"
+      ],
+      "to": [
+        "psw",
+        "b"
+      ],
+      "waypoints": [
+        [
+          86.25,
+          41.6
+        ],
+        [
+          99.8,
+          41.6
+        ]
+      ],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w37",
+      "from": [
+        "ph",
+        "psw_2"
+      ],
+      "to": [
+        "psw",
+        "a"
+      ],
+      "waypoints": [
+        [
+          85.93,
+          42.3
+        ],
+        [
+          98.2,
+          42.3
+        ]
+      ],
+      "awg": 22,
+      "color": "white"
+    },
+    {
+      "id": "w38",
+      "from": [
+        "ph",
+        "sol0_pos"
+      ],
+      "to": [
+        "v_in",
+        "pos"
+      ],
+      "waypoints": [
+        [
+          78.63,
+          35.7
+        ],
+        [
+          76.10000000000001,
+          35.7
+        ],
+        [
+          76.10000000000001,
+          70.4
+        ]
+      ],
+      "awg": 22,
+      "color": "red"
+    },
+    {
+      "id": "w39",
+      "from": [
+        "ph",
+        "sol0_neg"
+      ],
+      "to": [
+        "v_in",
+        "neg"
+      ],
+      "waypoints": [
+        [
+          78.31,
+          36.2
+        ],
+        [
+          75.4,
+          36.2
+        ],
+        [
+          75.4,
+          71.6
+        ]
+      ],
+      "awg": 22,
+      "color": "black"
+    },
+    {
+      "id": "w40",
+      "from": [
+        "ph",
+        "sol1_pos"
+      ],
+      "to": [
+        "v_claw",
+        "a_pos"
+      ],
+      "waypoints": [
+        [
+          79.26,
+          34.7
+        ],
+        [
+          77.5,
+          34.7
+        ],
+        [
+          77.5,
+          61.4
+        ]
+      ],
+      "awg": 22,
+      "color": "red"
+    },
+    {
+      "id": "w41",
+      "from": [
+        "ph",
+        "sol1_neg"
+      ],
+      "to": [
+        "v_claw",
+        "a_neg"
+      ],
+      "waypoints": [
+        [
+          78.95,
+          35.2
+        ],
+        [
+          76.80000000000001,
+          35.2
+        ],
+        [
+          76.80000000000001,
+          62.6
+        ]
+      ],
+      "awg": 22,
+      "color": "black"
+    },
+    {
+      "id": "w42",
+      "from": [
+        "ph",
+        "sol2_pos"
+      ],
+      "to": [
+        "v_claw",
+        "b_pos"
+      ],
+      "waypoints": [
+        [
+          79.89,
+          33.7
+        ],
+        [
+          78.9,
+          33.7
+        ],
+        [
+          78.9,
+          57.6
+        ],
+        [
+          98.8,
+          57.6
+        ],
+        [
+          98.8,
+          61.4
+        ]
+      ],
+      "awg": 22,
+      "color": "red"
+    },
+    {
+      "id": "w43",
+      "from": [
+        "ph",
+        "sol2_neg"
+      ],
+      "to": [
+        "v_claw",
+        "b_neg"
+      ],
+      "waypoints": [
+        [
+          79.58,
+          34.2
+        ],
+        [
+          78.2,
+          34.2
+        ],
+        [
+          78.2,
+          58.3
+        ],
+        [
+          98.1,
+          58.3
+        ],
+        [
+          98.1,
+          62.6
+        ]
+      ],
+      "awg": 22,
+      "color": "black"
+    }
+  ],
+  "zones": [
+    {
+      "name": "Sürüş",
+      "description": "Dört Kraken X60, her biri 40 A kanalda",
+      "x": 63,
+      "y": -5.8,
+      "w": 53.8,
+      "h": 23.3,
+      "color": "blue",
+      "id": "z1"
+    },
+    {
+      "name": "Hava kaynağı",
+      "description": "Kompresör ve basınç şalteri",
+      "x": 92,
+      "y": 20,
+      "w": 27,
+      "h": 33,
+      "color": "cyan",
+      "id": "z2"
+    },
+    {
+      "name": "Valfler",
+      "description": "Pistonları süren iki valf",
+      "x": 80,
+      "y": 56,
+      "w": 21,
+      "h": 20,
+      "color": "violet",
+      "id": "z3"
+    }
+  ],
+  "notes": [
+    {
+      "text": "PH kompresörü çalıştırır; tanklar dolunca basınç şalteri açılır, PH durdurur.",
+      "x": 4,
+      "y": 61,
+      "w": 22,
+      "h": 16,
+      "color": "cyan",
+      "id": "n1"
+    },
+    {
+      "text": "Tek bobin: enerji kesilince piston geri döner. Çift bobin: yerinde kalır.",
+      "x": 28,
+      "y": 61,
+      "w": 22,
+      "h": 16,
+      "color": "violet",
+      "id": "n2"
+    },
+    {
+      "text": "Hortumlar çizilmez: tank, tahliye valfi, boşaltma vanası, regülatör ve manometre de gerekir.",
+      "x": 52,
+      "y": 61,
+      "w": 22,
+      "h": 16,
+      "color": "amber",
+      "id": "n3"
+    }
+  ]
+}

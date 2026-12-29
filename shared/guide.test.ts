@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { referenceRobot, swerveRobot } from './engine/fixtures'
-import { kitbotRobot, mechanismRobot, swervePairRobot } from './engine/guideSchematics'
+import { kitbotRobot, mechanismRobot, pneumaticRobot, swervePairRobot } from './engine/guideSchematics'
 import { validate } from './engine/validate'
 import { GUIDE_SOURCES, buildGuide, endLines, guideMarkdown, stepLines, terminalFact, usedSources } from './guide'
 import { calloutText } from './guideFocus'
@@ -99,7 +99,7 @@ test('wire items carry the zones of their two parts and the mounting step names 
   expect(guideMarkdown('x', steps)).toContain('[Güç]')
 })
 
-const all = [['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot]] as const
+const all = [['kitbot', kitbotRobot], ['swerve pair', swervePairRobot], ['mechanism', mechanismRobot], ['pneumatic', pneumaticRobot]] as const
 const textOf = (g: ReturnType<typeof buildGuide>, id: string) => g.find(s => s.id === id)!.items.map(i => i.text)
 const stripOf = (g: ReturnType<typeof buildGuide>, label: string) => g.flatMap(s => s.items).flatMap(i => [i.wire?.from, i.wire?.to]).find(e => e?.label === label)
 
@@ -142,16 +142,11 @@ describe.each(all)('guide schematic %s', (_, make) => {
   })
 })
 
-test('kitbot: a spliced channel reads source, splice, load with the plus lead first; WAGO model and CAN order are named', () => {
+test('kitbot: a channel lists its plus lead first; CAN order is named', () => {
   const g = buildGuide(kitbotRobot())
   const branches = textOf(g, 'branches')
   const i = branches.findIndex(t => t.includes('3. kanal +'))
-  expect(branches.slice(i, i + 3)).toEqual([
-    'PDH 3. kanal + → Sağ arka güç eki 1. giriş',
-    'Sağ arka güç eki 2. giriş → Sağ arka SPARK MAX V+',
-    'PDH 3. kanal − → Sağ arka SPARK MAX V-',
-  ])
-  expect(stripOf(g, 'Sağ arka güç eki 1. giriş')).toMatchObject({ part: 'WAGO', stripMm: 12, act: 'kolu kaldır-tak' })
+  expect(branches.slice(i, i + 2)).toEqual(['PDH 3. kanal + → Sol ön SPARK MAX V+', 'PDH 3. kanal − → Sol ön SPARK MAX V-'])
   const can = g.find(s => s.id === 'can')!.items.filter(x => x.wire).map(x => x.text)
   expect(can.filter(t => t.includes('CANH')).map(t => t.split(' → ')[0]!.replace(/ (\d )?CANH| H \(YEL\)| CAN( S0)? H/, '')))
     .toEqual(['Systemcore', 'Sol ön SPARK MAX', 'Sol arka SPARK MAX', 'Sağ ön SPARK MAX', 'Sağ arka SPARK MAX'])
@@ -213,7 +208,7 @@ test('mechanism robot: two CAN steps, MPM in and out facts, switch and Limelight
   expect(stripOf(g, 'MPM +')!.act).toBeUndefined()
   expect(stripOf(g, 'MPM +')!.stripMm).toBe(12)
   expect(stripOf(g, 'MPM 1. kanal +')).toMatchObject({ stripMm: 8, act: 'kolu kaldır-tak' })
-  expect(stripOf(g, 'Limelight güç eki 1. giriş')).toMatchObject({ stripMm: 11 })
+  expect(stripOf(g, 'Limelight güç eki 1. giriş')).toMatchObject({ part: 'WAGO', stripMm: 11 })
   expect(textOf(g, 'regulators').slice(-3)).toEqual(['MPM 1. kanal + → Limelight güç eki 1. giriş', 'Limelight güç eki 2. giriş → Limelight +', 'MPM 1. kanal − → Limelight -'])
   expect(g.find(s => s.id === 'regulators')!.title).toBe('MPM çıkışları')
   const net = g.find(s => s.id === 'net')!.items.map(i => i.wire!)

@@ -225,8 +225,8 @@ test('the swerve chain with both Systemcore CAN leads removed reports every devi
 const unpowered = () => dropWire(dropWire(swerveRobot(), ['rio', 'io0_3v3'], ['enc', 'pos']), ['rio', 'io0_gnd'], ['enc', 'neg'])
 
 test('an encoder supply on a 12V PDH channel is an error; on a VRM 5V output it is fine', () => {
-  const p = setSlot(unpowered(), 'pdh', 'ch02', 40)
-  const f = validate(wire(p, ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
+  const p = setSlot(unpowered(), 'pdh', 'ch04', 40)
+  const f = validate(wire(p, ['pdh', 'ch04_pos'], ['enc', 'pos'], true))
   expect(f.some(x => x.severity === 'error' && x.rule === 'iyi-uygulama' && x.nodeIds.includes('enc') && x.message.includes('5V'))).toBe(true)
   expect(validate(wire(unpowered(), ['vrm', 'out_5v_2a_pos'], ['enc', 'pos'], true))).toEqual([])
   // +V on the 5V output's negative terminal: wrong polarity.
@@ -256,7 +256,7 @@ test('a 12V device on a VRM 5V output is a voltage error; an encoder on 12V says
   const f = validate(p)
   expect(f.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'pg']])
   expect(f[0]!.message).toContain('5V')
-  const e = validate(wire(setSlot(unpowered(), 'pdh', 'ch02', 10), ['pdh', 'ch02_pos'], ['enc', 'pos'], true))
+  const e = validate(wire(setSlot(unpowered(), 'pdh', 'ch04', 10), ['pdh', 'ch04_pos'], ['enc', 'pos'], true))
   expect(e.map(x => [x.severity, x.rule, x.nodeIds[0]])).toEqual([['error', 'iyi-uygulama', 'enc']])
   expect(e[0]!.message).toContain('12V')
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // File, Examples and Export: each a dropdown in the desktop header, or (compact) a submenu of the phone's "⋯" menu.
 import { ElfDropdownMenu, ElfDropdownMenuContent, ElfDropdownMenuSub, ElfDropdownMenuSubContent } from '#components'
+import { EXAMPLES } from '../../shared/examples'
 import { ago } from '../../shared/recent'
 import type { Actions } from './SimActions.vue'
 
@@ -42,11 +43,11 @@ const sheet = computed(() => touch.value && typeof navigator.share === 'function
     <ElfDropdownMenuTrigger v-else as-child>
       <ElfButton variant="outline" size="sm">{{ L('Örnekler', 'Examples') }}</ElfButton>
     </ElfDropdownMenuTrigger>
-    <component :is="compact ? ElfDropdownMenuSubContent : ElfDropdownMenuContent" :align="compact ? undefined : 'end'" class="w-64" :class="compact && '[&_[role=menuitem]]:min-h-11'">
-      <ElfDropdownMenuItem @select="actions.example('swerve')">{{ L('Swerve şasi', 'Swerve chassis') }}</ElfDropdownMenuItem>
-      <ElfDropdownMenuItem @select="actions.example('competition')">{{ L('Systemcore yarışma robotu', 'Systemcore competition robot') }}</ElfDropdownMenuItem>
-      <ElfDropdownMenuItem @select="actions.example('systemcore')">{{ L('Systemcore robotu', 'Systemcore robot') }}</ElfDropdownMenuItem>
-      <ElfDropdownMenuItem @select="actions.example('virtual')">{{ L('Sanal kablolu robot', 'Virtual-wire robot') }}</ElfDropdownMenuItem>
+    <component :is="compact ? ElfDropdownMenuSubContent : ElfDropdownMenuContent" :align="compact ? undefined : 'end'" class="w-72" :class="compact && '[&_[role=menuitem]]:min-h-11'">
+      <ElfDropdownMenuItem v-for="e in EXAMPLES" :key="e.file.en" class="flex-col items-start gap-0" @select="actions.example(e.make)">
+        <span>{{ e.name[uiLang] }}</span>
+        <span class="text-xs text-muted-foreground">{{ e.about[uiLang] }}</span>
+      </ElfDropdownMenuItem>
     </component>
   </component>
   <component :is="compact ? ElfDropdownMenuSub : ElfDropdownMenu">

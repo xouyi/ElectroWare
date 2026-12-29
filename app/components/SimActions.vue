@@ -1,11 +1,13 @@
 <script lang="ts">
+import type { Example } from '../../shared/examples'
+
 export interface Actions {
   newProject: () => void
   openFile: () => void
   saveProject: () => void
   share: () => void
   openRecent: (id: string) => void
-  example: (name: 'swerve' | 'competition' | 'systemcore' | 'virtual') => void
+  example: (make: Example['make']) => void
   image: (format: 'png' | 'svg', light?: boolean) => void
   print: () => void
   printSheets: () => void

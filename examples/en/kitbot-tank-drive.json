@@ -58,8 +58,8 @@
     {
       "id": "lf_sm",
       "device": "spark_max",
-      "x": 62,
-      "y": 2,
+      "x": 66,
+      "y": 3,
       "rotation": 0,
       "canId": 1,
       "label": "Front left SPARK MAX"
@@ -67,16 +67,16 @@
     {
       "id": "lf_neo",
       "device": "neo",
-      "x": 78,
-      "y": 0,
-      "rotation": 0,
+      "x": 82,
+      "y": 1,
+      "rotation": 180,
       "label": "Front left NEO"
     },
     {
       "id": "lb_sm",
       "device": "spark_max",
-      "x": 62,
-      "y": 11,
+      "x": 66,
+      "y": 13,
       "rotation": 0,
       "canId": 2,
       "label": "Back left SPARK MAX"
@@ -84,16 +84,16 @@
     {
       "id": "lb_neo",
       "device": "neo",
-      "x": 78,
-      "y": 9,
-      "rotation": 0,
+      "x": 82,
+      "y": 11,
+      "rotation": 180,
       "label": "Back left NEO"
     },
     {
       "id": "rf_sm",
       "device": "spark_max",
-      "x": 62,
-      "y": 20,
+      "x": 66,
+      "y": 23,
       "rotation": 0,
       "canId": 3,
       "label": "Front right SPARK MAX"
@@ -101,16 +101,16 @@
     {
       "id": "rf_neo",
       "device": "neo",
-      "x": 78,
-      "y": 18,
-      "rotation": 0,
+      "x": 82,
+      "y": 21,
+      "rotation": 180,
       "label": "Front right NEO"
     },
     {
       "id": "rb_sm",
       "device": "spark_max",
-      "x": 62,
-      "y": 29,
+      "x": 66,
+      "y": 33,
       "rotation": 0,
       "canId": 4,
       "label": "Back right SPARK MAX"
@@ -118,18 +118,10 @@
     {
       "id": "rb_neo",
       "device": "neo",
-      "x": 78,
-      "y": 27,
-      "rotation": 0,
+      "x": 82,
+      "y": 31,
+      "rotation": 180,
       "label": "Back right NEO"
-    },
-    {
-      "id": "splice",
-      "device": "wago_221_612",
-      "x": 56,
-      "y": 38,
-      "rotation": 0,
-      "label": "Back right power splice"
     }
   ],
   "wires": [
@@ -235,13 +227,22 @@
       "id": "w8",
       "from": [
         "pdh",
-        "ch00_pos"
+        "ch03_pos"
       ],
       "to": [
         "lf_sm",
         "pos"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          56,
+          17.41
+        ],
+        [
+          56,
+          4.45
+        ]
+      ],
       "awg": 12,
       "color": "red"
     },
@@ -249,13 +250,22 @@
       "id": "w9",
       "from": [
         "pdh",
-        "ch00_neg"
+        "ch03_neg"
       ],
       "to": [
         "lf_sm",
         "neg"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          56.7,
+          18.259999999999998
+        ],
+        [
+          56.7,
+          5.57
+        ]
+      ],
       "awg": 12,
       "color": "black"
     },
@@ -263,13 +273,22 @@
       "id": "w10",
       "from": [
         "pdh",
-        "ch01_pos"
+        "ch02_pos"
       ],
       "to": [
         "lb_sm",
         "pos"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          57.4,
+          19.11
+        ],
+        [
+          57.4,
+          14.45
+        ]
+      ],
       "awg": 12,
       "color": "red"
     },
@@ -277,13 +296,22 @@
       "id": "w11",
       "from": [
         "pdh",
-        "ch01_neg"
+        "ch02_neg"
       ],
       "to": [
         "lb_sm",
         "neg"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          58.1,
+          19.96
+        ],
+        [
+          58.1,
+          15.57
+        ]
+      ],
       "awg": 12,
       "color": "black"
     },
@@ -291,13 +319,22 @@
       "id": "w12",
       "from": [
         "pdh",
-        "ch02_pos"
+        "ch01_pos"
       ],
       "to": [
         "rf_sm",
         "pos"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          57.4,
+          20.810000000000002
+        ],
+        [
+          57.4,
+          24.45
+        ]
+      ],
       "awg": 12,
       "color": "red"
     },
@@ -305,13 +342,22 @@
       "id": "w13",
       "from": [
         "pdh",
-        "ch02_neg"
+        "ch01_neg"
       ],
       "to": [
         "rf_sm",
         "neg"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          56.7,
+          21.660000000000004
+        ],
+        [
+          56.7,
+          25.57
+        ]
+      ],
       "awg": 12,
       "color": "black"
     },
@@ -319,214 +365,326 @@
       "id": "w14",
       "from": [
         "pdh",
-        "ch03_pos"
+        "ch00_pos"
       ],
       "to": [
-        "splice",
-        "p1"
+        "rb_sm",
+        "pos"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          56,
+          22.51
+        ],
+        [
+          56,
+          34.45
+        ]
+      ],
       "awg": 12,
       "color": "red"
     },
     {
       "id": "w15",
       "from": [
-        "splice",
-        "p2"
-      ],
-      "to": [
-        "rb_sm",
-        "pos"
-      ],
-      "waypoints": [],
-      "awg": 12,
-      "color": "red"
-    },
-    {
-      "id": "w16",
-      "from": [
         "pdh",
-        "ch03_neg"
+        "ch00_neg"
       ],
       "to": [
         "rb_sm",
         "neg"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          55.3,
+          23.360000000000003
+        ],
+        [
+          55.3,
+          35.57
+        ]
+      ],
       "awg": 12,
       "color": "black"
+    },
+    {
+      "id": "w16",
+      "from": [
+        "lf_sm",
+        "a"
+      ],
+      "to": [
+        "lf_neo",
+        "a"
+      ],
+      "waypoints": [
+        [
+          78.07000000000001,
+          4.21
+        ],
+        [
+          78.07000000000001,
+          6
+        ]
+      ],
+      "awg": 12,
+      "color": "red"
     },
     {
       "id": "w17",
       "from": [
         "lf_sm",
-        "a"
+        "b"
       ],
       "to": [
         "lf_neo",
-        "a"
+        "b"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          79.165,
+          4.98
+        ],
+        [
+          79.165,
+          5
+        ]
+      ],
       "awg": 12,
-      "color": "red"
+      "color": "black"
     },
     {
       "id": "w18",
       "from": [
         "lf_sm",
-        "b"
+        "c"
       ],
       "to": [
         "lf_neo",
-        "b"
+        "c"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          80.26,
+          5.71
+        ],
+        [
+          80.26,
+          4
+        ]
+      ],
       "awg": 12,
-      "color": "black"
+      "color": "white"
     },
     {
       "id": "w19",
       "from": [
-        "lf_sm",
-        "c"
+        "lb_sm",
+        "a"
       ],
       "to": [
-        "lf_neo",
-        "c"
+        "lb_neo",
+        "a"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          78.07000000000001,
+          14.21
+        ],
+        [
+          78.07000000000001,
+          16
+        ]
+      ],
       "awg": 12,
-      "color": "white"
+      "color": "red"
     },
     {
       "id": "w20",
       "from": [
         "lb_sm",
-        "a"
+        "b"
       ],
       "to": [
         "lb_neo",
-        "a"
+        "b"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          79.165,
+          14.98
+        ],
+        [
+          79.165,
+          15
+        ]
+      ],
       "awg": 12,
-      "color": "red"
+      "color": "black"
     },
     {
       "id": "w21",
       "from": [
         "lb_sm",
-        "b"
+        "c"
       ],
       "to": [
         "lb_neo",
-        "b"
+        "c"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          80.26,
+          15.71
+        ],
+        [
+          80.26,
+          14
+        ]
+      ],
       "awg": 12,
-      "color": "black"
+      "color": "white"
     },
     {
       "id": "w22",
       "from": [
-        "lb_sm",
-        "c"
+        "rf_sm",
+        "a"
       ],
       "to": [
-        "lb_neo",
-        "c"
+        "rf_neo",
+        "a"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          78.07000000000001,
+          24.21
+        ],
+        [
+          78.07000000000001,
+          26
+        ]
+      ],
       "awg": 12,
-      "color": "white"
+      "color": "red"
     },
     {
       "id": "w23",
       "from": [
         "rf_sm",
-        "a"
+        "b"
       ],
       "to": [
         "rf_neo",
-        "a"
+        "b"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          79.165,
+          24.98
+        ],
+        [
+          79.165,
+          25
+        ]
+      ],
       "awg": 12,
-      "color": "red"
+      "color": "black"
     },
     {
       "id": "w24",
       "from": [
         "rf_sm",
-        "b"
+        "c"
       ],
       "to": [
         "rf_neo",
-        "b"
+        "c"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          80.26,
+          25.71
+        ],
+        [
+          80.26,
+          24
+        ]
+      ],
       "awg": 12,
-      "color": "black"
+      "color": "white"
     },
     {
       "id": "w25",
       "from": [
-        "rf_sm",
-        "c"
+        "rb_sm",
+        "a"
       ],
       "to": [
-        "rf_neo",
-        "c"
+        "rb_neo",
+        "a"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          78.07000000000001,
+          34.21
+        ],
+        [
+          78.07000000000001,
+          36
+        ]
+      ],
       "awg": 12,
-      "color": "white"
+      "color": "red"
     },
     {
       "id": "w26",
       "from": [
         "rb_sm",
-        "a"
+        "b"
       ],
       "to": [
         "rb_neo",
-        "a"
+        "b"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          79.165,
+          34.98
+        ],
+        [
+          79.165,
+          35
+        ]
+      ],
       "awg": 12,
-      "color": "red"
+      "color": "black"
     },
     {
       "id": "w27",
       "from": [
         "rb_sm",
-        "b"
-      ],
-      "to": [
-        "rb_neo",
-        "b"
-      ],
-      "waypoints": [],
-      "awg": 12,
-      "color": "black"
-    },
-    {
-      "id": "w28",
-      "from": [
-        "rb_sm",
         "c"
       ],
       "to": [
         "rb_neo",
         "c"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          80.26,
+          35.71
+        ],
+        [
+          80.26,
+          34
+        ]
+      ],
       "awg": 12,
       "color": "white"
     },
     {
-      "id": "w29",
+      "id": "w28",
       "from": [
         "rio",
         "ethernet"
@@ -540,7 +698,7 @@
       "color": "white"
     },
     {
-      "id": "w30",
+      "id": "w29",
       "from": [
         "rio",
         "rsl_s"
@@ -554,7 +712,7 @@
       "color": "white"
     },
     {
-      "id": "w31",
+      "id": "w30",
       "from": [
         "rio",
         "rsl_gnd"
@@ -568,7 +726,7 @@
       "color": "white"
     },
     {
-      "id": "w32",
+      "id": "w31",
       "from": [
         "rsl",
         "la"
@@ -582,7 +740,7 @@
       "color": "white"
     },
     {
-      "id": "w33",
+      "id": "w32",
       "from": [
         "rio",
         "can_h_s0"
@@ -594,26 +752,26 @@
       "waypoints": [
         [
           11.3,
-          7
+          8.09
         ],
         [
           11.3,
-          2.5
+          1.5
         ],
         [
-          60.5,
-          2.5
+          63.4,
+          1.5
         ],
         [
-          60.5,
-          5.4
+          63.4,
+          6.4
         ]
       ],
       "awg": 22,
       "color": "yellow"
     },
     {
-      "id": "w34",
+      "id": "w33",
       "from": [
         "rio",
         "can_l_s0"
@@ -622,119 +780,220 @@
         "lf_sm",
         "can_l_1"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          11.809999999999999,
+          2.1
+        ],
+        [
+          62.8,
+          2.1
+        ],
+        [
+          62.8,
+          5.9
+        ]
+      ],
       "awg": 22,
       "color": "green"
+    },
+    {
+      "id": "w34",
+      "from": [
+        "lf_sm",
+        "can_h_2"
+      ],
+      "to": [
+        "lb_sm",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          64.2,
+          5.25
+        ],
+        [
+          64.2,
+          16.4
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
     },
     {
       "id": "w35",
       "from": [
         "lf_sm",
-        "can_h_2"
-      ],
-      "to": [
-        "lb_sm",
-        "can_h_1"
-      ],
-      "waypoints": [],
-      "awg": 22,
-      "color": "yellow"
-    },
-    {
-      "id": "w36",
-      "from": [
-        "lf_sm",
         "can_l_2"
       ],
       "to": [
         "lb_sm",
         "can_l_1"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          64.8,
+          4.8
+        ],
+        [
+          64.8,
+          15.9
+        ]
+      ],
       "awg": 22,
       "color": "green"
+    },
+    {
+      "id": "w36",
+      "from": [
+        "lb_sm",
+        "can_h_2"
+      ],
+      "to": [
+        "rf_sm",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          64.2,
+          15.25
+        ],
+        [
+          64.2,
+          26.4
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
     },
     {
       "id": "w37",
       "from": [
         "lb_sm",
-        "can_h_2"
-      ],
-      "to": [
-        "rf_sm",
-        "can_h_1"
-      ],
-      "waypoints": [],
-      "awg": 22,
-      "color": "yellow"
-    },
-    {
-      "id": "w38",
-      "from": [
-        "lb_sm",
         "can_l_2"
       ],
       "to": [
         "rf_sm",
         "can_l_1"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          64.8,
+          14.8
+        ],
+        [
+          64.8,
+          25.9
+        ]
+      ],
       "awg": 22,
       "color": "green"
+    },
+    {
+      "id": "w38",
+      "from": [
+        "rf_sm",
+        "can_h_2"
+      ],
+      "to": [
+        "rb_sm",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          64.2,
+          25.25
+        ],
+        [
+          64.2,
+          36.4
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
     },
     {
       "id": "w39",
       "from": [
         "rf_sm",
-        "can_h_2"
-      ],
-      "to": [
-        "rb_sm",
-        "can_h_1"
-      ],
-      "waypoints": [],
-      "awg": 22,
-      "color": "yellow"
-    },
-    {
-      "id": "w40",
-      "from": [
-        "rf_sm",
         "can_l_2"
       ],
       "to": [
         "rb_sm",
         "can_l_1"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          64.8,
+          24.8
+        ],
+        [
+          64.8,
+          35.9
+        ]
+      ],
       "awg": 22,
       "color": "green"
+    },
+    {
+      "id": "w40",
+      "from": [
+        "rb_sm",
+        "can_h_2"
+      ],
+      "to": [
+        "pdh",
+        "can_h_1"
+      ],
+      "waypoints": [
+        [
+          64.2,
+          35.25
+        ],
+        [
+          64.2,
+          40
+        ],
+        [
+          64.2,
+          41
+        ],
+        [
+          43.93,
+          41
+        ]
+      ],
+      "awg": 22,
+      "color": "yellow"
     },
     {
       "id": "w41",
       "from": [
         "rb_sm",
-        "can_h_2"
-      ],
-      "to": [
-        "pdh",
-        "can_h_1"
-      ],
-      "waypoints": [],
-      "awg": 22,
-      "color": "yellow"
-    },
-    {
-      "id": "w42",
-      "from": [
-        "rb_sm",
         "can_l_2"
       ],
       "to": [
         "pdh",
         "can_l_1"
       ],
-      "waypoints": [],
+      "waypoints": [
+        [
+          63.6,
+          34.8
+        ],
+        [
+          63.6,
+          39.4
+        ],
+        [
+          63.6,
+          40.4
+        ],
+        [
+          44.31,
+          40.4
+        ]
+      ],
       "awg": 22,
       "color": "green"
     }

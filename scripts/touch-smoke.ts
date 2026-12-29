@@ -321,7 +321,7 @@ async function spike(width: number, height: number) {
   })
 
   await measure(size, 'double-tap a virtual-wire tag', async () => {
-    await menu('Examples', 'Virtual-wire robot')
+    await menu('Examples', 'Systemcore competition robot')
     await sleep(900)
     // Tags show from a certain zoom on: zoom in until one is on screen.
     const findTag = () => js<P | null>(`(() => {
@@ -1110,7 +1110,7 @@ async function desktop() {
   await fresh()
   check(!(await where('nav button[aria-label="Parts"]')), 'desktop: the phone rail is shown')
   await shot('1440x900-empty')
-  await js(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('Open example: Swerve')).click()`)
+  await js(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('Swerve chassis')).click()`)
   await sleep(2000)
   await shot('1440x900-desktop')
   await js(`[...document.querySelectorAll('header button')].find(b => b.textContent.trim() === 'Connections').click()`)

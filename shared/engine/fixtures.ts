@@ -128,11 +128,11 @@ export function swerveRobot(lang: Lang = 'tr'): Project {
     { key: 'fl', name: L('Ön Sol', 'Front left'), X: 4, Y: 14, left: true, id: 10, ch: ['ch10', 'ch11'] },
     { key: 'bl', name: L('Arka Sol', 'Back left'), X: 4, Y: 48, left: true, id: 40, ch: ['ch18', 'ch19'] },
     { key: 'fr', name: L('Ön Sağ', 'Front right'), X: 102, Y: 14, left: false, id: 20, ch: ['ch09', 'ch08'] },
-    { key: 'br', name: L('Arka Sağ', 'Back right'), X: 102, Y: 48, left: false, id: 30, ch: ['ch01', 'ch00'] },
+    { key: 'br', name: L('Arka Sağ', 'Back right'), X: 102, Y: 48, left: false, id: 30, ch: ['ch02', 'ch01'] },
   ] as const
   const steerX = (X: number) => X + K.width + GAP
   const ccX = (X: number) => steerX(X) + K.width + 4
-  const amps: Record<string, number> = { ch03: 10, ch05: 10, ch07: 10, ch12: 10, ch20: 10, ch21: 10, ch22: 10, ch23: 10 }
+  const amps: Record<string, number> = { ch00: 10, ch05: 10, ch07: 10, ch12: 10, ch20: 10, ch21: 10, ch22: 10, ch23: 10 }
   for (const m of modules) for (const c of m.ch) amps[c] = 40
   let p: Project = {
     ...emptyProject(lang),
@@ -145,7 +145,7 @@ export function swerveRobot(lang: Lang = 'tr'): Project {
       node('radio', 'radio', 50, 56),
       node('rsl', 'rsl', 30, 82),
       node('enc', 'through_bore_encoder', 39, 84, { label: L('Yardımcı Enkoder', 'Spare encoder') }),
-      node('ll', 'limelight_4', 104, 37.2, { label: 'Limelight' }),
+      node('ll', 'limelight_4', 104, 71, { label: 'Limelight' }),
       node('vrm', 'vrm', 67, 55),
       node('pg', 'pigeon2', 67, 64, { canId: 50, label: L('Jiroskop', 'Gyro') }),
       ...modules.flatMap(m => [
@@ -236,18 +236,22 @@ export function swerveRobot(lang: Lang = 'tr'): Project {
   ccFeed('ch12', 'fl_cc')
   ccFeed('ch20', 'bl_cc')
   ccFeed('ch07', 'fr_cc')
-  ccFeed('ch03', 'br_cc')
+  ccFeed('ch05', 'br_cc')
   lead('ch21', 'rio', side => [[pin('rio', side)[0], pin('pdh', `ch21_${side}`)[1]]])
   lead('ch22', 'radio', side => [[side === 'neg' ? 65 : 65.5, pin('pdh', `ch22_${side}`)[1]], [side === 'neg' ? 65 : 65.5, pin('radio', side)[1]]])
   lead('ch23', 'vrm', side => [[pin('vrm', side)[0], pin('pdh', `ch23_${side}`)[1]]])
-  lead('ch05', 'll', side => [[side === 'pos' ? 102.5 : 102, pin('pdh', `ch05_${side}`)[1]], [side === 'pos' ? 102.5 : 102, pin('ll', side)[1]]])
+  // The Limelight sits below the right modules: down beside the PDH, over its top and in from its right.
+  lead('ch00', 'll', (side) => {
+    const [col, row, turn] = side === 'pos' ? [96, 68.5, 116] : [95.4, 69.1, 115.4]
+    return [[col, pin('pdh', `ch00_${side}`)[1]], [col, row], [turn, row], [turn, pin('ll', side)[1]]]
+  })
   // The VRM's 12V 2A output feeds the Pigeon.
   link(['vrm', 'out_12v_2a_pos'], ['pg', 'pos'], [[66.25, 71.5], [pin('pg', 'pos')[0], 71.5]], 22)
   link(['vrm', 'out_12v_2a_neg'], ['pg', 'neg'], [[66.75, 72], [pin('pg', 'neg')[0], 72]], 22)
 
-  // Ethernet: Systemcore to the radio RIO port (R703); Limelight round the right and the bottom to radio AUX1.
+  // Ethernet: Systemcore to the radio RIO port (R703); Limelight along the bottom to radio AUX1.
   link(['rio', 'ethernet'], ['radio', 'rio'], [[64.6, pin('rio', 'ethernet')[1]], [64.6, pin('radio', 'rio')[1]]])
-  link(['ll', 'ethernet'], ['radio', 'aux1'], [[131.5, pin('ll', 'ethernet')[1]], [131.5, 89], [49, 89], [49, pin('radio', 'aux1')[1]]])
+  link(['ll', 'ethernet'], ['radio', 'aux1'], [[pin('ll', 'ethernet')[0], 89], [49, 89], [49, pin('radio', 'aux1')[1]]])
 
   // RSL: + along Lb's lead row, - to N, La-Lb jumper (WPILib wiring, R709), round the outside of both parts.
   const lbRow = pin('rsl', 'lb')[1] + 1
@@ -267,9 +271,9 @@ export function swerveRobot(lang: Lang = 'tr'): Project {
   p = {
     ...p,
     zones: [
-      { id: 'z1', name: L('Sol sürüş', 'Left drive'), x: 1, y: 8.5, w: 33, h: 57, color: 'blue' },
-      { id: 'z2', name: L('Sağ sürüş', 'Right drive'), x: 99, y: 8.5, w: 33, h: 57, color: 'blue' },
-      { id: 'z3', name: L('Kontrol', 'Control'), x: 26, y: 54.5, w: 40, h: 42, color: 'cyan' },
+      { id: 'z1', name: L('Sol sürüş', 'Left drive'), description: L('Ön ve arka sol swerve modülleri', 'Front and back left swerve modules'), x: 1, y: 9, w: 33, h: 51.6, color: 'blue' },
+      { id: 'z2', name: L('Sağ sürüş', 'Right drive'), description: L('Ön ve arka sağ swerve modülleri', 'Front and back right swerve modules'), x: 99, y: 9, w: 33, h: 51.6, color: 'blue' },
+      { id: 'z3', name: L('Kontrol', 'Control'), description: L('Systemcore, RSL, enkoder', 'Systemcore, RSL, encoder'), x: 26, y: 66, w: 22.5, h: 31, color: 'cyan' },
     ],
   }
   return p
