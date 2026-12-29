@@ -39,7 +39,6 @@ const slots: SlotDef[] = Array.from({ length: 24 }, (_, n) => ({
 export const thriftyPowerhub: DeviceDef = {
   id: 'thrifty_powerhub',
   name: 'Thrifty PowerHub',
-  shortName: 'PowerHub',
   description: 'Thrifty PowerHub: akünün gücünü 24 sigortalı kanala dağıtır, kanal akımlarını CAN ya da USB-C üzerinden kaydeder. 2027 sezonu için onaylandı.',
   hint: 'Ana girişe ana şalter (+) ve akü (−) gelir. Her yükü kendi kanalına bağla, yuvasına şalter tak. Tek CAN çifti var: zincire WAGO ile ekle; sonlandırıcısı olduğu yayınlanmadı.',
   descriptionEn: 'Thrifty PowerHub: splits battery power into 24 fused channels and logs channel currents over CAN or USB-C. Approved for the 2027 season.',
