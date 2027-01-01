@@ -15,7 +15,7 @@ export function wireColorName(id: string, lang: 'tr' | 'en' = 'tr'): string {
   return c ? (lang === 'en' ? c.en : c.name) : id
 }
 
-export const WIRE_AWGS = [6, 12, 14, 18, 22] as const
+export const WIRE_AWGS = [4, 6, 10, 12, 14, 18, 22] as const
 
 /** Canvas stroke width (px) per offered AWG. */
-export const WIRE_STROKE: Record<(typeof WIRE_AWGS)[number], number> = { 6: 6, 12: 4, 14: 3.5, 18: 3, 22: 2 }
+export const WIRE_STROKE: Record<(typeof WIRE_AWGS)[number], number> = { 4: 7, 6: 6, 10: 4.5, 12: 4, 14: 3.5, 18: 3, 22: 2 }

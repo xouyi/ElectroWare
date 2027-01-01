@@ -6,7 +6,7 @@ import { traceFeeds } from './power'
 import { LOAD_AMPS, minAwgFor } from './rules/power'
 
 /** Ratings offered per slot type: ATO slots take breakers, ATM slots blade fuses. */
-export const FUSE_OPTIONS = { ato: [10, 20, 30, 40], atm: [10, 15, 20] } as const
+export const FUSE_OPTIONS = { ato: [5, 10, 20, 30, 40], atm: [5, 10, 15, 20] } as const
 
 /**
  * Fills every wired PD / MPM channel that has no fuse with the largest offered rating the rules accept: within the

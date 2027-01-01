@@ -16,18 +16,18 @@ export const mainBreaker: DeviceDef = {
   name: '120A Main Circuit Breaker',
   shortName: 'Main breaker',
   description: '120A ana şalter: robotun bütün gücünü açıp kesen tek devre kesici.',
-  hint: "Kutupsuzdur: akünün + kablosunu bir saplamaya, PD'nin ana + girişine giden 6 AWG kabloyu öbür saplamaya bağla.",
+  hint: "Kutupsuzdur: akünün + kablosunu bir saplamaya, PD'nin ana + girişine giden en az 6 AWG kabloyu öbür saplamaya bağla.",
   descriptionEn: '120 A main breaker: the single switch that connects and cuts all robot power.',
-  hintEn: 'It has no polarity: battery + goes to one stud, the 6 AWG wire to the PD main + input to the other.',
+  hintEn: 'It has no polarity: battery + goes to one stud, the wire to the PD main + input (6 AWG or thicker) to the other.',
   category: 'power',
   width: 6, // 48.3 mm
   height: 9, // 73.4 mm
   image: '/devices/main_breaker.webp',
   role: 'main_breaker',
-  // Pins on the two studs of public/devices/main_breaker.webp.
+  // Pins on the two studs of public/devices/main_breaker.webp. A stud takes a ring lug, so 4 AWG fits as well as 6; the battery's SB50 contacts do not (16-6 AWG).
   ports: [
-    { id: 'batt', label: 'BATT', kind: 'power_pos', stud: true, x: 4.6, y: 1.46, awg: [6, 6] },
-    { id: 'aux', label: 'AUX', kind: 'power_pos', stud: true, x: 1.45, y: 7.84, awg: [6, 6] },
+    { id: 'batt', label: 'BATT', kind: 'power_pos', stud: true, x: 4.6, y: 1.46, awg: [4, 6] },
+    { id: 'aux', label: 'AUX', kind: 'power_pos', stud: true, x: 1.45, y: 7.84, awg: [4, 6] },
   ],
   // Closed breaker: both studs are one net.
   internal: [['batt', 'aux']],

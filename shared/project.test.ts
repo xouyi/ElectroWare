@@ -314,6 +314,12 @@ describe('wire gauge options and a branch style', () => {
     expect(wireAwgOptions(p, w)).not.toContain(6)
     expect(wireAwgOptions({ ...p, wires: [{ ...w, awg: 6 }] }, { ...w, awg: 6 })).toContain(6)
   })
+  test('4 AWG is offered from the breaker to the PD, 10 AWG on a motor channel', () => {
+    let p: Project = { ...emptyProject(), nodes: [{ id: 'bat', device: 'battery', x: 0, y: 0, rotation: 0 }, { id: 'brk', device: 'main_breaker', x: 30, y: 0, rotation: 0 }, { id: 'pd', device: 'pdh', x: 50, y: 0, rotation: 0 }, { id: 'k', device: 'kraken_x60', x: 90, y: 0, rotation: 0 }] }
+    p = addWire(addWire(addWire(p, ['bat', 'pos'], ['brk', 'batt'], false), ['brk', 'aux'], ['pd', 'main_pos'], false), ['pd', 'ch00_pos'], ['k', 'pos'], false)
+    // The SB50 contacts on the battery lead stop at 6 AWG; a breaker stud takes a 4 AWG lug.
+    expect(p.wires.map(w => wireAwgOptions(p, w))).toEqual([[6], [4, 6], [10, 12]])
+  })
   test('a style applies to the first wire only and is clamped to the terminals', () => {
     const p: Project = { ...emptyProject(), nodes: [{ id: 'a', device: 'pdh', x: 0, y: 0, rotation: 0 }, { id: 'w', device: 'wago', x: 30, y: 0, rotation: 0 }] }
     const q = addWire(p, ['w', 'p2'], ['a', 'ch00_pos'], true, [], { awg: 12, color: 'blue' })
