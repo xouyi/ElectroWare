@@ -8,6 +8,10 @@ export const WIRE_COLORS = [
   { id: 'blue', name: 'Mavi', en: 'Blue' },
   { id: 'brown', name: 'Kahverengi', en: 'Brown' },
   { id: 'orange', name: 'Turuncu', en: 'Orange' },
+  { id: 'lightblue', name: 'Açık mavi', en: 'Light blue' },
+  { id: 'purple', name: 'Mor', en: 'Purple' },
+  { id: 'grey', name: 'Gri', en: 'Grey' },
+  { id: 'pink', name: 'Pembe', en: 'Pink' },
 ] as const
 
 export function wireColorName(id: string, lang: 'tr' | 'en' = 'tr'): string {

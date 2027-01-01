@@ -18,7 +18,7 @@ const view = computed(() => canBuses(project.value, uiLang.value))
       </li>
     </ul>
     <section v-for="b in view.buses" :key="b.name">
-      <h3 class="mb-1 text-xs font-semibold uppercase text-muted-foreground">{{ b.name }}</h3>
+      <h3 class="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground"><span class="inline-block h-2.5 w-5 border-2 border-[var(--color-wire-casing)]" :style="{ background: `var(--color-wire-${b.color})` }" :title="L('CAN H kablosunun rengi', 'Colour of the CAN H wire')" />{{ b.name }}</h3>
       <CanChain :boxes="b.chain" @focus="emit('focus', $event)" />
     </section>
   </div>

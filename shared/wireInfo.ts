@@ -8,7 +8,7 @@ import { translator } from './i18n'
 import type { Lang } from './i18n'
 
 export interface WireInfo {
-  /** What the wire is, e.g. "Güç +" or "CAN H (sarı)". */
+  /** What the wire is, e.g. "Güç +" or "CAN H". */
   title: string
   from: string
   to: string
@@ -24,7 +24,7 @@ export interface WireInfo {
 }
 
 const TITLES: Partial<Record<PortKind, [tr: string, en: string]>> = {
-  power_pos: ['Güç +', 'Power +'], power_neg: ['Güç −', 'Power −'], can_h: ['CAN H (sarı)', 'CAN H (yellow)'], can_l: ['CAN L (yeşil)', 'CAN L (green)'],
+  power_pos: ['Güç +', 'Power +'], power_neg: ['Güç −', 'Power −'], can_h: ['CAN H', 'CAN H'], can_l: ['CAN L', 'CAN L'],
   motor_phase: ['Motor fazı', 'Motor phase'], signal: ['Sinyal', 'Signal'], ethernet: ['Ethernet', 'Ethernet'],
 }
 

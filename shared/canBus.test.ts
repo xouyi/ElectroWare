@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
-import { canBuses } from './canBus'
+import { busColors, canBuses, paintBuses, recolorBus } from './canBus'
 import { competitionRobot, mechanismRobot } from './engine/guideSchematics'
-import { emptyProject } from './project'
+import { emptyProject, parseProject } from './project'
 
 test('competition robot: one chain, in wiring order, terminated at both ends', () => {
   const { buses, off, problems } = canBuses(competitionRobot('en'), 'en')
@@ -40,4 +40,31 @@ test('parts hanging off a splice: one carries the trunk on, the other is a branc
   expect(chain.map(x => x.id)).toEqual(['rio', 'a', 'b'])
   expect(chain[1]!.branches.map(x => x.map(y => y.id))).toEqual([['c']])
   expect(canBuses(emptyProject('en'))).toEqual({ buses: [], off: [], problems: [] })
+})
+
+test('each bus has its own CAN H colour: automatic by Systemcore port, then per CANivore, until one is picked', () => {
+  const p = emptyProject('en')
+  for (const [id, device] of [['sc', 'systemcore'], ['a', 'spark_max'], ['b', 'spark_max'], ['c', 'spark_max']] as const) p.nodes.push({ id, device, x: 0, y: 0, rotation: 0 })
+  const wire = (id: string, from: [string, string], to: [string, string]) => p.wires.push({ id, from, to, awg: 22, color: id[0] === 'l' ? 'green' : 'yellow', waypoints: [] })
+  wire('h0', ['sc', 'can_h_s0'], ['a', 'can_h_1'])
+  wire('l0', ['sc', 'can_l_s0'], ['a', 'can_l_1'])
+  wire('h2', ['sc', 'can_h_s2'], ['b', 'can_h_1'])
+  wire('l2', ['sc', 'can_l_s2'], ['b', 'can_l_1'])
+  // A chain that reaches no controller port yet is on no bus: it keeps its own colour.
+  wire('x', ['c', 'can_h_1'], ['c', 'can_h_2'])
+  const colors = (q: typeof p) => Object.fromEntries(q.wires.map(w => [w.id, w.color]))
+  expect(busColors(p).map(b => [b.h, b.color, b.wireIds])).toEqual([['can_h_s0', 'yellow', ['h0']], ['can_h_s2', 'pink', ['h2']]])
+  const painted = paintBuses(p)
+  expect(colors(painted)).toEqual({ h0: 'yellow', l0: 'green', h2: 'pink', l2: 'green', x: 'yellow' })
+  expect(paintBuses(painted)).toBe(painted)
+  // Picking a colour on a CAN H wire recolours its bus and is kept in the file; other wires are not a bus's colour.
+  const grey = recolorBus(painted, 'h2', 'grey')!
+  expect([grey.nodes[0]!.canColors, colors(grey).h2, colors(grey).h0]).toEqual([{ can_h_s2: 'grey' }, 'grey', 'yellow'])
+  expect(busColors(parseProject(structuredClone(grey))).map(b => b.color)).toEqual(['yellow', 'grey'])
+  expect(canBuses(grey, 'en').buses.map(b => b.color)).toEqual(['yellow', 'grey'])
+  expect([recolorBus(painted, 'l2', 'pink'), recolorBus(painted, 'x', 'pink')]).toEqual([undefined, undefined])
+  for (const bad of [{ can_h_s2: 'teal' }, { can_l_s2: 'pink' }, { nope: 'pink' }, 'pink']) {
+    expect(() => parseProject({ ...p, nodes: [{ ...p.nodes[0], canColors: bad }, ...p.nodes.slice(1)] })).toThrow()
+  }
+  expect(busColors(mechanismRobot('en')).map(b => [b.root, b.color])).toEqual([['rio', 'yellow'], ['civ', 'brown']])
 })

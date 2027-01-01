@@ -19,6 +19,10 @@
   --color-wire-blue: #2563eb;
   --color-wire-brown: #92400e;
   --color-wire-orange: #ea580c;
+  --color-wire-lightblue: #38bdf8;
+  --color-wire-purple: #9333ea;
+  --color-wire-grey: #9ca3af;
+  --color-wire-pink: #ec4899;
   /* Outline under every wire core, >= 3:1 against the canvas, so black on nova and white on light themes still read. */
   --color-wire-casing: #8a8a94;
   --color-grid-dot: #3f3f46;

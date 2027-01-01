@@ -504,7 +504,9 @@ export function buildGuide(p: Project, lang: Lang = 'tr'): GuideStep[] {
       return other ? nameOf(other) : undefined
     }
     const start = rootNode ? `${nameOf(b.root)}${b.tag && ` ${b.tag}`}` : ctl
-    const intro = L(`${start}${isRio ? '' : ` (${ctl} hattından ayrı)`} ile başla, zincirin sonuna doğru bağla: sarı CANH, yeşil CANL.`, `Start at ${start}${isRio ? '' : ` (separate from the ${ctl} bus)`} and wire towards the end of the chain: yellow CANH, green CANL.`)
+    // Each bus has its own CAN H colour (canBus.ts): name the colours this one is drawn in.
+    const colorAt = (kind: 'can_h' | 'can_l', usual: string) => wireColorName(b.wires.find(w => [w.from, w.to].some(r => catalog[node(r[0])?.device ?? '']?.ports.find(q => q.id === r[1])?.kind === kind))?.color ?? usual, lang).toLocaleLowerCase(lang)
+    const intro = L(`${start}${isRio ? '' : ` (${ctl} hattından ayrı)`} ile başla, zincirin sonuna doğru bağla: ${colorAt('can_h', 'yellow')} CANH, ${colorAt('can_l', 'green')} CANL.`, `Start at ${start}${isRio ? '' : ` (separate from the ${ctl} bus)`} and wire towards the end of the chain: ${colorAt('can_h', 'yellow')} CANH, ${colorAt('can_l', 'green')} CANL.`)
     const switches = onBus.filter(n => catalog[n.device]?.canTermination === 'switch').map((n) => {
       const isRoot = n.id === b.root
       if (n.termination) return textItem(id, `term:${n.id}`, isRoot

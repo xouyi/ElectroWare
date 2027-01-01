@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { busColors } from '../../shared/canBus'
 import { catalog, shortOf } from '../../shared/catalog'
 import { connected } from '../../shared/connected'
 import type { SlotDef } from '../../shared/catalog'
@@ -59,6 +60,8 @@ const splicing = computed(() => {
   return { why: spliceRefusal(project.value, w.id, uiLang.value), name: dev ? spliceName(dev) : '', pair: !!mate && !spliceRefusal(project.value, mate.id) }
 })
 const info = computed(() => (wire.value ? wireInfo(project.value, wire.value.id, true, uiLang.value) : undefined))
+// A CAN H wire on a bus: its colour is the bus's, so picking one recolours them all.
+const bus = computed(() => (wire.value ? busColors(project.value).find(b => b.wireIds.includes(wire.value!.id)) : undefined))
 // A PDH has 24 slots: list the ones in use (fused or wired) unless the user asks for all of them.
 const allSlots = ref(false)
 const wiredGroups = computed(() => {
@@ -241,6 +244,7 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
             </ElfSelectItem>
           </ElfSelectContent>
         </ElfSelect>
+        <p v-if="bus" class="text-xs text-muted-foreground">{{ L(`${bus.name} hattının rengi: bu hattaki bütün CAN H kabloları birlikte değişir. Her hat kendi rengini otomatik alır; CAN L yeşil kalır.`, `The colour of the ${bus.name} bus: every CAN H wire on it changes together. Each bus gets its own colour automatically; CAN L stays green.`) }}</p>
       </ElfField>
       <div class="flex flex-col gap-1">
         <label class="flex items-center gap-2">

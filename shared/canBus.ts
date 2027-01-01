@@ -2,7 +2,7 @@
 import { catalog } from './catalog'
 import { buildNets } from './engine/nets'
 import { traceFeeds } from './engine/power'
-import { buses, duplicateIds, hEdges, unsetIds } from './engine/rules/can'
+import { buses, canPairs, duplicateIds, hEdges, unsetIds } from './engine/rules/can'
 import type { Ctx } from './engine/validate'
 import { translator } from './i18n'
 import type { Lang } from './i18n'
@@ -24,11 +24,48 @@ export interface CanBox {
 }
 
 export interface CanView {
-  buses: { name: string; chain: CanBox[] }[]
+  /** `color`: wire colour of the bus's CAN H wires. */
+  buses: { name: string; color: string; chain: CanBox[] }[]
   /** Parts with CAN pins that are on no bus. */
   off: { id: string; name: string }[]
   /** Duplicate and missing IDs, worded by the CAN rules. */
   problems: { message: string; nodeIds: string[] }[]
+}
+
+/**
+ * CAN pairs are sold as a coloured CAN H wire with a green CAN L. Automatic CAN H colour per bus: the controller's buses
+ * in pin order, then one per CANivore. S0-S4 walk the colour wheel from the usual yellow (orange, pink, purple, light blue); the neutrals follow.
+ */
+export const BUS_COLORS = ['yellow', 'orange', 'pink', 'purple', 'lightblue', 'brown', 'grey', 'white'] as const
+
+export interface BusColor { root: string; h: string; name: string; color: string; wireIds: string[] }
+
+/** Every CAN bus with the colour of its CAN H wires (the one picked on its root part, else automatic) and those wires. */
+export function busColors(p: Project, nets = buildNets(p)): BusColor[] {
+  const pairsOf = (device: string) => canPairs(catalog[device])
+  const ctrl = Math.max(0, ...p.nodes.filter(n => catalog[n.device]?.role === 'controller').map(n => pairsOf(n.device).length))
+  let bridges = 0
+  return buses({ project: p, nets }).list.map((b) => {
+    const root = p.nodes.find(n => n.id === b.root)!
+    const auto = catalog[root.device]?.role === 'controller' ? pairsOf(root.device).findIndex(c => c.h === b.h) : ctrl + bridges++
+    return {
+      root: b.root, h: b.h, name: b.name, color: root.canColors?.[b.h] ?? BUS_COLORS[auto % BUS_COLORS.length]!,
+      wireIds: p.wires.filter(w => nets.of(w.from) === b.hNet).map(w => w.id),
+    }
+  })
+}
+
+/** The project with every CAN H wire in its bus's colour; `p` itself when they already are. */
+export function paintBuses(p: Project): Project {
+  const paint = new Map(busColors(p).flatMap(b => b.wireIds.map(id => [id, b.color] as const)))
+  const off = (w: Project['wires'][number]) => paint.has(w.id) && paint.get(w.id) !== w.color
+  return p.wires.some(off) ? { ...p, wires: p.wires.map(w => (off(w) ? { ...w, color: paint.get(w.id)! } : w)) } : p
+}
+
+/** A colour picked on a CAN H wire is the colour of its whole bus, kept on the part the bus starts at; undefined for any other wire. */
+export function recolorBus(p: Project, wireId: string, color: string): Project | undefined {
+  const b = busColors(p).find(x => x.wireIds.includes(wireId))
+  return b && paintBuses({ ...p, nodes: p.nodes.map(n => (n.id === b.root ? { ...n, canColors: { ...n.canColors, [b.h]: color } } : n)) })
 }
 
 export function canBuses(p: Project, lang: Lang = 'tr'): CanView {
@@ -42,7 +79,8 @@ export function canBuses(p: Project, lang: Lang = 'tr'): CanView {
   const duplicate = new Set(duplicates.flatMap(f => f.nodeIds)), missing = new Set(unset.flatMap(f => f.nodeIds))
   const terminated = (id: string) => def(id).canTermination === 'fixed' || (def(id).canTermination === 'switch' && node(id).termination === true)
 
-  const views = list.map((b) => {
+  const colors = busColors(p, nets)
+  const views = list.map((b, i) => {
     const edges = hEdges(ctx, b.hNet)
     // Splices and parts with only one CAN line on this bus are passed through, not drawn.
     const boxed = (id: string) => def(id).role !== 'junction' && b.onNet(id)
@@ -65,7 +103,7 @@ export function canBuses(p: Project, lang: Lang = 'tr'): CanView {
     if (!last.terminated) last.open = true
     // A root with two arms sits mid-chain: it is not an end.
     if (!first.terminated && !first.branches.length) first.open = true
-    return { name: b.name, chain }
+    return { name: b.name, color: colors[i]!.color, chain }
   })
 
   const off = canNodes

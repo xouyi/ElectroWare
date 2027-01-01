@@ -1,5 +1,6 @@
 import { litStrips, poweredScreens } from '../../shared/engine/lit'
 import { toast } from '@xouyi/elfui'
+import { paintBuses, recolorBus } from '../../shared/canBus'
 import { catalog } from '../../shared/catalog'
 import { validate } from '../../shared/engine/validate'
 import { suggestFuses } from '../../shared/engine/fuses'
@@ -41,7 +42,8 @@ const newSlot = () => Math.random().toString(36).slice(2, 10)
 const storedSlot = () => { try { return localStorage.getItem(ID_KEY) } catch { return null } }
 const listRecent = () => { try { return readRecent(localStorage, RECENT_KEY) } catch { return [] } }
 
-const loaded = load()
+// CAN H wires wear their bus's colour (shared/canBus.ts): applied to every project that comes in or changes.
+const loaded = paintBuses(load())
 const project = ref<Project>(loaded)
 // The open project's place in the recent list. A blank start (nothing stored, or unreadable) must not take over the
 // entry of the project that was there.
@@ -136,7 +138,7 @@ watch(uiLang, () => {
 
 function set(next: Project) {
   adopted = false
-  project.value = next
+  project.value = paintBuses(next)
   findings.value = null
   rev.value++
   save()
@@ -287,7 +289,9 @@ export function useProject() {
       selection.value = { wireId: id }
     },
     patchNode: (id: string, patch: Partial<Omit<ProjectNode, 'id' | 'device'>>) => commit(p => mapNode(p, id, n => ({ ...n, ...patch }))),
-    patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p) => {
+    patchWire: (id: string, patch: Partial<Omit<Wire, 'id' | 'from' | 'to'>>) => commit((p0) => {
+      // A colour picked on a CAN H wire recolours its whole bus.
+      const p = (patch.color !== undefined && recolorBus(p0, id, patch.color)) || p0
       const old = p.wires.find(w => w.id === id)
       const next = old && { ...old, ...patch }
       return !old || !next || unchanged(old, next) ? p : { ...p, wires: p.wires.map(w => w === old ? next : w) }

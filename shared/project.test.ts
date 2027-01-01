@@ -65,7 +65,7 @@ describe('parseProject', () => {
     expect(parseProject(pdh({ [slot]: 20 })).nodes).toHaveLength(1)
   })
   test('rejects a wire colour outside the palette (it is put into styles)', () => {
-    for (const color of ['pink', 'x, url(https://example.com/a)', ''])
+    for (const color of ['teal', 'x, url(https://example.com/a)', ''])
       expect(() => parseProject(base([node()], [wire({ color })]))).toThrow('Geçersiz kablo')
   })
   test('rejects duplicate wire ids', () => {

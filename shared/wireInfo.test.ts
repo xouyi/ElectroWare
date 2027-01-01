@@ -27,11 +27,11 @@ describe('wireInfo', () => {
     expect(i.fuse).toBe('CH00 · 40 A şalter')
   })
   test('CAN wires carry their colour in the title', () => {
-    expect(wireInfo(p, find('rio.can_h_s0', 'wh.p1').id)!.title).toBe('CAN H (sarı)')
-    expect(wireInfo(p, find('rio.can_l_s0', 'wl.p1').id)!.title).toBe('CAN L (yeşil)')
+    expect(wireInfo(p, find('rio.can_h_s0', 'wh.p1').id)!.title).toBe('CAN H')
+    expect(wireInfo(p, find('rio.can_l_s0', 'wl.p1').id)!.title).toBe('CAN L')
   })
   test('the WAGO end takes the kind of the net behind it', () => {
-    expect(wireInfo(p, find('wh.p2', 'kr1.can_h_1').id)!.title).toBe('CAN H (sarı)')
+    expect(wireInfo(p, find('wh.p2', 'kr1.can_h_1').id)!.title).toBe('CAN H')
   })
   test('motor phase, ethernet, signal, USB', () => {
     expect(wireInfo(p, find('sm1.a', 'neo1.a').id)!.title).toBe('Motor fazı')

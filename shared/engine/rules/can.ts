@@ -33,7 +33,8 @@ export const onSystemcore = (p: Project) => controllerName(p) === 'Systemcore'
 export const usbAttached = (p: Project, nets: Nets, id: string, hosts: DeviceDef['role'][] = ['controller']) =>
   nets.ports(nets.of([id, 'usb'])).some(r => hosts.includes(defOf(p, r[0])?.role) && /^usb\d*$/.test(r[1]))
 
-interface Bus { root: string; name: string; wired: boolean; hNet: number; onNet: (id: string) => boolean }
+/** `h` is the H pin of the root this bus starts on (S0-S4 of a Systemcore each have their own). */
+interface Bus { root: string; h: string; name: string; wired: boolean; hNet: number; onNet: (id: string) => boolean }
 
 /** The CAN pin pairs of a part, e.g. S0-S4 of a Systemcore; `tag` tells the pairs of one part apart. */
 export const canPairs = (d: DeviceDef | undefined): { h: string; l: string; tag: string }[] =>
@@ -49,13 +50,13 @@ const NOT_DEVICES = new Set<DeviceDef['role']>(['controller', 'can_bridge', 'jun
  * the controller's USB or has a CAN wire. A controller bus exists once a wire touches its CAN ports, or with no wire when a CAN device sits on no CANivore bus (so that device is reported).
  * A CAN-wired CANivore off the USB still gets the per-bus checks; `usbHost` reports the lead.
  */
-export function buses({ project: p, nets }: Ctx): { list: Bus[]; canNodes: Project['nodes']; devices: Project['nodes'] } {
+export function buses({ project: p, nets }: Pick<Ctx, 'project' | 'nets'>): { list: Bus[]; canNodes: Project['nodes']; devices: Project['nodes'] } {
   const role = (id: string) => defOf(p, id)?.role
   const onNet = (id: string, kind: 'can_h' | 'can_l', net: number) => canPorts(defOf(p, id), kind).some(x => nets.of([id, x.id]) === net)
   const bus = (r: string, pair = canPairs(defOf(p, r))[0]!): Bus => {
     const hNet = nets.of([r, pair.h]), lNet = nets.of([r, pair.l])
     const name = `${nameOf(p, r)}${defOf(p, r)?.role === 'controller' && pair.tag ? ` ${pair.tag}` : ''}`
-    return { root: r, name, wired: pairWired(p, r, pair), hNet, onNet: id => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
+    return { root: r, h: pair.h, name, wired: pairWired(p, r, pair), hNet, onNet: id => onNet(id, 'can_h', hNet) && onNet(id, 'can_l', lNet) }
   }
   const canNodes = p.nodes.filter(n => canPorts(defOf(p, n.id), 'can_h').length || canPorts(defOf(p, n.id), 'can_l').length)
   const devices = canNodes.filter(n => !NOT_DEVICES.has(role(n.id)))

@@ -35,6 +35,8 @@ export interface ProjectNode {
   supplyAmps?: number
   /** Not running at the moment being estimated: counts no current. */
   idle?: boolean
+  /** H pin of a CAN bus that starts here -> the wire colour picked for the CAN H wires of that bus (automatic when absent, see canBus.ts). */
+  canColors?: Record<string, string>
 }
 
 export interface Wire {
@@ -146,6 +148,8 @@ export function parseProject(input: unknown, lang: Lang = 'tr'): Project {
       || (n.volts !== undefined && !SOLENOID_VOLTS.some(v => v === n.volts))
       || (n.supplyAmps !== undefined && !inLimits('supplyAmps', n.supplyAmps))
       || (n.idle !== undefined && typeof n.idle !== 'boolean')
+      // Only this part's own CAN H pins, and only palette ids (as for a wire's own colour).
+      || (n.canColors !== undefined && !(isObj(n.canColors) && Object.entries(n.canColors).every(([k, v]) => def.ports.some(x => x.id === k && x.kind === 'can_h') && isWireColor(v))))
       || (n.leds !== undefined && !(Number.isInteger(n.leds) && (n.leds as number) >= 1 && (n.leds as number) <= MAX_LEDS))) throw new Error(L(`Geçersiz parça alanı: ${n.id}`, `Invalid part field: ${n.id}`))
     if (n.slots !== undefined) {
       const ids = new Set((def.slots ?? []).map(s => s.id))
