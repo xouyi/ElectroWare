@@ -7,7 +7,7 @@ import { NOTE_MIN_H, NOTE_MIN_W, ZONE_COLORS, defaultNoteSize, nodesInZone, note
 import type { Pt } from '../../shared/route'
 import { outgoingWires } from '../../shared/virtual'
 import { pairOf, spliceDevice, spliceName, spliceRefusal } from '../../shared/splice'
-import { WIRE_COLORS } from '../../shared/wire'
+import { wireColorChoices } from '../../shared/canBus'
 import { chain, nearestRun, pointOnRun, withCorner } from '../../shared/wireEdit'
 import { wireInfo } from '../../shared/wireInfo'
 import type { MenuTarget } from '../utils/menuTarget'
@@ -124,7 +124,7 @@ const cut = () => { if (copySelection()) deleteSelection() }
         <ElfContextMenuSubTrigger>{{ L('Renk', 'Colour') }}</ElfContextMenuSubTrigger>
         <ElfContextMenuSubContent>
           <ElfContextMenuRadioGroup :model-value="wire.color" @update:model-value="patchWire(wire.id, { color: String($event) })">
-            <ElfContextMenuRadioItem v-for="c in WIRE_COLORS" :key="c.id" :value="c.id">
+            <ElfContextMenuRadioItem v-for="c in wireColorChoices(project, wire.id)" :key="c.id" :value="c.id">
               <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ L(c.name, c.en) }}
             </ElfContextMenuRadioItem>
           </ElfContextMenuRadioGroup>

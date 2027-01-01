@@ -1,6 +1,6 @@
 // The examples the editor offers, simplest first: the Examples menu, the empty canvas and the files under examples/ all read this list.
 import { swerveRobot } from './engine/fixtures'
-import { competitionRobot, kitbotRobot, pneumaticRobot } from './engine/guideSchematics'
+import { competitionRobot, kitbotRobot, multiBusRobot, pneumaticRobot } from './engine/guideSchematics'
 import type { Lang } from './i18n'
 import type { Project } from './project'
 
@@ -37,5 +37,11 @@ export const EXAMPLES: Example[] = [
     name: { tr: 'Systemcore yarışma robotu', en: 'Systemcore competition robot' },
     about: { tr: 'Shooter, kol, intake, sensörler, LED', en: 'Shooter, arm, intake, sensors, LEDs' },
     file: { tr: 'systemcore-yarisma-robotu', en: 'systemcore-competition-robot' },
+  },
+  {
+    make: multiBusRobot,
+    name: { tr: 'Çok hatlı Systemcore robotu', en: 'Multi-bus Systemcore robot' },
+    about: { tr: 'Beş CAN hattı, her biri ayrı renkte', en: 'Five CAN buses, each in its own colour' },
+    file: { tr: 'cok-hatli-systemcore-robotu', en: 'multi-bus-systemcore-robot' },
   },
 ]

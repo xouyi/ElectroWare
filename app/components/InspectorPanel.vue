@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { busColors } from '../../shared/canBus'
+import { busColors, wireColorChoices } from '../../shared/canBus'
 import { catalog, shortOf } from '../../shared/catalog'
 import { connected } from '../../shared/connected'
 import type { SlotDef } from '../../shared/catalog'
@@ -7,7 +7,7 @@ import { vendorOf } from '../../shared/catalog/vendors'
 import { DEFAULT_LEDS, DEFAULT_SOLENOID_VOLTS, MAX_LEDS, SOLENOID_VOLTS, ZONE_COLORS, nodesInZone } from '../../shared/project'
 import type { ProjectNode, SolenoidVolts } from '../../shared/project'
 import { freeMxpHost, isMxpBoard, mxpHost } from '../../shared/mxp'
-import { WIRE_AWGS, WIRE_COLORS } from '../../shared/wire'
+import { WIRE_AWGS } from '../../shared/wire'
 import { wireInfo } from '../../shared/wireInfo'
 import { FUSE_OPTIONS } from '../../shared/engine/fuses'
 import { LED_AMPS } from '../../shared/engine/rules/power'
@@ -239,7 +239,7 @@ const groupCounts = (g: { nodes: number; notes: number }) =>
             <ElfSelectTrigger class="w-full" :aria-label="L('Renk', 'Colour')"><ElfSelectValue /></ElfSelectTrigger>
           </ElfFieldControl>
           <ElfSelectContent>
-            <ElfSelectItem v-for="c in WIRE_COLORS" :key="c.id" :value="c.id">
+            <ElfSelectItem v-for="c in wireColorChoices(project, wire.id)" :key="c.id" :value="c.id">
               <span class="mr-2 inline-block size-3 border border-border align-middle" :style="{ background: `var(--color-wire-${c.id})` }" />{{ L(c.name, c.en) }}
             </ElfSelectItem>
           </ElfSelectContent>

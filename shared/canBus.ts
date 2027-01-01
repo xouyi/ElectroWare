@@ -8,6 +8,7 @@ import { translator } from './i18n'
 import type { Lang } from './i18n'
 import type { Project } from './project'
 import { partNames } from './sheets'
+import { WIRE_COLORS } from './wire'
 
 export interface CanBox {
   id: string
@@ -54,6 +55,10 @@ export function busColors(p: Project, nets = buildNets(p)): BusColor[] {
     }
   })
 }
+
+/** The colours offered for a wire: the CAN pair colours, yellow first, for a CAN H wire on a bus; every wire colour for any other. */
+export const wireColorChoices = (p: Project, wireId: string): readonly (typeof WIRE_COLORS)[number][] =>
+  busColors(p).some(b => b.wireIds.includes(wireId)) ? BUS_COLORS.map(id => WIRE_COLORS.find(c => c.id === id)!) : WIRE_COLORS
 
 /** The project with every CAN H wire in its bus's colour; `p` itself when they already are. */
 export function paintBuses(p: Project): Project {

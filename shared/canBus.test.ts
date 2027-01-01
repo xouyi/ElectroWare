@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { busColors, canBuses, paintBuses, recolorBus } from './canBus'
-import { competitionRobot, mechanismRobot } from './engine/guideSchematics'
+import { BUS_COLORS, busColors, canBuses, paintBuses, recolorBus } from './canBus'
+import { competitionRobot, mechanismRobot, multiBusRobot } from './engine/guideSchematics'
 import { emptyProject, parseProject } from './project'
 
 test('competition robot: one chain, in wiring order, terminated at both ends', () => {
@@ -67,4 +67,6 @@ test('each bus has its own CAN H colour: automatic by Systemcore port, then per 
     expect(() => parseProject({ ...p, nodes: [{ ...p.nodes[0], canColors: bad }, ...p.nodes.slice(1)] })).toThrow()
   }
   expect(busColors(mechanismRobot('en')).map(b => [b.root, b.color])).toEqual([['rio', 'yellow'], ['civ', 'brown']])
+  // The five-bus example: S0-S4 in order, yellow first.
+  expect(busColors(multiBusRobot('en')).map(b => b.color)).toEqual(BUS_COLORS.slice(0, 5))
 })

@@ -1,5 +1,6 @@
 // Three realistic projects used by the guide tests (and saved under examples/ by scripts/build-examples.ts): a kitbot tank drive, a swerve
 // corner pair with a VRM, and a mechanism robot with an MPM, a CANivore and Ethernet. Each validates clean.
+import { paintBuses } from '../canBus'
 import { catalog } from '../catalog'
 import { translator } from '../i18n'
 import type { Lang } from '../i18n'
@@ -458,4 +459,115 @@ export function competitionRobot(lang: Lang = 'tr'): Project {
   p = addNote(p, { text: L('Smart I/O 3,3V verir: MZ80 ve break beam vericisi 5V\'u VRM\'den alır. LED şeridi CANdle besler ve sürer.', 'Smart I/O supplies 3.3 V: the MZ80 and the break beam emitter get 5 V from the VRM. The CANdle feeds and drives the LED strip.'), x: -6, y: 66, w: 24, h: 10, color: 'cyan' })
   for (const z of p.zones!) p = setVirtual(p, outgoingWires(p, nodesInZone(p, z.id)).map(w => w.id), true)
   return p
+}
+/**
+ * Multi-bus Systemcore robot: all five CAN buses in use, each with its own CAN H colour (canBus.ts). S0 the drivetrain
+ * (gyro, four Kraken X60) ending at the PDH, S1 a two-Kraken X44 shooter with a CANrange, S2 a two-Kraken X60 elevator
+ * with a CANcoder, S3 a SPARK MAX + NEO intake, S4 a CANdle with an LED strip; S1-S4 each end at a 120 ohm terminator.
+ * Every CAN wire is drawn, each bus in its own lane from the Systemcore; the other wires that leave a zone are virtual.
+ */
+export function multiBusRobot(lang: Lang = 'tr'): Project {
+  const L = translator(lang)
+  const b = builder(lang, L('Çok hatlı Systemcore robotu', 'Multi-bus Systemcore robot'))
+  const slots = { ...Object.fromEntries(['00', '01', '02', '03', '04', '10', '11', '12', '13'].map(n => [`ch${n}`, 40])),
+    ...Object.fromEntries(['15', '20', '21', '22', '23'].map(n => [`ch${n}`, 10])) }
+  // Control, with the five bus lanes above it.
+  b.node('sc', 'systemcore', 62, 35)
+  b.node('rsl', 'rsl', 63, 49)
+  b.node('radio', 'radio', 90, 38)
+  // Power: the battery sits right of the PDH, so the main leads come in from the right and CAN from the left.
+  b.node('pdh', 'pdh', 30, 64, { termination: true, canId: 1, slots })
+  b.node('vrm', 'vrm', 14, 74)
+  b.node('bat', 'battery', 52, 82)
+  b.node('brk', 'main_breaker', 78, 78)
+  // S0: drivetrain.
+  const drive = [['lf', L('Sol ön', 'Front left'), 0], ['lb', L('Sol arka', 'Back left'), 11],
+    ['rb', L('Sağ arka', 'Back right'), 22], ['rf', L('Sağ ön', 'Front right'), 33]] as const
+  drive.forEach(([k, name, col], i) => b.node(k, 'kraken_x60', col, 41, { canId: 11 + i, label: L(`${name} sürüş`, `${name} drive`) }))
+  b.node('pg', 'pigeon2', 44, 43, { canId: 50, label: L('Jiroskop', 'Gyro') })
+  // S1: shooter.
+  b.node('sh_top', 'kraken_x44', 16, 5, { canId: 21, label: L('Shooter üst', 'Shooter top') })
+  b.node('sh_bot', 'kraken_x44', 25, 5, { canId: 22, label: L('Shooter alt', 'Shooter bottom') })
+  b.node('range', 'canrange', 34, 7, { canId: 23, label: 'CANrange' })
+  b.node('t1', 'can_terminator', 41, 13)
+  // S2: elevator.
+  b.node('el_l', 'kraken_x60', 54, 4, { canId: 31, label: L('Asansör sol', 'Elevator left') })
+  b.node('el_r', 'kraken_x60', 65, 4, { canId: 32, label: L('Asansör sağ', 'Elevator right') })
+  b.node('enc', 'cancoder', 76, 9, { canId: 33, label: L('Asansör CANcoder', 'Elevator CANcoder') })
+  b.node('t2', 'can_terminator', 82, 13)
+  // S3: intake.
+  b.node('in_sm', 'spark_max', 94, 8, { canId: 41, label: L('Intake sürücü', 'Intake controller') })
+  b.node('in_neo', 'neo', 110, 6, { rotation: 180, label: L('Intake motoru', 'Intake motor') })
+  b.node('t3', 'can_terminator', 96, 3)
+  // S4: lights.
+  b.node('candle', 'candle', 133, 6, { canId: 51, label: 'CANdle' })
+  b.node('strip', 'led_strip', 145, 6, { label: L('LED şerit', 'LED strip') })
+  b.node('t4', 'can_terminator', 143, 13)
+
+  const x = (id: string, port: string) => b.pin(id, port)[0], y = (id: string, port: string) => b.pin(id, port)[1]
+  b.wire(['bat', 'pos'], ['brk', 'batt'])
+  b.wire(['brk', 'aux'], ['pdh', 'main_pos'], { via: [[x('brk', 'aux'), 95], [x('pdh', 'main_pos'), 95]] })
+  b.wire(['bat', 'neg'], ['pdh', 'main_neg'], { via: [[76.5, y('bat', 'neg')], [76.5, 94.4], [x('pdh', 'main_neg'), 94.4]] })
+  b.wire(['pdh', 'ch20_pos'], ['sc', 'pos'], { paired: true, awg: 20 })
+  for (const [ch, id] of [['ch21', 'pg'], ['ch22', 'radio'], ['ch23', 'candle'], ['ch15', 'vrm']] as const)
+    b.wire(['pdh', `${ch}_pos`], [id, 'pos'], { paired: true, awg: 18 })
+  const motors = [['ch10', 'lf'], ['ch11', 'lb'], ['ch12', 'rb'], ['ch13', 'rf'], ['ch00', 'sh_top'], ['ch01', 'sh_bot'], ['ch02', 'el_l'], ['ch03', 'el_r'], ['ch04', 'in_sm']] as const
+  for (const [ch, id] of motors) b.wire(['pdh', `${ch}_pos`], [id, 'pos'], { paired: true })
+  b.phases('in_sm', 'in_neo')
+  b.wire(['sc', 'ethernet'], ['radio', 'rio'], { via: [[87.5, y('sc', 'ethernet')], [87.5, 46.5], [104.4, 46.5], [104.4, y('radio', 'rio')]] })
+  b.rsl('sc', 'rsl')
+  // VRM: the CANrange and the CANcoder on its two 12 V / 2 A outputs.
+  for (const [to, pair] of [['range', ''], ['enc', '_2']] as const) for (const side of ['pos', 'neg'] as const)
+    b.wire(['vrm', `out_12v_2a_${side}${pair}`], [to, side], { awg: 22 })
+  b.wire(['candle', 'out_5v_pos'], ['strip', 'pos'])
+  b.wire(['candle', 'dout'], ['strip', 'din'])
+  b.wire(['candle', 'out_5v_neg'], ['strip', 'neg'])
+
+  // The five buses leave the Systemcore's top edge, each pair in its own rows so no two buses cross. A bus port has L
+  // above H: H steps half a cell aside (`step`) before it turns up. Rows, from the top: S2 and S3, S1 and S4, S0.
+  const lane = (n: number, to: string, into: string, step: number, rowH: number, rowL: number, end: (s: 'h' | 'l', row: number) => Pt[]) => {
+    const col = x('sc', `can_l_s${n}`)
+    b.wire(['sc', `can_h_s${n}`], [to, `can_h${into}`], { via: [[col + step, y('sc', `can_h_s${n}`)], [col + step, rowH], ...end('h', rowH)] })
+    b.wire(['sc', `can_l_s${n}`], [to, `can_l${into}`], { via: [[col, rowL], ...end('l', rowL)] })
+  }
+  /** Into pins on a part's lower edge: along the row to the pin's column. */
+  const under = (to: string, into: string) => (s: 'h' | 'l', row: number): Pt[] => [[x(to, `can_${s}${into}`), row]]
+  // S0: round the Systemcore's left, under the gyro, along the drive motors and down to the PDH (TERM on).
+  lane(0, 'pg', '_1', -0.5, 29.2, 28.6, (s, row) => (s === 'h' ? [[56, row], [56, 52.6], [x('pg', 'can_h_1'), 52.6]] : [[55.4, row], [55.4, 52], [x('pg', 'can_l_1'), 52]]))
+  let last: [string, string] = ['pg', '_2']
+  for (const id of ['rf', 'rb', 'lb', 'lf']) { b.can(last[0], last[1], id, '_1'); last = [id, '_2'] }
+  for (const [s, row] of [['h', 93.6], ['l', 93]] as const)
+    b.wire(['lf', `can_${s}_2`], ['pdh', `can_${s}_1`], { via: [[x('lf', `can_${s}_2`), row], [x('pdh', `can_${s}_1`), row]] })
+  // S1: shooter -> CANrange -> terminator.
+  lane(1, 'sh_top', '_1', -0.5, 27.2, 26.6, under('sh_top', '_1'))
+  b.can('sh_top', '_2', 'sh_bot', '_1')
+  b.can('sh_bot', '_2', 'range', '')
+  b.can('range', '', 't1', '')
+  // S2: elevator -> CANcoder -> terminator.
+  lane(2, 'el_l', '_1', -0.5, 25.2, 24.6, under('el_l', '_1'))
+  b.can('el_l', '_2', 'el_r', '_1')
+  b.can('el_r', '_2', 'enc', '_1')
+  b.can('enc', '_2', 't2', '')
+  // S3: the SPARK MAX has its CAN pins on its left side, L above H: H steps right at the Systemcore so the pair arrives untwisted.
+  lane(3, 'in_sm', '_1', 0.5, 25.2, 24.6, (s, row) => { const col = s === 'h' ? 92.4 : 91.8; return [[col, row], [col, y('in_sm', `can_${s}_1`)]] })
+  for (const [s, col] of [['h', 92.9], ['l', 93.4]] as const)
+    b.wire(['in_sm', `can_${s}_2`], ['t3', `can_${s}`], { via: [[col, y('in_sm', `can_${s}_2`)], [col, y('t3', `can_${s}`)]] })
+  // S4: CANdle -> terminator.
+  lane(4, 'candle', '_1', -0.5, 26.6, 27.2, under('candle', '_1'))
+  b.can('candle', '_2', 't4', '')
+
+  let p = b.p
+  p = addZone(p, { name: L('Sürüş · S0', 'Drivetrain · S0'), description: L('Jiroskop ve dört Kraken X60; hat PDH\'de biter', 'Gyro and four Kraken X60; the bus ends at the PDH'), x: -6, y: 36, w: 59, h: 22, color: 'amber' })
+  p = addZone(p, { name: 'Shooter · S1', description: L('İki Kraken X44 ve CANrange', 'Two Kraken X44 and a CANrange'), x: 12, y: -2, w: 34, h: 24, color: 'orange' })
+  p = addZone(p, { name: L('Asansör · S2', 'Elevator · S2'), description: L('İki Kraken X60 ve CANcoder', 'Two Kraken X60 and a CANcoder'), x: 50, y: -2, w: 36, h: 24, color: 'red' })
+  p = addZone(p, { name: 'Intake · S3', description: 'SPARK MAX + NEO', x: 90, y: -2, w: 36, h: 24, color: 'violet' })
+  p = addZone(p, { name: L('Işıklar · S4', 'Lights · S4'), description: L('CANdle ve LED şerit', 'CANdle and LED strip'), x: 130, y: -2, w: 28, h: 24, color: 'cyan' })
+  p = addZone(p, { name: L('Kontrol', 'Control'), description: L('Systemcore, radyo ve RSL', 'Systemcore, radio and RSL'), x: 58, y: 31, w: 52, h: 27, color: 'slate' })
+  p = addZone(p, { name: L('Güç', 'Power'), description: L('Akü, ana şalter, PDH ve VRM', 'Battery, main breaker, PDH and VRM'), x: 8, y: 60, w: 82, h: 38, color: 'green' })
+  p = addNote(p, { text: L('Beş CAN hattı, beş renk: S0 sarı, S1 turuncu, S2 pembe, S3 mor, S4 açık mavi. CAN L hepsinde yeşil. Rengi değiştirmek için bir CAN H kablosuna tıkla.', 'Five CAN buses, five colours: S0 yellow, S1 orange, S2 pink, S3 purple, S4 light blue. CAN L is green on all of them. Click a CAN H wire to change its colour.'), x: 94, y: 62, w: 20, h: 18 })
+  p = addNote(p, { text: L('Systemcore her hattın bir ucunu kendi içinde sonlandırır. Öbür uca 120 Ω gerekir: S0\'da PDH\'nin TERM anahtarı, diğerlerinde sonlandırıcı.', 'The Systemcore terminates one end of every bus inside. The far end needs 120 Ω: the TERM switch of the PDH on S0, a terminator on the others.'), x: 116, y: 62, w: 20, h: 18, color: 'cyan' })
+  p = addNote(p, { text: L('Alan dışına çıkan güç kabloları sanal: etikete çift tıkla, karşı uca git. CAN kablolarının hepsi çizili.', 'Power wires that leave a zone are virtual: double-click a tag to jump to the other end. Every CAN wire is drawn.'), x: 138, y: 62, w: 20, h: 18, color: 'green' })
+  const isCan = (w: Project['wires'][number]) => w.from[1].startsWith('can_')
+  for (const z of p.zones!) p = setVirtual(p, outgoingWires(p, nodesInZone(p, z.id)).filter(w => !isCan(w)).map(w => w.id), true)
+  return paintBuses(p)
 }

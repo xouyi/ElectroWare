@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { exampleFiles } from '../scripts/build-examples'
 import { BUILTINS, relocalize } from './builtins'
+import { paintBuses } from './canBus'
 import { validate } from './engine/validate'
 import { EXAMPLES } from './examples'
 import { nodeBox, parseProject } from './project'
@@ -39,6 +40,8 @@ test.each(EXAMPLES.map(e => [e.file.en, e] as const))('example %s is named as in
     const p = e.make(lang)
     expect(p.name).toBe(e.name[lang])
     expect(validate(p, lang)).toEqual([])
+    // Its CAN H wires already wear their bus's colour: opening it changes nothing, so it still follows the language.
+    expect(paintBuses(p)).toBe(p)
     const over = [...routeAll(p)].flatMap(([id, points]) => {
       const w = p.wires.find(x => x.id === id)!
       return p.nodes.filter(n => n.id !== w.from[0] && n.id !== w.to[0]).filter((n) => {
