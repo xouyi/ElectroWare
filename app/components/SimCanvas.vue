@@ -4,6 +4,7 @@ import { ConnectionMode, VueFlow, useVueFlow } from '@vue-flow/core'
 import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
+import { busColors } from '../../shared/canBus'
 import { catalog } from '../../shared/catalog'
 import { canConnect, defaultNoteSize, nodeBox, portFull, portPosition } from '../../shared/project'
 import type { PortRef, ProjectNode } from '../../shared/project'
@@ -17,6 +18,7 @@ import { calloutText, hasFocus, itemFocus } from '../../shared/guideFocus'
 import { EXAMPLES } from '../../shared/examples'
 import type { Project } from '../../shared/project'
 import { dropRefusal, moveEnd, spliceDevice, spliceName } from '../../shared/splice'
+import { wireColorName } from '../../shared/wire'
 import { elbow, simplify } from '../../shared/wireEdit'
 import { portName, wireInfo } from '../../shared/wireInfo'
 import type { Pt } from '../../shared/route'
@@ -1257,12 +1259,18 @@ function zoomToSelection() {
 }
 const keysOpen = ref(false)
 // The colours a new wire gets by the kind of pin it starts on (shared/project.ts `defaults`); Ethernet has its own jacket.
-const LEGEND = computed(() => [
-  { colors: ['red', 'black'], text: L('12V (+ kırmızı / − siyah)', '12V (+ red / − black)') },
-  { colors: ['yellow', 'green'], text: L('CAN (H sarı / L yeşil)', 'CAN (H yellow / L green)') },
-  { colors: ['ethernet'], text: L('Ethernet (turkuaz)', 'Ethernet (teal)') },
-  { colors: ['white'], text: L('Sinyal, PWM, USB (beyaz)', 'Signal, PWM, USB (white)') },
-])
+// CAN H wears the colour of its bus (shared/canBus.ts): the row shows the colours of this project's buses, yellow before any.
+const LEGEND = computed(() => {
+  const found = [...new Set(busColors(project.value).map(b => b.color))]
+  const h = found.length ? found : ['yellow']
+  const name = h.length > 1 ? L('hat rengi', 'bus colour') : wireColorName(h[0]!, uiLang.value).toLocaleLowerCase(uiLang.value)
+  return [
+    { colors: [['red'], ['black']], text: L('12V (+ kırmızı / − siyah)', '12V (+ red / − black)') },
+    { colors: [h, ['green']], text: L(`CAN (H ${name} / L yeşil)`, `CAN (H ${name} / L green)`) },
+    { colors: [['ethernet']], text: L('Ethernet (turkuaz)', 'Ethernet (teal)') },
+    { colors: [['white']], text: L('Sinyal, PWM, USB (beyaz)', 'Signal, PWM, USB (white)') },
+  ]
+})
 const KEYS = computed<[string, string][]>(() => [
   [L('Uca tıkla', 'Click a pin'), L('Kablo başlat; boş yere tıkla: köşe; hedef uca tıkla: bitir', 'Start a wire; click empty canvas: corner; click the target pin: finish')],
   [L('Esc / sağ tık', 'Esc / right-click'), L('Çizimi ya da seçimi bırak; sürüklerken: vazgeç, her şey eski yerine döner', 'Drop the drawing or the selection; while dragging: cancel, everything goes back')],
@@ -1485,7 +1493,7 @@ defineExpose({ focusNode, routes, spliceMid, fitView: async () => { await nextTi
         <!-- What the default wire colours mean. -->
         <ul v-if="!readonly && !slim" data-export-skip data-overlay class="pointer-events-none absolute top-2 left-2 z-10 flex flex-wrap gap-x-4 gap-y-1 border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground">
           <li v-for="g in LEGEND" :key="g.text" class="flex items-center gap-1.5">
-            <span class="flex flex-col gap-px"><i v-for="c in g.colors" :key="c" class="block h-[3px] w-6 outline outline-1 outline-border" :style="{ background: `var(--color-wire-${c})` }" /></span>
+            <span class="flex flex-col gap-px"><i v-for="(row, i) in g.colors" :key="i" class="flex h-[3px] w-6 outline outline-1 outline-border"><b v-for="c in row" :key="c" class="flex-1" :style="{ background: `var(--color-wire-${c})` }" /></i></span>
             {{ g.text }}
           </li>
         </ul>
